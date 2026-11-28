@@ -2,7 +2,8 @@
 /* ===== Helicopter models (from FAB's airframes: 1 unit = 10 m, scaled by HELI_SCALE; nose +x, wheels on y = 0) =====
    The rotors are groups named 'rotor' / 'rotor2' / 'trotor' (dynamic: spun by units.js); engines warm, exhausts hot, the gearbox
    and hub warm. Glass is a plain dark material (merged with the rest: no draw call of its own). userData.nav: where the navigation
-   lights are, metres (w: the starboard wingtip, x y z; the port one mirrored; t: the tail, x y) — js/lights.js puts them there. */
+   lights are, metres (w: the starboard wingtip, x y z; the port one mirrored; t: the tail, x y) — js/lights.js puts them there.
+   userData.flares: the flare dispensers, in model units (the starboard one; the port one mirrored): HELI_FLARES in js/battle.js. */
 const HELI_SCALE = 10;
 const HGLASS = () => HOT(0x18222c, 0.1);
 function mirrorZ(pts) { return pts.map(p => [p[0], -p[1]]); }
@@ -122,7 +123,7 @@ function skin(g, st, x0, x1, y0, y1, s, c, k0) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
   const m = shade(new THREE.Mesh(geo, mm(c))); g.add(m); return m;
 }
-function heliDone(g, nav) { const dyn = []; g.traverse(o => { if (o !== g && o.name) dyn.push(o); }); mergeStatic(g, dyn); g.scale.setScalar(HELI_SCALE); g.userData.nav = nav; return g; }
+function heliDone(g, nav, flares) { const dyn = []; g.traverse(o => { if (o !== g && o.name) dyn.push(o); }); mergeStatic(g, dyn); g.scale.setScalar(HELI_SCALE); g.userData.nav = nav; g.userData.flares = flares; return g; }
 const heliMats = (c, c3, c2) => ({ C: HOT(c, 0.2), C3: HOT(c3, 0.2), C2: HOT(c2, 0.62), D: HOT(0x262924, 0.3), X: HOT(0x1e1f1e, 0.85), X2: HOT(0x2a2422, 0.97), GB: HOT(0x34372e, 0.42), G: HGLASS(), K: HOT(0x161616, 0.22), HUB: HOT(0x2a2c28, 0.35) });
 const P3 = (x, y, z) => new V3(x, y, z);
 
@@ -147,6 +148,7 @@ function buildUH60() {
     box(g, 0.1, 0.015, 0.2, C, -0.05, 0.22, s * 0.2); box(g, 0.03, 0.025, 0.012, D, -0.05, 0.2, s * 0.24); tube(g, -0.12, 0.05, 0.035, 0.035, D, 0.17, s * 0.28, 6);   // (ESSS stub wing, pylon, tank)
   }
   const tc = taper(g, 0.17, 0.64, 0.16, C, -0.49, 0.145, 0, 0.35, 0.38, 0.05); tc.rotation.z = Math.PI / 2;
+  for (const s of [-1, 1]) box(g, 0.05, 0.025, 0.006, D, -0.3, 0.12, s * 0.072);   // (flare dispensers on the tail cone)
   box(g, 0.5, 0.012, 0.018, C3, -0.45, 0.23, 0); strut(g, P3(-0.3, 0.22, 0), P3(-0.35, 0.29, 0), 0.004, D); strut(g, P3(-0.15, 0.31, 0), P3(-0.2, 0.36, 0), 0.004, D);   // (drive shaft cover, antennas)
   taper(g, 0.17, 0.32, 0.045, C, -0.86, 0.36, 0, 0.55, 0.8, -0.06); box(g, 0.05, 0.04, 0.045, GB, -0.9, 0.44, 0);   // (tail pylon, tail gearbox)
   pair(g, [[-0.8, 0.0], [-0.82, 0.22], [-0.92, 0.22], [-0.92, 0.0]], 0.22, 0.015, C);
@@ -154,7 +156,7 @@ function buildUH60() {
   box(g, 0.025, 0.06, 0.025, D, -0.42, 0.06, 0); wheel(g, -0.43, 0.03, 0, 0.03, 0.025, K);
   heliRotor(g, 0.0, 0.38, 4, 0.77, 0.055, R, 'rotor', HUB, true);
   const th = new THREE.Group(); th.position.set(-0.9, 0.43, 0.04); th.rotation.x = -0.35; th.name = 'hub'; g.add(th); tailRotor(th, 0, 0, 0, 0.167, R);
-  return heliDone(g, { w: [-0.5, 2.3, 2.6], t: [-9.3, 5.2] });
+  return heliDone(g, { w: [-0.5, 2.3, 2.6], t: [-9.3, 5.2] }, [-0.3, 0.12, 0.076]);
 }
 /* AH-64 Apache — the allies' attack helicopter: tandem framed canopies, TADS / PNVS, the chin gun, Longbow, rockets and Hellfires */
 function buildAH64() {
@@ -194,7 +196,7 @@ function buildAH64() {
   box(g, 0.014, 0.2, 0.014, D, -0.85, 0.12, 0); wheel(g, -0.85, 0.025, 0, 0.025, 0.02, K);   // (tail wheel: its leg up into the tail)
   heliRotor(g, 0.02, 0.43, 4, 0.73, 0.05, R, 'rotor', HUB);
   tailRotor(g, -0.88, 0.48, -0.03, 0.14, R, [0, 0.96, Math.PI, Math.PI + 0.96]);   // (the scissor tail rotor)
-  return heliDone(g, { w: [-0.2, 1.9, 3.3], t: [-9.2, 5.0] });
+  return heliDone(g, { w: [-0.2, 1.9, 3.3], t: [-9.2, 5.0] }, [-0.4, 0.2, 0.044]);
 }
 /* Mi-24 Hind — the enemies': tandem bubble cockpits, the chin gun, a troop cabin, anhedral wings with rocket pods and missile
    rails at the tips, five blades, wheels */
@@ -231,7 +233,7 @@ function buildMi24() {
   tailRotor(g, -1.0, 0.38, 0.04, 0.15, R, [0, TAU / 3, TAU * 2 / 3]);
   cyl(g, 0.025, 0.03, 0.08, 6, D, 0.0, 0.42, 0);
   heliRotor(g, 0.0, 0.46, 5, 0.85, 0.05, R, 'rotor', HUB);
-  return heliDone(g, { w: [-0.5, 1.6, 3.9], t: [-9.9, 4.6] });
+  return heliDone(g, { w: [-0.5, 1.6, 3.9], t: [-9.9, 4.6] }, [-0.4, 0.24, 0.047]);
 }
 /* Ka-52 — the enemies' coaxial attack helicopter: side-by-side framed cockpit, the radar nose and sensor ball, the 30 mm on the
    right, three pylons a wing, wheels, no tail rotor */
@@ -260,11 +262,11 @@ function buildKa52() {
   taper(g, 0.38, 0.16, 0.15, C, -0.15, 0.2, 0, 0.8, 0.75);   // (the rear fuselage under the engines, the tail boom out of it)
   const tb = taper(g, 0.1, 0.6, 0.08, C, -0.58, 0.22, 0, 0.45, 0.5, 0.04); tb.rotation.z = Math.PI / 2;
   box(g, 0.4, 0.012, 0.018, C3, -0.5, 0.27, 0); strut(g, P3(-0.3, 0.26, 0), P3(-0.35, 0.32, 0), 0.004, D); strut(g, P3(-0.78, 0.25, 0), P3(-0.8, 0.12, 0), 0.006, D);
-  for (const s of [-1, 1]) box(g, 0.06, 0.025, 0.006, D, -0.36, 0.22, s * 0.042);
+  for (const s of [-1, 1]) box(g, 0.06, 0.025, 0.006, D, -0.36, 0.22, s * 0.042);   // (flare dispensers)
   pair(g, [[-0.78, 0.0], [-0.8, 0.18], [-0.9, 0.18], [-0.9, 0.0]], 0.2, 0.015, C);
   cyl(g, 0.025, 0.025, 0.2, 6, D, 0.02, 0.45, 0);
   heliRotor(g, 0.02, 0.42, 3, 0.68, 0.05, R, 'rotor', HUB); heliRotor(g, 0.02, 0.55, 3, 0.68, 0.05, R, 'rotor2', HUB);
-  return heliDone(g, { w: [-0.2, 2.1, 3.2], t: [-9.1, 3.2] });
+  return heliDone(g, { w: [-0.2, 2.1, 3.2], t: [-9.1, 3.2] }, [-0.36, 0.22, 0.046]);
 }
 /* AH-1Z Viper — the allies' second attack helicopter: a slim (1 m) tandem fuselage under one long stepped canopy, the TSS sight
    ball on the nose, the three-barrel chin gun, stub wings with a rocket pod, four Hellfires and a wingtip missile each side, the
@@ -301,7 +303,7 @@ function buildAH1Z() {
   strut(g, P3(-0.8, 0.22, 0), P3(-0.84, 0.13, 0), 0.006, D);   // (tail skid)
   heliRotor(g, 0.0, 0.41, 4, 0.73, 0.05, R, 'rotor', HUB);
   tailRotor(g, -0.88, 0.44, -0.03, 0.13, R);
-  return heliDone(g, { w: [0, 1.6, 1.9], t: [-8.9, 4.6] });
+  return heliDone(g, { w: [0, 1.6, 1.9], t: [-8.9, 4.6] }, [-0.2, 0.2, 0.054]);
 }
 /* Mi-8AMTSh — the enemies' armed transport: a big cabin with round windows, the glazed nose and its chin windows, the engines on
    the roof with dust filters on their intakes and exhausts turned out, fuel tanks on the sides, outriggers with two rocket pods
@@ -336,5 +338,5 @@ function buildMi8() {
   box(g, 0.16, 0.06, 0.14, GB, -0.04, 0.45, 0); cyl(g, 0.025, 0.03, 0.08, 8, GB, -0.02, 0.5, 0);   // (main gearbox, mast)
   heliRotor(g, -0.02, 0.55, 5, 1.06, 0.055, R, 'rotor', HUB);
   tailRotor(g, -1.13, 0.58, -0.035, 0.19, R, [0, TAU / 3, TAU * 2 / 3]);
-  return heliDone(g, { w: [1.0, 2.5, 3.3], t: [-11.2, 6.0] });
+  return heliDone(g, { w: [1.0, 2.5, 3.3], t: [-11.2, 6.0] }, [-0.55, 0.3, 0.066]);
 }

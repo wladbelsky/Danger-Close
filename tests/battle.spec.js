@@ -874,3 +874,72 @@ test('a tracer that dies is zeroed on the GPU too: its slot goes up with the fra
   expect(r.two.col, 'the colours of the slots spawned, not the whole pool').toBe(true); expect(r.two.spans).toBe(1);
   expect(r.hidden).toBe(true); expect(r.waited, 'zeroed while hidden: goes up once the pool is drawn again').toBe(true); expect(r.live2).toBe(true);
 });
+
+/* a helicopter the gunship fires an AIM-9X at throws out flares from its dispensers (HELI_FLARES): looks only, the missile hits it */
+test('a helicopter an air-to-air missile is fired at throws out flares from its dispensers; the missile still hits', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11&weapons=aim&auto=0&transit=0' });
+  await wp.sim(8, { audio: true });
+  const r = await wp.run(() => {
+    BATTLE.nextHeli = 1e9; CFG.fire = 0;
+    const x = CAM_TGT.x + 30, z = CAM_TGT.z, h = new Heli(0, 'enemy', null, new THREE.Vector3(x, groundH(x, z) + 60, z)); BATTLE.helis.push(h); h.hp = 100;
+    __t.sim(0.05); const hp0 = h.hp, seen = new Map(); let born = 0, far = 0, fell = 0;
+    BATTLE.fire(WEAPON.aim, h, 2); BATTLE.fire(WEAPON.aim, h, 2);   // (a second straight after: no second dump)
+    for (let i = 0; i < 100; i++) {   // (5 s: the last pair out within 1 s, burning 3 s at most)
+      __t.sim(0.05, { audio: true });
+      for (const f of HELI_FLARES.list) if (!seen.has(f)) { seen.set(f, f.p.y); born++; far = Math.max(far, f.p.distanceTo(h.pos)); }
+      for (const [f, y0] of seen) if (y0 !== null && f.life < 1 && f.p.y < y0 - 3) { fell++; seen.set(f, null); }
+    }
+    return { born, far, fell, dumps: BATTLE.stat.heliFlares, hit: hp0 - h.hp, left: HELI_FLARES.list.length };
+  });
+  console.log(JSON.stringify(r));
+  expect(r.dumps, 'one dump for two missiles at once').toBe(1);
+  expect(r.born, 'pairs of flares').toBeGreaterThanOrEqual(6); expect(r.born % 2).toBe(0);
+  expect(r.far, 'out of its dispensers, not off somewhere').toBeLessThan(9);
+  expect(r.fell, 'falling away').toBeGreaterThan(0); expect(r.left, 'burnt out').toBe(0);
+  expect(r.hit, 'the missiles hit it all the same').toBeGreaterThan(0);
+});
+
+/* a tank's and an APC's machine guns at infantry (MG): bursts out of the roof gun (the Bradley's coaxial), the roof gun turned onto
+   the soldier, few of them hitting */
+test('tanks and APCs fire their machine guns at infantry, loosely', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11&weapons=g25&auto=0&transit=0' });
+  await wp.sim(8, { audio: true });
+  const r = await wp.run(() => {
+    for (const u of UNITS.slice()) if (u instanceof Vehicle) u.remove(); for (const q of BATTLE.squads.slice()) for (const s of q.m.slice()) s.remove(); BATTLE.squads.length = 0;
+    BATTLE.nextWave = BATTLE.nextFeed = BATTLE.nextSquad = BATTLE.nextField = BATTLE.nextQrf = BATTLE.nextAsq = BATTLE.nextAllyFeed = BATTLE.nextAllyCol = BATTLE.nextHeli = 1e9; BATTLE.feed = () => {}; CFG.fire = 0;
+    const C = CAM_TGT.clone(), put = (kind, dx) => { const v = new Vehicle(kind, 'ally'); v.obj.position.set(C.x + dx, 0, C.z); v.obj.position.y = groundH(v.obj.position.x, v.obj.position.z); v.path = new Path([{ x: v.pos.x, z: v.pos.z, y: NaN, hw: 0 }, { x: v.pos.x + 1, z: v.pos.z, y: NaN, hw: 0 }]); v.troops = 0; v.hp = 1e9; return v; };
+    const tank = put('tank', 0), apc = put('apc', 8);
+    let q = null; for (let t = 0; t < 30 && !q; t++) { const a = t * 0.7, x = C.x + Math.cos(a) * 60, z = C.z + Math.sin(a) * 60; if (walkable(x, z, x, z)) { const loop = patrolLoop(C.x, C.z, ...ALLY_LOOP, [x, z]); if (loop.length > 2) q = new Squad('enemy', 6, x, z, loop); } }
+    BATTLE.squads.push(q); for (const s of q.m) { s.hp = 1e9; s.at = false; }
+    const spawn0 = FX.tracers.spawn, m = new THREE.Vector3(); let fromMg = 0, fromCoax = 0, turned = 0, aimed = 0;
+    FX.tracers.spawn = function (p, vel, o) { if (p.distanceTo(tank.mgMuzzle(m)) < 0.05) fromMg++; else if (p.distanceTo(BATTLE.mgMuzzle(apc, m)) < 0.05) fromCoax++; return spawn0.apply(this, arguments); };   // (the Bradley: no roof gun, its coaxial by the turret's gun)
+    let apcBursts = 0; const push0 = BATTLE.mgBursts.push; BATTLE.mgBursts.push = function (b) { if (b.u === apc) apcBursts++; return push0.apply(this, arguments); };
+    for (let i = 0; i < 600; i++) { __t.sim(0.05, { audio: true }); tank.aimMG(0.05); if (tank.mgTgt && T < tank.mgUntil) { aimed++; if (tank.mgOff < 0.15) turned++; } }   // (mgOff: how far the gun is off its soldier; the turret may be on him already)
+    FX.tracers.spawn = spawn0;
+    return { bursts: BATTLE.stat.mgBursts || 0, hits: BATTLE.stat.mgHits || 0, fromMg, fromCoax, turned, aimed, coaxBursts: apcBursts };
+  });
+  console.log(JSON.stringify(r));
+  expect(r.bursts, 'bursts at the infantry').toBeGreaterThanOrEqual(6);
+  expect(r.fromMg, 'out of the tank\'s roof gun').toBeGreaterThan(0); expect(r.turned, 'turned onto the soldier while it fires').toBeGreaterThan(r.aimed * 0.5);
+  expect(r.coaxBursts, "the Bradley's coaxial fires at a soldier in front of its turret").toBeGreaterThan(0); expect(r.fromCoax, "its rounds from beside the turret's gun").toBeGreaterThan(0);
+  expect(r.hits, 'loosely aimed: few of the bursts hit').toBeLessThanOrEqual(Math.ceil(r.bursts * 0.4));
+});
+
+/* the machine guns add little to how fast the infantry dies: with the gunship holding its fire (its kills would hide theirs), of the
+   soldiers the ground fight kills in a few minutes a fifth at most by them (the infantry dies a quarter faster at most) */
+test('the vehicles\' machine guns kill no more than a fifth of the infantry the ground fight kills', async ({ wp }) => {
+  test.setTimeout(300000);
+  const out = [];
+  for (const seed of [11, 3]) {
+    await wp.boot({ query: `?hour=12&seed=${seed}&transit=0` });
+    out.push(await wp.run(() => {
+      CFG.fire = 0; let dead = 0; const h0 = hurt; hurt = (u, d) => { const a = u.alive; h0(u, d); if (a && !u.alive && u.kind === 'inf') dead++; };
+      for (let i = 0; i < 20 * 240; i++) __t.sim(0.05, { audio: true });
+      hurt = h0; return { dead, mg: BATTLE.stat.mgKills || 0, bursts: BATTLE.stat.mgBursts || 0, hits: BATTLE.stat.mgHits || 0 };
+    }));
+  }
+  console.log(JSON.stringify(out));
+  const dead = out.reduce((a, o) => a + o.dead, 0), mg = out.reduce((a, o) => a + o.mg, 0);
+  expect(out.every(o => o.bursts > 10), 'they fire').toBe(true); expect(mg, 'and kill some').toBeGreaterThan(0);
+  expect(mg / dead, 'a fifth at most of the dead').toBeLessThanOrEqual(0.2);
+});

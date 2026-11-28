@@ -146,7 +146,7 @@ function hullOf(side, type) {
 class Vehicle {
   constructor(type, side) {
     this.type = type; this.obj = unitModel(side, type); this.obj.scale.setScalar(ARMOR_SCALE); scene.add(this.obj);
-    this.turret = this.obj.getObjectByName('turret'); this.mg = this.obj.getObjectByName('mg'); this.aaUntil = 0; this.mgOff = 9; this.ph = Math.random() * TAU;   // (mg: the machine gun on the roof, raised at the aircraft while it fires up: AA in js/weather.js)
+    this.turret = this.obj.getObjectByName('turret'); this.mg = this.obj.getObjectByName('mg'); this.aaUntil = 0; this.mgOff = 9; this.mgAimT = -9; this.mgTgt = null; this.mgCool = rand(1, 4); this.mgThink = rand(0, 1); this.mgReady = 0; this.mgUntil = 0; this.ph = Math.random() * TAU;   // (mg: the machine gun on the roof, raised at the aircraft while it fires up: AA in js/weather.js)
     this.path = null; this.s = 0; this.v = 0; this.yaw = 0; this.laneK = 1; this.lv = 0; this.vmax = UNIT_SPEED[type]; this.col = null; this.troops = type === 'apc' ? randi(4, 6) : 0;   // (troops: the infantry it carries)
     this.hull = hullOf(side, type); this.obj.userData.veh = this; this.po = 0; this.pov = 0; this.tk = Math.random() * TRAFFIC.every; this.blk = null; this.blkT = 0; this.byp = null; this.ghosts = null;   // (po: aside of its track, m; blk: what is in its way)
     enlist(this, side, type, this.obj.position, type === 'car' ? 1.3 : 1.9);
@@ -319,11 +319,12 @@ class Vehicle {
     else if (this.turret) this.turret.rotation.y = this.v > 1 ? this.turret.rotation.y * (1 - Math.min(1, dt)) : lerp(this.turret.rotation.y, Math.sin(T * 0.15 + this.ph) * 0.8, Math.min(1, dt));
     if (this.mg) this.aimMG(dt);
   }
-  /* the roof machine gun: turned and raised at the aircraft while its crew fires up at it, else back level */
+  /* the roof machine gun: turned and raised at the aircraft while its crew fires up at it, else onto the soldier it fires at (MG), else back level */
   aimMG(dt) {
     const m = this.mg; let yaw = 0, pitch = 0, k = dt * 1.2;
-    if (T < this.aaUntil) { m.parent.updateWorldMatrix(true, false); m.parent.worldToLocal(_va.copy(camera.position)).sub(m.position); yaw = Math.atan2(-_va.z, _va.x); pitch = Math.atan2(_va.y, Math.hypot(_va.x, _va.z)); k = dt * 3.5; }
-    this.mgOff = Math.abs(angleWrap(yaw - m.rotation.y)) + Math.abs(pitch - m.rotation.z);
+    const t = T < this.aaUntil ? _va.copy(camera.position) : this.mgTgt && T < this.mgUntil ? _va.set(this.mgTgt.pos.x, this.mgTgt.pos.y + 1, this.mgTgt.pos.z) : null;   // (up at the aircraft before a soldier: BATTLE.mgFire)
+    if (t) { m.parent.updateWorldMatrix(true, false); m.parent.worldToLocal(t).sub(m.position); yaw = Math.atan2(-_va.z, _va.x); pitch = Math.atan2(_va.y, Math.hypot(_va.x, _va.z)); k = dt * 3.5; }
+    this.mgOff = Math.abs(angleWrap(yaw - m.rotation.y)) + Math.abs(pitch - m.rotation.z); this.mgAimT = T;
     m.rotation.y = approachAngle(m.rotation.y, yaw, k); m.rotation.z += clamp(pitch - m.rotation.z, -k, k);
   }
   /* the muzzle of the roof machine gun in the world (out) */
@@ -358,7 +359,7 @@ class Column {
     const j = nodes[Math.min(nodes.length - 1, 3)], back = U.length > 1 && (N.X[j] - U[0].pos.x) * (U[0].pos.x - U[U.length - 1].pos.x) + (N.Z[j] - U[0].pos.z) * (U[0].pos.z - U[U.length - 1].pos.z) < 0;
     if (back) { nodes = plan(U[U.length - 1]); if (!nodes) return false; }
     const order = back ? U.slice() : U.slice().reverse();   // (rear to front on the new way)
-    const head = order.map(v => ({ x: v.pos.x, z: v.pos.z, y: v.pos.y > groundH(v.pos.x, v.pos.z) + 0.3 ? v.pos.y : NaN, hw: 0 }));
+    const { head, marks } = this.headThrough(order);
     const lead = order[order.length - 1].pos;
     if (!(occAt(lead.x, lead.z) & OCC_ROAD) && Math.hypot(N.X[nodes[0]] - lead.x, N.Z[nodes[0]] - lead.z) > 15) {   // (off the road: back to it across the field, to the nearest node it can reach)
       const tried = [], cand = [nodes[0]]; N.near(lead.x, lead.z, 250, k => cand.push(k)); cand.sort((a, b) => Math.hypot(N.X[a] - lead.x, N.Z[a] - lead.z) - Math.hypot(N.X[b] - lead.x, N.Z[b] - lead.z));
@@ -369,20 +370,32 @@ class Column {
       }
       if (!f) return false; head.push(...f.slice(1, -1));
     }
-    this.lay(Path.fromNodes(nodes, head, tail), order); return true;
+    this.lay(Path.fromNodes(nodes, head, tail), order, marks); return true;
+  }
+  /* the head of a new way through the vehicles where they stand (order: rear to front); between two with a building or water on the
+     straight line between them (one off in a field, the next by the road), round it across the field. marks: each vehicle's point */
+  headThrough(order) {
+    const head = [], marks = [];
+    for (const v of order) {
+      const q = { x: v.pos.x, z: v.pos.z, y: v.pos.y > groundH(v.pos.x, v.pos.z) + 0.3 ? v.pos.y : NaN, hw: 0 }, h = head[head.length - 1];
+      if (h && isNaN(q.y) && isNaN(h.y) && !lineClear(h.x, h.z, q.x, q.z)) { const f = fieldRoute(h.x, h.z, q.x, q.z, 300); if (f) head.push(...f.slice(1, -1)); }
+      head.push(q); marks.push([v, q]);
+    }
+    return { head, marks };
   }
   /* off the road along pts (fieldRoute from the leader's ahead() point), the others following through where they are; via: its
      way on to that point (no turning on the spot at speed) */
   goField(pts, via) {
-    const order = this.u.slice().reverse(), head = order.map(v => ({ x: v.pos.x, z: v.pos.z, y: NaN, hw: 0 }));
-    this.lay(new Path(head.concat(via || [], pts.slice(1)).filter((q, i, a) => !i || Math.hypot(q.x - a[i - 1].x, q.z - a[i - 1].z) > 0.3)), order);
+    const order = this.u.slice().reverse(), { head, marks } = this.headThrough(order); for (const q of head) q.y = NaN;
+    this.lay(new Path(head.concat(via || [], pts.slice(1)).filter((q, i, a) => !i || Math.hypot(q.x - a[i - 1].x, q.z - a[i - 1].z) > 0.3)), order, marks);
   }
   /* each vehicle a column of its own (BATTLE wraps them): returns the new ones */
   split() { const out = this.u.slice(1).map(v => { const c = new Column([v]); c.path = this.path; c.alarm = this.alarm; return c; }); this.u.length = Math.min(1, this.u.length); return out; }
-  /* onto a path whose head runs through the vehicles (order: rear to front) */
-  lay(path, order) {
+  /* onto a path whose head runs through the vehicles (order: rear to front; marks: [vehicle, its head point], each put where its
+     point is along the way: round a building between two, not their straight distance) */
+  lay(path, order, marks) {
     let d = 0;
-    order.forEach((v, i) => { if (i) d += Math.hypot(v.pos.x - order[i - 1].pos.x, v.pos.z - order[i - 1].pos.z); v.setPath(path, Math.min(d, path.L)); });
+    marks.forEach(([v, q]) => { const i = path.p.indexOf(q); if (i >= 0) d = path.S[i]; v.setPath(path, Math.min(d, path.L)); });   // (a point dropped as within 0.3 m of the one before: where that one is)
     const U = this.u;
     for (const v of U) {   // (the new way is smoothed: off where it stands by up to a metre; s and po take that up, po eases back: no jump)
       const h = v.dirAt(v.s, v.laneK); path.at(v.s, v.laneK, _va); const c = Math.cos(h), sn = Math.sin(h), dx = v.pos.x - _va.x, dz = v.pos.z - _va.z;
@@ -668,6 +681,12 @@ class Squad {
   }
 }
 /* can a soldier walk straight from a to b (no wall, building, water or outpost yard on the way)? */
+/* a vehicle's straight line from a to b: no building and no water on it (a yard will do) */
+function lineClear(ax, az, bx, bz) {
+  const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 1));
+  for (let i = 0; i <= n; i++) { const x = lerp(ax, bx, i / n), z = lerp(az, bz, i / n); if ((occAt(x, z) & (OCC_BUILD | OCC_WATER)) || waterAt(x, z)) return false; }
+  return true;
+}
 function walkable(ax, az, bx, bz) {
   const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.8));   // (under a 2 m cell's width a step: a diagonal cannot cut a wall's corner; at least 1: a single point, a == b, is tested too)
   for (let i = 0; i <= n; i++) { const x = lerp(ax, bx, i / n), z = lerp(az, bz, i / n); if ((occAt(x, z) & (OCC_BUILD | OCC_WATER | OCC_YARD)) || waterAt(x, z) || Math.abs(x) > MAP_HALF - 40 || Math.abs(z) > MAP_HALF - 40) return false; }

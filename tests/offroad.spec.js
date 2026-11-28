@@ -65,11 +65,11 @@ test('a column the gunship hits in the frame scatters off the road, holds, then 
   await wp.boot({ query: '?hour=12&seed=11&transit=0&weapons=aim&auto=0' });
   await wp.sim(6, { audio: true });
   const r = await wp.run(() => {
-    const N = ROADNET; let S = null;
-    for (let k = 0; k < N.n && !S; k += 3) { if (N.BR[k] || !VIEW.near(new V3(N.X[k], 0, N.Z[k]), -20)) continue; let free = 0; for (let t = 0; t < 12; t++) { const a = t / 12 * TAU; if (!fieldBlocked(N.X[k] + Math.cos(a) * 60, N.Z[k] + Math.sin(a) * 60)) free++; } if (free >= 6) S = k; }
-    if (S === null) return null;
+    const N = ROADNET; let S = null, bf = 0;
+    for (let k = 0; k < N.n; k += 3) { if (N.BR[k] || !VIEW.near(new V3(N.X[k], 0, N.Z[k]), -20)) continue; let free = 0; for (let t = 0; t < 12; t++) { const a = t / 12 * TAU; if (!fieldBlocked(N.X[k] + Math.cos(a) * 60, N.Z[k] + Math.sin(a) * 60)) free++; } if (free > bf) { bf = free; S = k; } }   // (the most open stretch of road in the frame: the first with room on 6 sides might run into a town in the 3 s before the hit)
+    if (S === null || bf < 6) return null;
     let dest = -1; for (let t = 0; t < 400 && dest < 0; t++) { const c = (t * 7919) % N.n, d = Math.hypot(N.X[c] - N.X[S], N.Z[c] - N.Z[S]); if (d > 250 && d < 450) dest = c; }
-    const col = new Column(['tank', 'apc', 'car'].map(ty => new Vehicle(ty, 'enemy'))); for (const v of col.u) v.hp = 1e9;   /* (they live through it: the test is where they go) */ col.place(Path.fromNodes(N.route(S, dest))); const E = { col, hold: false, retreat: false }; BATTLE.cols.push(E);
+    const col = new Column(['tank', 'apc', 'car'].map(ty => new Vehicle(ty, 'enemy'))); for (const v of col.u) v.hp = 1e9;   /* (they live through it: the test is where they go) */ col.place(Path.fromNodes(N.route(S, dest))); const E = { col, hold: false, retreat: false, asT: 1e9, steerT: 1e9 }; BATTLE.cols.push(E);   // (on the road when hit: not off on an assault or an errand of its own first)
     const V = col.u.slice(), line = col.path.p.map(p => [p.x, p.z]);
     __t.sim(3, { audio: true });   // (on the move)
     const p = V[1].pos.clone(), s0 = BATTLE.stat.scatterV; BATTLE.strike(p, 3, 0, WEAPON.g25, false);

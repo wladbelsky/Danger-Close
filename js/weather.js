@@ -125,10 +125,7 @@ const AA = {
     }
     for (let i = this.flares.length - 1; i >= 0; i--) {
       const f = this.flares[i]; if ((f.wait -= dt) > 0) continue;
-      f.life -= dt; if (f.life <= 0) { this.flares.splice(i, 1); continue; }
-      f.v.y -= 6 * dt; f.v.multiplyScalar(1 - 0.5 * dt); f.p.addScaledVector(f.v, dt);
-      FX.flare.spawn(f.p, { s0: 1.5 * Math.min(1, f.life), s1: 0.7, life: 0.09 });
-      if ((f.puff -= dt) <= 0) { f.puff = 0.06; FX.smoke.spawn(f.p, { s0: 0.6, s1: 2.6, life: 1.2, a0: 0.28, color: 0xe8e8e8 }); }
+      if (!flareStep(f, dt, FX.flare)) this.flares.splice(i, 1);
     }
   },
   /* a beat in a fight (js/battle.js): a due burst starts, a due missile goes on a kick or a strong beat; flares on some strong beats */

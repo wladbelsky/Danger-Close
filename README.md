@@ -89,7 +89,8 @@ lamps and memory. Run it once in silence and once in a fight with music.
   grow with the beat. The faster the tempo, the faster the guns: the 25 mm, 30 mm and Bofors fire between the beats too, in
   time with the kick (eighths, sixteenths for the 25 mm), the 105 mm reloads sooner, the ground units fire more often. A quiet part calms the fight, the drop after it sets everything off at once. The AA fires on the beat,
   the flares go on the strong ones. The helicopters of both sides fly fast on their rounds or slow round a target they
-  have picked, nose on it, and loose a salvo of rockets on a beat at what is dead ahead.
+  have picked, nose on it, and loose a salvo of rockets on a beat at what is dead ahead. The tanks' and APCs' machine guns
+  rake the other side's infantry on the hats, loosely: dust round the soldiers, now and then one down.
 - **APCs carry infantry**: halted near the enemy (or at their own base) they let a squad out by the rear door, one by one,
   and the column waits for them; the soldiers run out in file and spread round. A knocked-out APC lets one to three bail out.
 - **Blasts hurt everything round them**: a 105 mm shell, a bomb or a rocket hits every enemy within its radius, not only
@@ -122,7 +123,8 @@ lamps and memory. Run it once in silence and once in a fight with music.
 - **The Hellfire rides the laser**: the sensor lases the vehicle under the reticle, the seeker locks on the spot, SHOOT, and in
   flight the missile goes for the spot while the sensor holds it there, LASE and the time of flight on the HUD.
 - **The AIM-9X locks on**: the corners of a diamond close in on the helicopter's box under the reticle, a dot once locked,
-  a boxed SHOOT over the weapon selector, and the launch half a second on.
+  a boxed SHOOT over the weapon selector, and the launch half a second on. The helicopter sees it coming and throws out
+  flares, pair after pair, from its dispensers (looks only: the missile hits all the same).
 - **No lull**: as one group dies the next is already coming in from the edge of the frame, more and sooner the faster the
   music; very slow music goes group by group with a short break between them.
 - **The music stops**: 5 s later fire ceases, the enemy pulls back out of the frame and vanishes; the base is removed

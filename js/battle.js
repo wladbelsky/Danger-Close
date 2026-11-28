@@ -17,6 +17,12 @@ const FIRE = {
   tank: { range: 230, reload: [5, 8],     n: 1, v: 520, len: 7,   w: 0.4,  acc: 0.45, dmg: 7,   mh: 2.2, band: 'low', blast: 1.2, flash: 2.2 },
   heli: { range: 260, reload: [1.4, 2.8], n: 2, v: 260, len: 6,   w: 0.3,  acc: 0.4,  dmg: 2.5, mh: 0,   band: 'mid', blast: 0.8 }
 };
+/* a tank's or an APC's machine gun (the one on its roof; the Bradley's coaxial, only at a soldier within `coax` rad of where its turret
+   points) at the other side's infantry within `range` m, as well as its gun at its own target: `reload` s, then a burst of `n` rounds
+   `tick` s apart on a beat of its `band` (as the units' guns: any beat after 1.2 s, none after 3 s). Loosely aimed: only `acc` of the
+   bursts hit (one round of it, `dmg` scaled for the sides as the units' fire), the rest kick up dust `spread` m round him. The roof gun
+   turns onto him first (`wait` s at most); the gunship's AA fire has it before the infantry (AA.burst) */
+const MG = { kinds: { tank: 1, apc: 1 }, range: 120, reload: [2.5, 5], n: [4, 7], tick: 0.08, acc: 0.2, dmg: 3, spread: [1.5, 5], band: 'high', v: 600, wait: 1, coax: 0.35 };
 /* tracers brighter than white, so that they bloom (SENSOR's over(): what is over 1.9 at the exposure); a unit's / the gunship's */
 const TRACER_GLOW = { unit: 6, gun: 3 };
 const UNIT_BEAT_MAX = 24;   // unit shots on one beat at most (a volley)
@@ -34,6 +40,31 @@ const CLUSTER_PAT = [...[0, 1, 2].map(i => [0.35 * Math.cos(i * TAU / 3 + 0.5), 
 const STRUCT_REACH = { gbu: 8 }, structReach = (w, r) => Math.min(r, STRUCT_REACH[w.id] || 4);
 /* a helicopter's rocket run: it dives in, and on a beat looses a salvo of unguided rockets that burst on and round the target */
 const ROCKET = { n: 8, step: 0.07, v: 220, spread: 7, r: 6, dmg: 2.2, fx: 1.1, ally: 0.6, puff: 5 };   // (puff: metres between the trail's puffs)
+/* a helicopter a missile is fired at throws out its flares (looks only: the missile flies on and hits as it would): `delay` s after the
+   launch, `pairs` pairs `gap` s apart from its dispensers (userData.flares, js/helis.js), out to the side at `v` m/s, back and `up`,
+   each burning `life` s at `s` × the gunship's own flares' size; once in `every` s at most */
+const HELI_FLARE = { delay: [0.15, 0.4], pairs: [3, 5], gap: 0.12, v: [14, 22], back: [3, 7], up: [-2, 4], life: [2.2, 3], s: 2.5, every: 2 };
+const _hfQ = new V3();
+const HELI_FLARES = {
+  list: [],
+  dump(h) {
+    const H = HELI_FLARE, D = h.obj && h.obj.userData.flares; if (!D || T < (h.flareT || 0)) return; h.flareT = T + H.every;
+    const n = randi(H.pairs[0], H.pairs[1]), d0 = rand(H.delay[0], H.delay[1]); BATTLE.stat.heliFlares = (BATTLE.stat.heliFlares || 0) + 1;
+    for (let i = 0; i < n; i++) BATTLE.after(d0 + i * H.gap, () => this.pair(h));
+  },
+  /* one from each dispenser, at the helicopter's own speed plus its kick out to that side */
+  pair(h) {
+    if (!h.alive || h.out) return;
+    const H = HELI_FLARE, [x, y, z] = h.obj.userData.flares; h.obj.updateMatrixWorld(true); BATTLE.velOf(h, _hfQ);
+    const c = Math.cos(h.yaw), sn = Math.sin(h.yaw);
+    for (const sd of [-1, 1]) {
+      const p = h.obj.localToWorld(new V3(x, y, sd * z)), ox = p.x - h.pos.x, oz = p.z - h.pos.z, side = (-sn * ox + c * oz) >= 0 ? 1 : -1, v = rand(H.v[0], H.v[1]), b = rand(H.back[0], H.back[1]);
+      this.list.push({ p, v: new V3(_hfQ.x - sn * side * v - c * b, rand(H.up[0], H.up[1]), _hfQ.z + c * side * v - sn * b), life: rand(H.life[0], H.life[1]), puff: 0, s: H.s });
+      FX.flash.spawn(p, { s0: 1.5 * H.s, s1: 2.5 * H.s, life: 0.08 });
+    }
+  },
+  update(dt) { for (let i = this.list.length - 1; i >= 0; i--) if (!flareStep(this.list[i], dt, FX.fire)) this.list.splice(i, 1); }
+};
 /* a soldier's rocket at a vehicle (an RPG / an AT launcher; rifles do nothing to armour): `share` of the soldiers carry one (s.at), fired
    at the other side's nearest vehicle within `range` m once its `reload` is done, on the soldier's beat; `acc` of them hit, doing `dmg`
    (an APC at two, a tank at three); a flying body with a flame and a trail (missileFx at `s`), a blast where it lands */
@@ -229,7 +260,7 @@ const COOK = { tank: 3, apc: 2, car: 1, first: 0.6, gap: 0.5, late: 1.6, toss: 0
 const _bm = new V3(), _bla = new V3(), _bt = new V3(), _bd = new V3(), _bp = new V3(), _bx = new V3(1, 0, 0), _br = new V3(), _bd2 = new V3(), _wobs = [];
 const BATTLE = {
   base: null, spent: 0, silent: 0, silentRT: 0, ruins: [], cols: [], squads: [], helis: [], focus: null, chase: null, log: [], stat: { in: 0, out: 0, seenIn: 0, seenOut: 0, shots: 0, uShots: 0, uBeat: 0, uBand: 0, uLate: 0, volleys: 0, drops: 0, uDmg: 0, splash: 0, salvos: 0, salvoBeat: 0, salvoLate: 0, subShots: 0, subOff: 0, rush: 0, hops: 0, near: 0, miss: 0, feed: 0, breaks: 0, cooks: 0, tosses: 0, ricochet: 0, dismounts: 0, outOf: 0, bailed: 0, doorMax: 0, allyFeed: 0, scatter: 0, refocus: 0, yield: 0, bypass: 0, ghost: 0, bump: 0, locks: 0, lockShots: 0, spared: 0, steer: 0, shove: 0, quiet: 0, unjam: 0, assaults: 0, deploys: 0, scatterV: 0, rescat: 0, lased: 0, clusters: 0, skeets: 0, skeetHits: 0, cluSalvo: [] }, surgeUntil: 0, rockets: [], forceUntil: 0,
-  pend: [], missiles: [], was: false, downT: -99, nextWave: 0, nextHeli: 0, nextSquad: 0, nextBase: 0, nextQrf: 0, nextAsq: 0, nextField: 0, spots: [], wantGo: null, waitT: 0, nextCall: 0, autoTick: 0, seekT: 0, fTick: 0, lastShot: -9, shotRT: -9, fedT: 0, rushT: 0, gridN: -1, manualUntil: 0, nextSwitch: 0, laserUntil: 0, lasTick: 0, beam: null, offT: 0, cooks: [], tosses: [], nextFeed: 0, nextAllyFeed: 0, nextAllyCol: 0, allyFrameT: 0, feedT: 0, breakUntil: 0, armT: -99, ricoN: 0, puffN: 0, lock: null, lase: null, pod: null, subs: [], lockLog: [], atP: new V3(),
+  pend: [], missiles: [], mgBursts: [], was: false, downT: -99, nextWave: 0, nextHeli: 0, nextSquad: 0, nextBase: 0, nextQrf: 0, nextAsq: 0, nextField: 0, spots: [], wantGo: null, waitT: 0, nextCall: 0, autoTick: 0, seekT: 0, fTick: 0, lastShot: -9, shotRT: -9, fedT: 0, rushT: 0, gridN: -1, manualUntil: 0, nextSwitch: 0, laserUntil: 0, lasTick: 0, beam: null, offT: 0, cooks: [], tosses: [], nextFeed: 0, nextAllyFeed: 0, nextAllyCol: 0, allyFrameT: 0, feedT: 0, breakUntil: 0, armT: -99, ricoN: 0, puffN: 0, lock: null, lase: null, pod: null, subs: [], lockLog: [], atP: new V3(),
   init() {
     const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0.5, 0, 0);
     this.beam = new THREE.Mesh(geo, sensorMat(new THREE.MeshBasicMaterial({ color: 0xff4a36, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 1));   // the laser: a red core
@@ -624,11 +655,59 @@ const BATTLE = {
   /* ---- units shooting at each other ---- */
   think(u, dt, fight) {
     const F = FIRE[u.kind]; if (!F) return;
-    if (!fight || u.retreat || u.state === 'pad' || u.state === 'crash') { u.tgt = null; return; }
+    if (!fight || u.retreat || u.state === 'pad' || u.state === 'crash') { u.tgt = u.mgTgt = null; return; }
     if (u.tgt && !u.tgt.alive) { u.tgt = null; u.tgtGoneT = T; }   // (its turret holds where it was a while: Vehicle.pose)
     if (u.troops && T > (u.dropT || 0)) this.dismount(u);
     if ((u.think -= dt) <= 0) { u.think = rand(0.7, 1.3); const had = u.tgt; u.tgt = this.pickTarget(u, F); if (!u.tgt && had) u.tgtGoneT = T; }
     if (u.tgt && (u.cool -= dt) <= 0) { if (!u.ready) u.ready = T; else if (T - u.ready > 3) { this.stat.uLate++; this.unitShot(u); } }   // (reloaded: it waits for a beat; with none, it fires anyway)
+    if (MG.kinds[u.kind] && !u.dead) this.mgThink(u, dt);
+  },
+  /* ---- a vehicle's machine gun at infantry (MG) ---- */
+  mgThink(u, dt) {
+    if (u.mgTgt && !u.mgTgt.alive) u.mgTgt = null;
+    if ((u.mgThink -= dt) <= 0) { u.mgThink = rand(0.7, 1.3); u.mgTgt = this.mgTarget(u); }
+    if (u.mgTgt && (u.mgCool -= dt) <= 0) { if (!u.mgReady) u.mgReady = T; else if (T - u.mgReady > 3) this.mgFire(u); }
+  },
+  /* the nearest soldier of the other side in its reach (the Bradley's coaxial: only one in front of its turret) */
+  mgTarget(u) {
+    const tr = !u.mg && u.turret, b = tr ? u.yaw - tr.rotation.y : 0; let best = null, bd = MG.range;
+    for (const o of UNITS) {
+      if (o.kind !== 'inf' || o.side === u.side || !o.alive) continue; const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z); if (d >= bd) continue;
+      if (tr && Math.abs(angleWrap(Math.atan2(o.pos.z - u.pos.z, o.pos.x - u.pos.x) - b)) > MG.coax) continue; bd = d; best = o;
+    }
+    return best;
+  },
+  /* reloaded, on its beat: a burst at its soldier; hit or miss decided now, the round that hits (if one does) picked */
+  mgFire(u) {
+    const t = u.mgTgt, r = this.pace(); u.mgReady = 0; u.mgCool = rand(MG.reload[0], MG.reload[1]) / (u.side === 'ally' ? ALLY_RATE[u.kind] : 1) / r;
+    if (!t || !t.alive || T < u.aaUntil) return;
+    if (!VIEW.near(u.pos, FIRE_NEAR) && !VIEW.near(t.pos, FIRE_NEAR)) { this.stat.quiet++; return; }
+    const n = randi(MG.n[0], MG.n[1]), dmg = MG.dmg * (u.side === 'ally' ? ALLY_DPS / ALLY_RATE[u.kind] : ALLY_TOUGH_K(t)) / r;
+    this.mgBursts.push({ u, t, p: t.pos.clone(), n, k: randi(1, n), hit: Math.random() < MG.acc, dmg, tick: 0, wait: 0 }); u.mgUntil = T + 1.5 + n * MG.tick + MG.wait;
+    this.stat.mgBursts = (this.stat.mgBursts || 0) + 1;
+  },
+  /* where its rounds leave: the roof gun's muzzle, else the coaxial's beside the turret's gun */
+  mgMuzzle(u, out) {
+    if (u.mg) return u.mgMuzzle(out);
+    const b = u.turret ? u.yaw - u.turret.rotation.y : u.yaw; return out.set(u.pos.x + Math.cos(b) * 2.5, u.pos.y + FIRE[u.kind].mh, u.pos.z + Math.sin(b) * 2.5);
+  },
+  mgUpdate(dt) {
+    for (let i = this.mgBursts.length - 1; i >= 0; i--) {
+      const b = this.mgBursts[i], u = b.u, t = b.t;
+      if (!u.alive || u.dead || b.n <= 0 || T < u.aaUntil) { this.mgBursts.splice(i, 1); continue; }
+      if (t.alive) b.p.copy(t.pos);   // (gone meanwhile: the rest go where he was)
+      if ((b.tick -= dt) > 0) continue; b.tick = MG.tick;
+      if (u.mg && u.mgOff > 0.2 && T - u.mgAimT < 0.2 && (b.wait += MG.tick) < MG.wait) continue;   // (the gun is still turning onto him; mgOff is only fresh while it is posed: aimMG)
+      const hit = b.hit && b.n === b.k && t.alive; b.n--;
+      const a = rand(0, TAU), off = hit ? 0 : rand(MG.spread[0], MG.spread[1]), x = b.p.x + Math.cos(a) * off, z = b.p.z + Math.sin(a) * off, y = hit ? b.p.y + 1 : groundH(x, z);
+      this.mgMuzzle(u, _bm); _bd.set(x - _bm.x, y - _bm.y, z - _bm.z); const d = _bd.length() || 1, fl = d / MG.v;
+      FX.tracers.spawn(_bm, _bd.multiplyScalar(MG.v / d), { life: fl, len: 4, w: 0.15, color: u.side === 'ally' ? 0xffb060 : 0xa8ff8a, glow: TRACER_GLOW.unit });
+      if (b.n % 2 === 0) FX.flash.spawn(_bm, { s0: 0.9, s1: 1.8, life: 0.05 });
+      const dmg = b.dmg; this.after(fl, () => {
+        if (hit) { if (t.alive) { hurt(t, dmg); this.stat.mgHits = (this.stat.mgHits || 0) + 1; if (!t.alive) this.stat.mgKills = (this.stat.mgKills || 0) + 1; } return; }
+        _bp.set(x, y + 0.2, z); FX.dust.spawn(_bp, { s0: 0.5, s1: 1.8, life: rand(0.5, 0.8), a0: 0.5, color: ENV.dustTint.getHex(), v: _wv.set(rand(-1, 1), rand(1.5, 3), rand(-1, 1)), drag: 2 });   // (a spurt of dust)
+      });
+    }
   },
   /* ---- an APC's infantry: halted near the enemy (or at its own base), it lets them out by the rear door one by one; they run
      out in file and spread round it. If it moves off first, the rest stay aboard for the next halt ---- */
@@ -686,6 +765,7 @@ const BATTLE = {
      every unit in the frame that has reloaded */
   unitsOnBeat(band, st, volley) {
     const all = volley || st > 1.6; let n = 0;
+    for (const u of UNITS) if (u.mgReady && u.mgTgt && (band === MG.band || all || T - u.mgReady > 1.2)) this.mgFire(u);   // (its band, a volley, or waited long enough: any beat)
     for (const h of UNITS) if (h.kind === 'heli' && h.arm && (band !== 'high' || st > 1.4) && this.salvo(h, h.arm.tgt)) this.stat.salvoBeat++;   // (a helicopter lined up on a target dead ahead: the salvo on this beat)
     for (let i = 0; i < UNITS.length && n < UNIT_BEAT_MAX; i++) {
       const u = UNITS[i]; if (!u.ready || !u.tgt || !u.tgt.alive) continue;
@@ -890,6 +970,7 @@ const BATTLE = {
       const a = rand(0, TAU), r = Math.sqrt(Math.random()) * G.spread, c = Math.cos(a) * r, s = Math.sin(a) * r, L = GUNSHIP.state === 'orbit' ? GUNSHIP.look : null;
       const to = G.missile ? new V3(mx + c, 0, mz + s) : L ? new V3(L.x + ox + c, 0, L.z + oz + s) : new V3(px + c, 0, pz + s);
       to.y = G.air ? t.pos.y + t.ah : groundH(to.x, to.z) + (G.cluster ? CLUSTER.open : 0);
+      if (G.missile && G.air && t.kind === 'heli') HELI_FLARES.dump(t);   // (it sees the missile coming: flares, for the look)
       if (G.missile) { if (this.pod && this.pod.id === w.id) this.pod.n++; this.missiles.push({ w, G, tgt: G.spread < 2 && !A ? t : null, from: this.muzzle(new V3(), rand(-1, 1) > 0 ? rand(8, 14) : rand(-14, -8)).addScaledVector(_bt.set(camera.matrixWorld.elements[4], camera.matrixWorld.elements[5], camera.matrixWorld.elements[6]), -3), to, p: 0, t: 0, dur: G.missile, rush: false, puff: 0, fx, dmg, laser: w.id === 'hf' });
         if (w.id === 'hf') { this.lase = { tgt: t, p: t.pos.clone(), m: this.missiles[this.missiles.length - 1] }; this.stat.lased++; }   // (the designator holds the spot on it until the hit)
         return; }
@@ -1153,7 +1234,7 @@ const BATTLE = {
     const now = RT(); this.silent = AUD.active ? now - AUD.lastActive : this.silent + clamp(now - (this.silentRT || now), 0, 0.5); this.silentRT = now;   // (silence counted only while running: a paused wallpaper, music on, is no silence)
     if (this.spent && this.silent > COST_RESET) this.spent = 0;   // (the mission is over: the next one's cost from 0; the HUD rolls it down, HUD.spentAt)
     for (let i = this.pend.length - 1; i >= 0; i--) if (T >= this.pend[i].t) { const p = this.pend[i]; this.pend.splice(i, 1); p.fn(); }
-    this.ricoN = 0; this.puffN = 0; this.flyMissiles(dt); this.flySubs(dt); this.flyRockets(dt); this.laser(dt); this.subBeat(); this.cookUpdate(dt);
+    this.ricoN = 0; this.puffN = 0; this.flyMissiles(dt); this.flySubs(dt); this.flyRockets(dt); HELI_FLARES.update(dt); this.mgUpdate(dt); this.laser(dt); this.subBeat(); this.cookUpdate(dt);
     for (let i = UNITS.length - 1; i >= 0; i--) this.think(UNITS[i], dt, fight);
     for (let i = this.cols.length - 1; i >= 0; i--) {
       const E = this.cols[i], c = E.col;

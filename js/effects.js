@@ -233,7 +233,8 @@ function blast(p, s) {
 /* ---- missiles in flight: a light body with a dark nose you can see at the gunship's zoom (drawn MISSILE_LOOK × its size), a
    flame of its own out of the tail (a cone of light: a white-hot core, an orange tongue, fading to nothing; bright past a sunlit
    white, so the sensor's bloom catches it; white-hot on the thermal sensor), and a dense trail of smoke laid every few metres
-   (whatever the speed). A flare is only a light that falls, with a little smoke: see AA in js/weather.js ---- */
+   (whatever the speed). A flare is only a light that falls, with a little smoke (flareStep: the gunship's, AA in js/weather.js, and
+   a helicopter's, HELI_FLARES in js/battle.js) ---- */
 const MISSILE_LOOK = 2.5;
 /* geometries merged into one, with vertex colours: list of [geometry, colour] or [geometry, fn(x, y, z) → [r, g, b] (linear)] */
 function mergeGeos(list) {
@@ -282,6 +283,15 @@ class Plumes extends StepPool {
   }
   /* the flame at a missile's nozzle p (dir: its heading), s: its scale; it flickers, a new length and width every step */
   add(p, dir, s) { const k = s * MISSILE_LOOK; this.put(p, dir, k * rand(1.1, 1.7), k * rand(0.3, 0.38), k * rand(0.3, 0.38)); }
+}
+/* a flare's step ({ p, v, life, puff, s }): it falls and slows, a light from `pool` (FX.flare near the lens, FX.fire in the world) and a
+   puff of smoke every 0.06 s; false once it has burnt out or come down to the ground. The gunship's (AA.drop) and a helicopter's (HELI_FLARES, js/battle.js) */
+function flareStep(f, dt, pool) {
+  f.life -= dt; if (f.life <= 0) return false;
+  const s = f.s || 1; f.v.y -= 6 * dt; f.v.multiplyScalar(1 - 0.5 * dt); f.p.addScaledVector(f.v, dt); if (f.p.y < groundH(f.p.x, f.p.z)) return false;   // (from a helicopter low over the ground)
+  pool.spawn(f.p, { s0: 1.5 * s * Math.min(1, f.life), s1: 0.7 * s, life: 0.09 });
+  if ((f.puff -= dt) <= 0) { f.puff = 0.06; FX.smoke.spawn(f.p, { s0: 0.6 * s, s1: 2.6 * s, life: 1.2, a0: 0.28, color: 0xe8e8e8 }); }
+  return true;
 }
 const _mfT = new V3(), _mfV = new V3();
 /* a missile's look this step: m keeps its trail's last puff (m.trail), p its position, dir its heading (unit); o: { s scale,
