@@ -10,9 +10,13 @@ Day and night follow your PC clock, the land follows the seasons.
 
 ![A fight at night, white-hot](screenshots/fight-wh.jpg)
 
+- **Steam Workshop**: https://steamcommunity.com/sharedfiles/filedetails/?id=3847858993
 - **Live demo** (runs in the browser): https://wladbelsky.github.io/Danger-Close/
 
 ## Install
+
+The easiest way is to subscribe on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3847858993).
+To run it from this repository instead:
 
 1. Copy the `Danger Close` folder into
    `...\Steam\steamapps\common\wallpaper_engine\projects\myprojects\`,
