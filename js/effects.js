@@ -72,17 +72,17 @@ const SPRITE_VS = `attribute vec3 iPos; attribute vec4 iCol; attribute vec2 iSR;
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
   }`;
-const SPRITE_FS = `uniform sampler2D map; uniform float uThermal; uniform float uHeat; uniform float uGain; uniform float uLit; varying vec2 vUv; varying vec4 vCol;
+const SPRITE_FS = `uniform sampler2D map; uniform float uThermal; uniform float uHeat; uniform float uIR; uniform float uGain; uniform float uLit; varying vec2 vUv; varying vec4 vCol;
   #include <fog_pars_fragment>
   void main() {
     gl_FragColor = vCol * texture2D(map, vUv);
-    if (uThermal > 0.5) gl_FragColor.rgb = vec3(uHeat); else gl_FragColor.rgb *= uGain * uLit;   // a pool's heat: flashes white-hot, smoke cold
+    if (uThermal > 0.5) { gl_FragColor.rgb = vec3(uHeat); gl_FragColor.a *= uIR; } else gl_FragColor.rgb *= uGain * uLit;   // a pool's heat: flashes white-hot, smoke cold; ir: how much of it the thermal sensor sees
     #include <fog_fragment>
   }`;
 const _sfxFwd = new V3(), farFirst = (a, b) => b.depth - a.depth;
 class SpriteFX {
-  /* heat: what the pool shows on the thermal sensor (0 cold ... 1 white-hot) */
-  constructor(scene, tex, blending, n, fog, heat) {
+  /* heat: what the pool shows on the thermal sensor (0 cold ... 1 white-hot); ir: its opacity there (1: as in TV; a smoke screen's: thin) */
+  constructor(scene, tex, blending, n, fog, heat, ir = 1) {
     this.n = n; this.sorted = blending !== THREE.AdditiveBlending;   // additive blending is order independent
     this.items = []; this.live = [];
     for (let i = 0; i < n; i++) this.items.push({ on: false, p: new V3(), v: new V3(), col: new THREE.Color(), rot: 0, life: 0, max: 1, s0: 1, s1: 1, a0: 1, drag: 0, rise: 0, sc: 1, a: 0, depth: 0 });
@@ -92,7 +92,7 @@ class SpriteFX {
     this.aPos = attr('iPos', 3); this.aCol = attr('iCol', 4); this.aSR = attr('iSR', 2); this.attrs = [this.aPos, this.aCol, this.aSR];
     geo.instanceCount = 0;
     const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog]); uniforms.map = { value: tex };
-    uniforms.uThermal = SU.uThermal; uniforms.uHeat = { value: heat != null ? heat : 0.15 }; uniforms.uGain = blending === THREE.AdditiveBlending ? { value: 1 } : SU.uGain; uniforms.uLit = blending === THREE.AdditiveBlending ? { value: 1 } : SU.uLit;   // (flashes are bright enough: no sensor gain)
+    uniforms.uThermal = SU.uThermal; uniforms.uHeat = { value: heat != null ? heat : 0.15 }; uniforms.uIR = { value: ir }; uniforms.uGain = blending === THREE.AdditiveBlending ? { value: 1 } : SU.uGain; uniforms.uLit = blending === THREE.AdditiveBlending ? { value: 1 } : SU.uLit;   // (flashes are bright enough: no sensor gain)
     const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: SPRITE_VS, fragmentShader: SPRITE_FS, blending, transparent: true, depthWrite: false, fog: !!fog });
     this.mesh = new THREE.Mesh(geo, mat); this.mesh.frustumCulled = false; this.mesh.visible = false;
     this.mesh.renderOrder = blending === THREE.AdditiveBlending ? 7 : 3; scene.add(this.mesh);
@@ -104,7 +104,7 @@ class SpriteFX {
     it.life = it.max = o.life || 1; it.s0 = o.s0 || 1; it.s1 = o.s1 || it.s0; it.a0 = o.a0 != null ? o.a0 : 1;
     if (o.v) it.v.copy(o.v); else it.v.set(0, 0, 0);
     it.drag = o.drag || 0; it.rise = o.rise || 0;
-    it.col.set(o.color != null ? o.color : 0xffffff); it.rot = Math.random() * 6.28;
+    it.col.set(o.color != null ? o.color : 0xffffff); it.rot = o.rot != null ? o.rot : Math.random() * 6.28;   // (rot given: no draw of Math.random, ILLUM)
     it.tintWithSmoke = !!o.smoke;
     return it;
   }

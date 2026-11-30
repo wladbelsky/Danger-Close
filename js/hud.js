@@ -267,6 +267,7 @@ const HUD = {
     K.ally.length = K.enemy.length = 0;
     for (const t of TRACKS) {
       const o = t.obj; if (!o.visible || o === lk) continue;   // (a lock's target: its box is the lock's, lockOn)
+      if (t.side === 'enemy' && SCREEN.hides(t.inf ? o : (o.userData && o.userData.veh) || o)) continue;   // (in a smoke screen: not seen in TV, js/smoke.js)
       const p = o.position; if (!VIEW.near(p, 40 + Math.max(0, p.y - CAM_TGT.y))) continue;
       _hp.copy(p); _hp.y += t.h; _hp.project(camera);
       if (_hp.z > 1 || Math.abs(_hp.x) > 1.05 || Math.abs(_hp.y) > 1.05) continue;

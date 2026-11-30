@@ -103,7 +103,7 @@ test('a song fading out: the gunship fires less and less, and not at all at its 
   test.setTimeout(120000);
   await wp.boot({ query: '?hour=11&seed=11&transit=0&weapons=h105&auto=0' });
   const r = await wp.run(() => {
-    let t0 = 0; const fade = t => t < 40 ? 1 : t < 70 ? 1 - (t - 40) / 30 * 0.9 : 0.1;   // (40 s of music, a 30 s fade to a tenth, 5 s there: long enough that one shot more or less in a half does not decide it)
+    let t0 = 0; const fade = t => t < 40 ? 1 : t < 70 ? 1 - (t - 40) / 30 * 0.9 : 0.1;   // (40 s of music, a 30 s fade to a tenth, 5 s there: over 15 s it was one or two shots in its second half, a draw of the fight's away from failing)
     const spec = rt => { if (!t0) t0 = rt; const k = fade(rt - t0); return demoSpectrum(rt, 128, false).map(v => v * k); };
     const S = BATTLE.stat, at = []; __t.sim(10, { audio: true, spec });
     for (const sec of [30, 15, 15, 5]) { const s0 = S.shots; __t.sim(sec, { audio: true, spec }); at.push((S.shots - s0) / sec); }

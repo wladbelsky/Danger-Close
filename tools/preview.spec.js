@@ -561,6 +561,27 @@ test('helis close', async ({ wp }) => {
   await look(0, 520, 'wh'); await look(2, 520, 'bh');
   await sheet(wp, shots, 4, 'helis-close.png');
 });
+/* every enemy vehicle on the ground (js/armor-enemy.js and the T-90, the BTR): all of them in TV and white-hot, then each one
+   close, two in thermal → enemy-vehicles.png */
+test('enemy vehicles', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 1200, height: 675 });
+  await wp.boot({ query: '?hour=10&seed=11&transit=0&season=summer&hud=0&weather=clear&clouds=0' });
+  await wp.run(() => {
+    ALLIES.update = () => {}; const S = LAYOUT.sites[0], ids = ['tank', 'apc', 'car'].flatMap(k => UNIT_LIST.enemy[k]), n = Math.ceil(ids.length / 3);
+    window.__V = ids.map((id, i) => {
+      const g = unitModel(id); g.scale.setScalar(ARMOR_SCALE);
+      const x = S.x + ((i % n) - (n - 1) / 2) * 11, z = S.z + (Math.floor(i / n) - 1) * 11; g.position.set(x, groundH(x, z), z); g.rotation.y = 0.5; scene.add(g);
+      const t = g.getObjectByName('turret'); if (t) t.rotation.y = -0.5;
+      return g;
+    });
+  });
+  const shots = [];
+  const look = async (i, zoom, mode) => { await wp.run(([i, zoom, mode]) => { const S = LAYOUT.sites[0], p = i < 0 ? { x: S.x, z: S.z } : window.__V[i].position; (SENSOR.manual = true, SENSOR).set(mode); HUD.markModes(); updateEnvironment(); GUNSHIP.look.set(p.x, groundH(p.x, p.z), p.z); GUNSHIP.aim.copy(GUNSHIP.look); GUNSHIP.ctr.copy(GUNSHIP.look); GUNSHIP.aimS.copy(GUNSHIP.look); GUNSHIP.vel.set(0, 0, 0); GUNSHIP.nextWander = 1e9; CFG.zoom = zoom; __t.sim(2.5); __t.render(); }, [i, zoom, mode]); shots.push((await wp.page.screenshot()).toString('base64')); };
+  await look(-1, 130, 'tv'); await look(-1, 130, 'wh');
+  const nV = await wp.run(() => window.__V.length); for (let i = 0; i < nV; i++) await look(i, 650, 'tv');
+  await look(0, 650, 'wh'); await look(nV - 1, 650, 'bh');
+  await sheet(wp, shots, 4, 'enemy-vehicles.png');
+});
 /* the AIM-9X's lock: the corners of the box and of the diamond shrinking onto it, both closed with the dot, SHOOT */
 test('aim lock', async ({ wp }) => {
   await wp.page.setViewportSize({ width: 1200, height: 675 });
@@ -679,6 +700,32 @@ test('reactions', async ({ wp }) => {
   await scene('tv'); await scene('wh');
   await sheet(wp, shots, 3, 'reactions.png');
 });
+/* the sensor's own character (SENSOR_FX): sharp / refocusing after a zoom (TV), blooming along the row and the fixed pattern before a
+   (white-hot), night vision's brightness control */
+test('sensor effects', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 1280, height: 720 });
+  const shots = [], at = async (fn, arg) => { await wp.run(fn, arg); shots.push((await wp.page.screenshot()).toString('base64')); };
+  await wp.boot({ query: '?hour=11&seed=11&season=summer&transit=0&weather=clear&clouds=0' });
+  await wp.run(() => { __t.sim(30, { audio: true }); });
+  await at(() => { __t.render(); });
+  await at(() => { GUNSHIP.zm *= 0.55; __t.sim(0.2, { audio: true }); __t.render(); });
+  await at(() => { __t.sim(3, { audio: true }); (SENSOR.manual = true, SENSOR).set('wh'); HUD.markModes(); updateEnvironment(); __t.sim(3, { audio: true }); __t.render(); });
+  await at(() => { CFG.fixedHour = 23.5; (SENSOR.manual = true, SENSOR).set('nv'); HUD.markModes(); updateEnvironment(); __t.sim(1, { audio: true }); __t.render(); });
+  await sheet(wp, shots, 3, 'sensor-fx.png');
+});
+/* illumination flares (ILLUM): night, TV / NV / white-hot, the light round the sensor's point with the shadows; a flare in the frame */
+test('illumination flares', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 1280, height: 720 });
+  const shots = [], at = async (fn, arg) => { await wp.run(fn, arg); shots.push((await wp.page.screenshot()).toString('base64')); };
+  await wp.boot({ query: '?hour=23.5&seed=11&spot=town&season=summer&transit=0&weather=clear&clouds=0&mode=tv&aa=0' });
+  await at(() => { CFG.illum = false; CFG.zoom = 60; __t.sim(8, { audio: true }); __t.render(); });
+  await at(() => { CFG.illum = true; ILLUM.next = 0; for (let i = 0; i < 200 && !ILLUM.list.length; i++) __t.sim(0.05, { audio: true }); const f = ILLUM.list[0]; f.c.set(CAM_TGT.x + 60, CAM_TGT.y + 60, CAM_TGT.z - 30); __t.sim(4, { audio: true }); __t.render(); });
+  await at(() => { __t.sim(20, { audio: true }); __t.render(); });
+  await at(() => { (SENSOR.manual = true, SENSOR).set('nv'); HUD.markModes(); updateEnvironment(); __t.sim(0.5, { audio: true }); __t.render(); });
+  await at(() => { (SENSOR.manual = true, SENSOR).set('wh'); HUD.markModes(); updateEnvironment(); __t.sim(0.5, { audio: true }); __t.render(); });
+  await at(() => { (SENSOR.manual = true, SENSOR).set('tv'); HUD.markModes(); updateEnvironment(); const f = ILLUM.list[0] || ILLUM.list[ILLUM.list.length - 1]; const up = 70; f.c.set(CAM_TGT.x + Math.cos(camAz) * up, CAM_TGT.y + up, CAM_TGT.z + Math.sin(camAz) * up); __t.sim(0.1, { audio: true }); __t.render(); });
+  await sheet(wp, shots, 3, 'illum-flares.png');
+});
 
 /* trees.png: a forest's edge with hedgerows and lone trees, close and far, TV / white-hot by day, summer / autumn / winter, NV at night */
 test('trees', async ({ wp }) => {
@@ -701,4 +748,20 @@ test('trees', async ({ wp }) => {
     }
     return c.toDataURL('image/png');
   }));
+});
+
+/* the enemies' base (built on its site with no fight): the whole compound and a closer look by day in TV, white-hot and black-hot,
+   at night in white-hot and night vision; an allied outpost in white-hot beside it → enemy-base.png */
+test('enemy base', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 960, height: 540 });
+  const shots = [], at = async (fn, arg) => { await wp.run(fn, arg); shots.push((await wp.page.screenshot()).toString('base64')); };
+  await wp.boot({ query: '?hour=11&seed=11&transit=0&season=summer&weather=clear&clouds=0&mode=tv&aa=0&hud=0' });
+  await wp.run(() => {
+    window.__follow = (p) => { GUNSHIP.look.set(p.x, groundH(p.x, p.z), p.z); GUNSHIP.aim.copy(GUNSHIP.look); GUNSHIP.ctr.copy(GUNSHIP.look); GUNSHIP.aimS.copy(GUNSHIP.look); GUNSHIP.vel.set(0, 0, 0); GUNSHIP.nextWander = 1e9; };
+    window.__view = (m, h, z, p) => { CFG.fixedHour = h; (SENSOR.manual = true, SENSOR).set(m); updateEnvironment(); CFG.zoom = z; __follow(p || __B); __t.sim(0.6); __t.render(); };
+    const st = LAYOUT.sites[0]; CFG.zoom = 55; __follow(st); __t.sim(3); window.__B = BATTLE.buildBase(st); __t.sim(3);
+  });
+  for (const [m, h, z] of [['tv', 11, 55], ['wh', 11, 55], ['bh', 11, 55], ['tv', 11, 110], ['wh', 11, 110], ['wh', 23.5, 55], ['nv', 23.5, 55], ['bh', 23.5, 110]]) await at(([m, h, z]) => __view(m, h, z), [m, h, z]);
+  await at(() => __view('wh', 11, 55, LAYOUT.outposts[0]));
+  await sheet(wp, shots, 3, 'enemy-base.png');
 });

@@ -26,8 +26,12 @@ function mgGun(p, x, y, z, D, C, shield) {
   if (shield) { box(m, 0.015, 0.15, 0.24, C, 0.1, 0.03, 0); for (const s of [-1, 1]) box(m, 0.08, 0.13, 0.012, C, 0.065, 0.03, s * 0.12).rotation.y = s * 0.5; }
   m.userData.muzzle = 0.45; return m;
 }
-/* smoke grenade launchers: a row of short tubes either side, tilted outward and up */
-function smokers(t, x0, dx, n, y, z, D) { for (const s of [-1, 1]) for (let i = 0; i < n; i++) cyl(t, 0.024, 0.024, 0.08, 6, D, x0 + i * dx, y, s * z).rotation.x = s * 0.65; }
+/* smoke grenade launchers: a row of short tubes either side, tilted outward and up; each tube's mouth kept in the turret's
+   userData.smokers as [x, y, z, side] (js/smoke.js fires them) */
+function smokers(t, x0, dx, n, y, z, D) {
+  const L = t.userData.smokers || (t.userData.smokers = []);
+  for (const s of [-1, 1]) for (let i = 0; i < n; i++) { cyl(t, 0.024, 0.024, 0.08, 6, D, x0 + i * dx, y, s * z).rotation.x = s * 0.65; L.push([x0 + i * dx, y + 0.03, s * (z + 0.03), s]); }
+}
 function antenna(g, x, y, z, h, D) { strut(g, new V3(x, y, z), new V3(x - 0.05, y + h, z), 0.006, D); }
 
 /* T-90 — a low hull with a long sloped glacis under ERA, rounded turret with Kontakt-5 wedges, the Shtora's red eyes, a 12.7 mm
@@ -94,7 +98,7 @@ function buildBTR() {
   mergeStatic(g, [t, mg]); return g;
 }
 
-/* ---- the allies' vehicles (a sandier olive) and the enemies' car ---- */
+/* ---- the allies' vehicles (a sandier olive; the enemy's others: js/armor-enemy.js) ---- */
 /* M1 Abrams — long flat hull, angular turret with a bustle rack, skirts, the commander's .50 behind a shield */
 function buildAbrams() { const g = new THREE.Group(), { t, mg } = abramsParts(g); mergeStatic(g, [t, mg]); return g; }
 /* its hull and turret built into g, unmerged (the TUSK adds its kit to them: js/armor-ally.js): the turret t, its roof gun mg */
@@ -161,24 +165,6 @@ function buildHumvee() {
   const mg = mgGun(t, 0.0, 0.2, 0, D, C2, false);
   mergeStatic(g, [t, mg]); return g;
 }
-/* a technical: a faded pickup with a heavy machine gun on a post in the bed (behind a shield), a spare wheel and cans in the bed */
-function buildTechnical() {
-  const g = new THREE.Group(), C = HOT(0x9a9282, 0.15), C2 = HOT(0x7e776a, 0.15), D = HOT(0x222424, 0.25), W = HOT(0x77736a, 0.25), E = HOT(0x8a8274, 0.5), G = HOT(0x18222c, 0.12), L = HOT(0xa8a898, 0.2), K = HOT(0x1d1e1c, 0.2), J = HOT(0x4e5a3a, 0.15);
-  box(g, 1.75, 0.24, 0.66, C, 0, 0.38, 0); box(g, 0.5, 0.14, 0.64, E, 0.6, 0.57, 0);
-  taper(g, 0.48, 0.3, 0.64, C, 0.13, 0.65, 0, 0.78, 0.9, -0.04); box(g, 0.02, 0.18, 0.56, G, 0.32, 0.66, 0); box(g, 0.02, 0.14, 0.5, G, -0.115, 0.68, 0);
-  for (const s of [-1, 1]) {
-    box(g, 0.82, 0.16, 0.04, C2, -0.45, 0.58, s * 0.31); box(g, 0.26, 0.13, 0.01, G, 0.13, 0.69, s * 0.295);
-    for (const x of [-0.55, 0.58]) { wheel(g, x, 0.17, s * 0.33, 0.17, 0.12, D); wheel(g, x, 0.17, s * 0.4, 0.07, 0.02, W); }
-    box(g, 0.02, 0.05, 0.08, L, 0.86, 0.47, s * 0.24); box(g, 0.02, 0.05, 0.05, D, 0.3, 0.7, s * 0.37);
-  }
-  box(g, 0.04, 0.16, 0.62, C2, -0.85, 0.58, 0); box(g, 0.05, 0.06, 0.68, D, 0.89, 0.3, 0);
-  cyl(g, 0.15, 0.15, 0.08, 10, K, -0.72, 0.54, 0.12); for (const z of [-0.2, -0.08]) box(g, 0.1, 0.16, 0.08, J, -0.74, 0.58, z);   // spare wheel, jerrycans
-  const t = turretGroup(g, -0.48, 0.62);
-  box(t, 0.04, 0.3, 0.04, D, 0, 0.15, 0);
-  const mg = mgGun(t, 0, 0.36, 0, D, C2, true);
-  mergeStatic(g, [t, mg]); return g;
-}
-
 /* a wreck: one burnt colour, cooling in four stages (noBake: the merged mesh's baked heat no longer counts) */
 const WRECK_MATS = [0.62, 0.34, 0.14, 0.02].map(h => { const m = sensorMat(new THREE.MeshPhongMaterial({ color: 0x1b1a18, flatShading: true, shininess: 2, specular: 0x080808 }), h); m.userData.shared = true; m.userData.noBake = true; return m; });
 function toWreck(g, stage) { g.traverse(o => { if (o.isMesh) o.material = WRECK_MATS[stage]; }); }

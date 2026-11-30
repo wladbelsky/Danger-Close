@@ -91,6 +91,12 @@ const WE_PROPERTIES = {
   "type": "bool",
   "value": true
  },
+ "sensorfx": {
+  "order": 9,
+  "text": "Sensor effects (refocus, blooming)",
+  "type": "bool",
+  "value": true
+ },
  "timemode": {
   "order": 10,
   "text": "Time of day",
@@ -309,6 +315,18 @@ const WE_PROPERTIES = {
  "aa": {
   "order": 34,
   "text": "Anti-aircraft fire and flares",
+  "type": "bool",
+  "value": true
+ },
+ "illum": {
+  "order": 35,
+  "text": "Illumination flares at night",
+  "type": "bool",
+  "value": true
+ },
+ "smoke": {
+  "order": 36,
+  "text": "Smoke screens from tanks and APCs",
   "type": "bool",
   "value": true
  },

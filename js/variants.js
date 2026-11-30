@@ -20,8 +20,10 @@
    rico      by weapon id: the chance a round glances off it (RICO)
    pref      by weapon id: how much the auto-switching wants that weapon for it (1 unless listed)
    cook      a wreck cooking off: n pops (p: the chance it cooks off at all)
+   smoke     the chance it fires its smoke grenades at a threat (js/smoke.js; only a model whose turret has smokers)
    lamp      its headlights: ahead of the centre, to each side, up, m (js/lights.js)
-   w         a variant's weight when its side's role is drawn (variantFor; 1 unless listed)                                       */
+   w         a variant's weight when its side's role is drawn (variantFor; 1 unless listed, 0: never drawn)
+   A null overrides with none: `fire: null` a vehicle with no gun (it still lets its troops out), `troops: null` one with no room.                                       */
 const UNIT_KINDS = {
   inf: {
     hp: 1, ah: 1.1, allyRate: 1.6,
@@ -37,14 +39,14 @@ const UNIT_KINDS = {
     pref: { g25: 1.5, g30: 2.5, h105: 1.5, b40: 2.5, hf: 1.5, apk: 2.5, gbu: 1.2, cbu: 2, las: 1.5, rail: 1.5 }
   },
   apc: {
-    hp: 7, ah: 1.9, trackH: 2.2, speed: 9.5, coast: 3, standoff: 32, troops: [4, 6], allyRate: 1.6, mg: true, rpg: 4,
+    hp: 7, ah: 1.9, trackH: 2.2, speed: 9.5, coast: 3, standoff: 32, troops: [4, 6], allyRate: 1.6, mg: true, rpg: 4, smoke: 0.6,
     fire: { range: 180, reload: [2, 4], n: 3, v: 380, len: 6, w: 0.26, acc: 0.4, dmg: 1.4, mh: 2.6, band: 'mid', blast: 0.35, flash: 0.8 },
     vs: { inf: 1, car: 1.4, apc: 1, tank: 0.25, heli: 1, struct: 0.3 },
     armor: { g25: 0.2, g30: 0.4 }, rico: { g25: 1, g30: 1, b40: 0.7 }, cook: { n: 2 }, lamp: [3.3, 0.95, 1.4],
     pref: { g25: 0.3, g30: 2, h105: 2.5, b40: 2.2, hf: 2.5, apk: 2, gbu: 2, cbu: 3, las: 1.5, rail: 2 }
   },
   tank: {
-    hp: 14, ah: 1.9, trackH: 2.2, speed: 8, coast: 4, standoff: 45, allyRate: 1.3, mg: true, rpg: 5,
+    hp: 14, ah: 1.9, trackH: 2.2, speed: 8, coast: 4, standoff: 45, allyRate: 1.3, mg: true, rpg: 5, smoke: 0.8,
     fire: { range: 230, reload: [5, 8], n: 1, v: 520, len: 7, w: 0.4, acc: 0.45, dmg: 7, mh: 2.2, band: 'low', blast: 1.2, flash: 2.2 },
     vs: { inf: 0.3, car: 1, apc: 1, tank: 1, heli: 0, struct: 0.5 },
     cook: { n: 3 }, lamp: [3.4, 1.15, 1.5],
@@ -67,7 +69,7 @@ const UNIT_VARIANTS = {
   bradley:   { side: 'ally',  kind: 'apc',  build: buildBradley },   // (no roof gun: its coaxial, MG.coax)
   humvee:    { side: 'ally',  kind: 'car',  build: buildHumvee },
   tusk:      { side: 'ally',  kind: 'tank', build: buildAbramsTUSK, w: 0.7, hp: 15, rpg: 3.5 },   // (its reactive tiles and slats: an RPG does less)
-  stryker:   { side: 'ally',  kind: 'apc',  build: buildStryker, hp: 6, speed: 11, troops: [6, 9], lamp: [3.4, 0.9, 1.2],
+  stryker:   { side: 'ally',  kind: 'apc',  build: buildStryker, hp: 6, speed: 11, lamp: [3.4, 0.9, 1.2],
                fire: { dmg: 1.1, n: 3, len: 5, w: 0.22, blast: 0.2, flash: 0.6, mh: 2.6 } },   // (a .50 on its remote station, not a cannon)
   jltv:      { side: 'ally',  kind: 'car',  build: buildJLTV, hp: 4, speed: 13, ah: 1.5, trackH: 2.2, lamp: [3.0, 0.8, 1.2], fire: { mh: 2.8 } },
   matv:      { side: 'ally',  kind: 'car',  build: buildMATV, w: 0.8, hp: 5, speed: 10, ah: 1.6, trackH: 2.3, troops: [3, 4], lamp: [3.1, 0.85, 1.3], fire: { mh: 3.0 } },
@@ -77,9 +79,25 @@ const UNIT_VARIANTS = {
   ah64:      { side: 'ally',  kind: 'heli', build: buildAH64 },
   uh60:      { side: 'ally',  kind: 'heli', build: buildUH60 },
   ah1z:      { side: 'ally',  kind: 'heli', build: buildAH1Z },
-  t90:       { side: 'enemy', kind: 'tank', build: buildT90 },
-  btr:       { side: 'enemy', kind: 'apc',  build: buildBTR },
-  technical: { side: 'enemy', kind: 'car',  build: buildTechnical },
+  t90:       { side: 'enemy', kind: 'tank', build: buildT90, w: 2 },
+  t14:       { side: 'enemy', kind: 'tank', build: buildT14, hp: 16, speed: 8.5, lamp: [4.3, 1.4, 1.5] },   // (heavier, rarer)
+  gvozdika:  { side: 'enemy', kind: 'tank', build: buildGvozdika, w: 0.7, hp: 8, speed: 8.5, standoff: 35, rpg: 6, lamp: [3.7, 1.15, 1.5],   // 2S1: thin armour, a howitzer: slower, harder
+               fire: { range: 260, reload: [7, 10], dmg: 9, blast: 1.6, flash: 2.8 }, vs: { inf: 0.5 } },
+  btr:       { side: 'enemy', kind: 'apc',  build: buildBTR, w: 2 },
+  bmp2:      { side: 'enemy', kind: 'apc',  build: buildBMP2, w: 2, speed: 9, troops: [5, 7], lamp: [3.1, 1.1, 1.4] },
+  mtlb:      { side: 'enemy', kind: 'apc',  build: buildMTLB, hp: 5, speed: 8, troops: [0, 4], lamp: [3.1, 1.1, 1.4],   // twin 23 mm on the roof
+               fire: { n: 4, reload: [1.8, 3.4], dmg: 1.1, len: 5, w: 0.22 }, vs: { heli: 1.3 } },
+  shilka:    { side: 'enemy', kind: 'apc',  build: buildShilka, w: 0.5, hp: 6, troops: null, lamp: [3.1, 1.2, 1.35],          // four 23 mm guns: the sensor goes for it first
+               fire: { n: 6, reload: [1.6, 3], dmg: 1.0, range: 220, len: 5, w: 0.22 }, vs: { heli: 1.5 },
+               pref: { g25: 0.5, g30: 3, h105: 3.5, b40: 3, hf: 3.5, apk: 3, gbu: 3, cbu: 4, las: 2.5, rail: 3 } },
+  technical: { side: 'enemy', kind: 'car',  build: buildTechnical, w: 2 },   // a heavy machine gun
+  techzu:    { side: 'enemy', kind: 'car',  build: buildTechZU, fire: { n: 4, dmg: 0.7, band: 'mid' }, vs: { heli: 1 } },   // a ZU-23-2
+  techspg:   { side: 'enemy', kind: 'car',  build: buildTechSPG, w: 0.7, vs: { apc: 1, tank: 0.5 },                       // an SPG-9: a slow round at armour
+               fire: { range: 200, reload: [8, 12], n: 1, v: 250, len: 3, w: 0.35, dmg: 4, mh: 2.1, band: 'low', blast: 0.6, flash: 1.6 } },
+  techmortar: { side: 'enemy', kind: 'car', build: buildTechMortar, w: 0.5, vs: { apc: 0.5, tank: 0.2, heli: 0, struct: 0.5 },   // a mortar: slow rounds from afar
+               fire: { range: 280, reload: [6, 9], n: 1, v: 140, len: 1.5, w: 0.3, dmg: 3, acc: 0.3, mh: 1.6, band: 'low', blast: 0.9, flash: 1.2 } },
+  ural:      { side: 'enemy', kind: 'car',  build: buildUral, w: 1.2, speed: 11, troops: [8, 10], fire: null, lamp: [3.6, 1.1, 1.6], cook: { n: 1, p: 0.3 } },   // a lorry: no gun, a squad
+  tigr:      { side: 'enemy', kind: 'car',  build: buildTigr, hp: 4, speed: 14, lamp: [2.85, 0.9, 1.4], armor: { g25: 0.4, g30: 0.7 } },   // armoured: faster
   mi24:      { side: 'enemy', kind: 'heli', build: buildMi24 },
   ka52:      { side: 'enemy', kind: 'heli', build: buildKa52 },
   mi8:       { side: 'enemy', kind: 'heli', build: buildMi8 }
@@ -96,7 +114,7 @@ const UNIT_MIX = {
 const UNIT_SPEC = {}, UNIT_LIST = { ally: {}, enemy: {} };
 (() => {
   const NEST = ['fire', 'vs', 'armor', 'rico', 'pref', 'cook'];
-  const merge = (base, o) => { const s = Object.assign({}, base, o); for (const k of NEST) if (base[k] || o[k]) s[k] = Object.assign({}, base[k], o[k]); s.armor = s.armor || {}; s.rico = s.rico || {}; s.pref = s.pref || {}; return s; };
+  const merge = (base, o) => { const s = Object.assign({}, base, o); for (const k of NEST) if (o[k] !== null && (base[k] || o[k])) s[k] = Object.assign({}, base[k], o[k]); s.armor = s.armor || {}; s.rico = s.rico || {}; s.pref = s.pref || {}; return s; };   // (null: none, a lorry's fire)
   for (const k in UNIT_KINDS) UNIT_SPEC[k] = merge(UNIT_KINDS[k], { kind: k });
   for (const id in UNIT_VARIANTS) {
     const v = UNIT_VARIANTS[id], K = UNIT_KINDS[v.kind]; if (!K) throw new Error('variant ' + id + ': no kind ' + v.kind);
@@ -106,7 +124,7 @@ const UNIT_SPEC = {}, UNIT_LIST = { ally: {}, enemy: {} };
 })();
 /* a variant of a side's role (an id): the only one there is, else drawn by weight — from a stream of its own, so a new model does
    not shift every other random draw (the tests' scenarios); under the tests (their uuid stream is there) it starts the same each run */
-const VARIANT_RNG = mulberry32(self.__uuidRandom ? 0x7a51 : Date.now() >>> 0);
+const VARIANT_RNG = mulberry32(self.__uuidRandom ? 1 : Date.now() >>> 0);
 function variantFor(side, kind) {
   const L = UNIT_LIST[side][kind]; if (!L) throw new Error('no ' + side + ' ' + kind);
   if (L.length === 1) return L[0];

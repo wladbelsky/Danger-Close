@@ -30,14 +30,21 @@ function sensorHook(shader) {
 function sensorMat(mat, heat) { mat.onBeforeCompile = sensorHook; if (heat != null) mat.userData.heat = heat; return mat; }
 
 const POST_FS = `
-  uniform sampler2D tMap; uniform float uMode, uTime, uNight, uExp; varying vec2 vUv;
+  uniform sampler2D tMap; uniform sampler2D tAbc; uniform float uMode, uTime, uNight, uExp, uFx, uBlur; uniform vec2 uPx; varying vec2 vUv;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   /* linear light → the display: a soft shoulder for what is over 1 (flashes, snow in the sun), then the sRGB curve. Thermal frames hold heat, not light: taken as they are */
   vec3 show(vec3 c) { if (uMode > 0.5 && uMode < 2.5) return c; c *= uExp; c = c / (1.0 + max(c - 0.8, 0.0) * 0.55); return pow(clamp(c, 0.0, 1.0), vec3(0.4545)); }
   vec3 over(float lod) { vec3 x = max(textureLod(tMap, vUv, lod).rgb * uExp - vec3(1.9), vec3(0.0)); return x / (1.0 + x); }
   vec3 bright(float lod, float cut) { return max(show(textureLod(tMap, vUv, lod).rgb) - vec3(cut), vec3(0.0)); }
+  float hot(vec2 p) { return max(textureLod(tMap, p, 1.5).r - 0.8, 0.0); }   // (thermal: what saturates the detector)
   void main() {
-    vec3 c = show(texture2D(tMap, vUv).rgb);
+    vec3 raw = texture2D(tMap, vUv).rgb;
+    if (uBlur > 0.004) {                                        // the lens refocusing after a zoom: a ring of taps from a blurred level
+      vec3 s = vec3(0.0); float r = uBlur * 7.0;
+      for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854 + 0.39; s += textureLod(tMap, vUv + vec2(cos(a), sin(a)) * r * uPx, uBlur * 2.4).rgb; }
+      raw = mix(raw, s * 0.125, smoothstep(0.0, 0.3, uBlur));
+    }
+    vec3 c = show(raw);
     vec3 glow = uMode > 0.5 && uMode < 2.5 ? bright(2.0, 0.74) * 0.55 + bright(3.5, 0.66) * 0.75 + bright(5.5, 0.56) * 0.9   // thermal: what is hot blooms
       : over(2.0) * 0.55 + over(3.5) * 0.75 + over(5.5) * 0.9;                                                          // light: only what is brighter than a white surface in the sun (flashes, tracers, fire)
     vec2 q = vUv - 0.5; float vig = 1.0 - dot(q, q) * 0.62;
@@ -48,11 +55,18 @@ const POST_FS = `
       c += glow * 0.8; float l = dot(c, vec3(0.299, 0.587, 0.114));
       o = mix(vec3(l), c, mix(0.86, 0.45, uNight)); o = smoothstep(0.0, 1.0, o) * 0.35 + o * 0.65; o += grain * 0.055; o *= 1.0 - scan * 0.13;
     } else if (uMode < 2.5) {                                   // thermal: the heat is in the red channel
-      float h = c.r + glow.r * 0.9; h = smoothstep(0.08, 0.92, h);
+      float h = c.r + glow.r * 0.9;
+      if (uFx > 0.5) {
+        float st = 0.0; for (int i = 1; i <= 8; i++) { float dx = float(i) * 0.009, w = 1.0 - float(i) / 9.0; st += (hot(vUv + vec2(dx, 0.0)) + hot(vUv - vec2(dx, 0.0))) * w * w; }
+        h += st * 0.4;                                         // blooming: a saturated hot spot leaks along its row of the detector
+      }
+      h = smoothstep(0.08, 0.92, h);
       if (uMode > 1.5) h = 1.0 - h;
       h += grain * 0.05; o = vec3(h) * vec3(0.985, 1.0, 0.99); o *= 1.0 - scan * 0.07;
     } else {                                                    // night vision: amplified mono, in the phosphor's green
-      float l = dot(c, vec3(0.299, 0.587, 0.114)) + glow.g * 0.9; l = pow(clamp(l, 0.0, 1.0), 0.82);
+      float l = dot(c, vec3(0.299, 0.587, 0.114)) + glow.g * 0.9;
+      if (uFx > 0.5) { float m = texture2D(tAbc, vec2(0.5)).r * uExp; l *= 1.0 / (1.0 + max(m - 0.3, 0.0) * 1.6); }   // the tube's automatic brightness control: a bright frame (a flare, a fire) is turned down whole
+      l = pow(clamp(l, 0.0, 1.0), 0.82);
       vec3 a = vec3(0.01, 0.07, 0.03), b = vec3(0.16, 0.52, 0.19), d = vec3(0.80, 0.98, 0.70);
       o = l < 0.5 ? mix(a, b, l * 2.0) : mix(b, d, (l - 0.5) * 2.0);
       o += grain * 0.085 * (0.6 + l); o *= 1.0 - scan * 0.09;
@@ -60,23 +74,37 @@ const POST_FS = `
     gl_FragColor = vec4(o * vig, 1.0);
   }`;
 
+/* the sensor's own character (CFG.sensorFx, the property "Sensor effects"): the lens out of focus for a moment after a zoom;
+   blooming along the row of a saturated hot spot (thermal); the night vision tube's automatic brightness control. (A thermal
+   calibration with a frozen frame was tried and taken out at the user's request: it looked like the wallpaper lagging.) */
+const SENSOR_FX = { zoomRate: [0.12, 0.9], blurIn: 7, blurOut: 2.2, blur: 1, abcT: 0.6 };
 const SENSOR = {
   mode: 'tv', rt: null, post: null, postScene: null, postCam: null,
   build(renderer) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     this.rt = new THREE.WebGLRenderTarget(size.x, size.y, { samples: CFG.msaa, depthBuffer: true, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
     this.post = new THREE.ShaderMaterial({
-      uniforms: { tMap: { value: this.rt.texture }, uMode: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uExp: { value: 1.6 } },
+      uniforms: { tMap: { value: this.rt.texture }, uMode: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uExp: { value: 1.6 }, uFx: { value: 1 }, uBlur: { value: 0 }, tAbc: { value: null }, uPx: { value: new THREE.Vector2(1 / size.x, 1 / size.y) } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: POST_FS, depthTest: false, depthWrite: false
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.post); quad.frustumCulled = false;
     this.postScene = new THREE.Scene(); this.postScene.add(quad);
     this.postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    // the night vision tube's brightness control follows the frame's mean slowly (SENSOR_FX.abcT): a 1×1 target eased frame to frame
+    const o = { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
+    this.abc = [new THREE.WebGLRenderTarget(1, 1, o), new THREE.WebGLRenderTarget(1, 1, o)]; this.abcI = 0; this.abcRT = 0;
+    this.abcMat = new THREE.ShaderMaterial({
+      uniforms: { tMap: { value: this.rt.texture }, tPrev: { value: null }, uK: { value: 1 } },
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'uniform sampler2D tMap, tPrev; uniform float uK; void main() { float m = dot(textureLod(tMap, vec2(0.5), 12.0).rgb, vec3(0.299, 0.587, 0.114)); gl_FragColor = vec4(mix(texture2D(tPrev, vec2(0.5)).r, m, uK), 0.0, 0.0, 1.0); }',
+      depthTest: false, depthWrite: false
+    });
+    const aq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.abcMat); aq.frustumCulled = false; this.abcScene = new THREE.Scene(); this.abcScene.add(aq);
   },
   resize(renderer) {
     const s = renderer.getDrawingBufferSize(new THREE.Vector2());
-    this.rt.setSize(s.x, s.y);
+    this.rt.setSize(s.x, s.y); this.post.uniforms.uPx.value.set(1 / Math.max(1, s.x), 1 / Math.max(1, s.y));
   },
   /* set the vision mode; a click on the HUD comes here (never saved: the property gives the default at every start) */
   set(mode) {
@@ -99,6 +127,14 @@ const SENSOR = {
     if (thermal) { scene.fog.color.setScalar(SU.uAmbHeat.value + 0.04); return; }
     scene.fog.color.multiplyScalar(SU.uGain.value);
   },
+  /* a step of the sensor's own life (SENSOR_FX): the lens refocusing after a zoom */
+  zmPrev: 0, blur: 0,
+  update(dt) {
+    const U = this.post.uniforms, F = SENSOR_FX, on = CFG.sensorFx; U.uFx.value = on ? 1 : 0;
+    const zm = GUNSHIP.zm * CFG.zoom, rate = this.zmPrev && dt > 0 ? Math.abs(Math.log(zm / this.zmPrev)) / dt : 0; this.zmPrev = zm;
+    const bt = on ? smoothstep(F.zoomRate[0], F.zoomRate[1], rate) : 0;
+    this.blur = bt > this.blur ? Math.min(bt, this.blur + dt * F.blurIn) : Math.max(bt, this.blur - dt * F.blurOut); U.uBlur.value = this.blur * F.blur;
+  },
   render() {
     this.post.uniforms.uTime.value = T % 100;
     LAMPS.draw();
@@ -107,6 +143,11 @@ const SENSOR = {
     const guns = GUNS.pose(), tex = this.rt.texture;
     renderer.setRenderTarget(this.rt); tex.generateMipmaps = !guns; renderer.render(scene, camera); tex.generateMipmaps = true;
     if (guns) GUNS.render();
+    if (this.mode === 'nv' && CFG.sensorFx) {   // (the tube's brightness control: the mean eased over abcT s of real time, from scratch when it starts again)
+      const now = RT(), dt = now - this.abcRT, K = this.abcRT && dt < 0.5 ? 1 - Math.exp(-dt / SENSOR_FX.abcT) : 1, a = this.abc[this.abcI], b = this.abc[1 - this.abcI];
+      this.abcRT = now; this.abcMat.uniforms.tMap.value = tex; this.abcMat.uniforms.tPrev.value = a.texture; this.abcMat.uniforms.uK.value = K;
+      renderer.setRenderTarget(b); renderer.render(this.abcScene, this.postCam); this.abcI = 1 - this.abcI; this.post.uniforms.tAbc.value = b.texture;
+    } else this.abcRT = 0;
     renderer.setRenderTarget(null); renderer.render(this.postScene, this.postCam);
   }
 };

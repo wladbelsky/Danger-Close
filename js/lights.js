@@ -29,10 +29,11 @@ const BEAM_FS = `uniform sampler2D uHMap; uniform float uHK; varying vec2 vUv; v
   void main() {
     float f;
     if (vP.x < 0.5) { float across = 1.0 - smoothstep(0.0, 1.0, abs(vUv.y) * 2.0); f = across * across * smoothstep(0.0, 0.1, vUv.x) * pow(1.0 - vUv.x, 1.5) * (1.0 - smoothstep(vP.y - 0.08, vP.y, vUv.x)); }   // (soft edges, fading with the distance, cut at what stands in the way)
-    else { float d = length(vec2(vUv.x - 0.5, vUv.y)) * 2.0; f = pow(max(0.0, 1.0 - d), 2.0); }
+    else if (vP.x < 1.5) { float d = length(vec2(vUv.x - 0.5, vUv.y)) * 2.0; f = pow(max(0.0, 1.0 - d), 2.0); }
+    else { float d = length(vec2(vUv.x - 0.5, vUv.y)) * 2.0, r = d * vP.y, hh = max(vL.z - H(vW), 1.0), q = hh * hh / (hh * hh + r * r); f = q * sqrt(q) * (1.0 - smoothstep(0.7, 1.0, d)); }   // (a flare high up: the light on flat ground below it, falling off as cos / distance², vP.y its reach in metres)
     if (f < 0.002) discard;
     float h0 = H(vW), y0 = h0 + 0.4, occ = smoothstep(4.0, 12.0, h0 - vL.z);   // (what is far above the lamp is not lit by it)
-    for (int i = 1; i <= 14; i++) { float t = float(i) / 16.0; occ = max(occ, smoothstep(0.3, 1.6, H(mix(vW, vL.xy, t)) - mix(y0, vL.z, t))); }   // the way to the lamp over the heights
+    for (int i = 1; i <= 14; i++) { float u = float(i) / 16.0, t = vP.x > 1.5 ? u * u : u; occ = max(occ, smoothstep(0.3, 1.6, H(mix(vW, vL.xy, t)) - mix(y0, vL.z, t))); }   // the way to the lamp over the heights (to a flare: closer together near the ground, where the shadows are cast)
     gl_FragColor = vec4(vCol.rgb * vCol.a * f * (1.0 - occ), 1.0);
   }`;
 const LAMPS = {
@@ -74,7 +75,7 @@ const LAMPS = {
     const it = this.fx.items[live.length]; it.p.set(x, y, z); it.sc = s; it.rot = 0; it.a = a; it.col.setRGB(c[0] * m, c[1] * m, c[2] * m); live.push(it);
   },
   /* light on the map: kind 0 a cone from (x, z) along the angle a, len long and w wide at its far end, cut at the share `cut` of its
-     length; kind 1 a pool len × w round (x, z) */
+     length; kind 1 a pool len × w round (x, z); kind 2 a flare's: len × w round (x, z) under a lamp high up, `cut` its reach (len / 2) */
   light(kind, x, z, a, len, w, c, k, cut, lx, lz, ly) {
     const i = this.nb; if (i >= this.NB) return; this.nb++;
     const A = this.aA.array, B = this.aB.array, C = this.aC.array, D = this.aD.array, o = i * 4;
@@ -138,6 +139,11 @@ const LAMPS = {
       }
       for (const l of LAYOUT.lamps || []) this.pole(l.x, l.y, l.z, LC_STREET, 17, k * 2.6);   // the street lamps
     }
+    for (const f of ILLUM.list) if (f.b > 0.01) {   // the illumination flares (ILLUM): day or night, their light on the map, their glare
+      const R = ILLUM_FX.reach, up = Math.max(20, f.p.y - groundH(f.p.x, f.p.z)), b = f.b * Math.min(ILLUM_FX.close, (ILLUM_FX.ref / up) ** 2);
+      this.put(f.p.x, f.p.y, f.p.z, ILLUM_FX.glare, ILLUM_FX.col, 7 * f.b, 1);
+      if (this.near(f.p.x, f.p.z, -R)) this.light(2, f.p.x, f.p.z, 0, R * 2, R * 2, ILLUM_FX.col, ILLUM_FX.k * b, R, f.p.x, f.p.z, f.p.y);
+    }
     if (BATTLE.beam && BATTLE.beam.visible) {   // the laser's hit, day or night: a red glow on the ground and on what stands round it, flickering
       const h = BATTLE.lasHit, f = 0.8 + 0.2 * Math.sin(T * 47) * Math.sin(T * 13);
       this.put(h.x, h.y + 0.4, h.z, 2.4, LC_LASER, 3.6 * f, 1);
@@ -155,4 +161,56 @@ const LAMPS = {
     renderer.setRenderTarget(this.rt); renderer.setClearColor(0x000000, 1); renderer.clear(); if (this.nb) renderer.render(this.mapScene, this.mapCam);
     renderer.setRenderTarget(null); renderer.setClearColor(col, al); this.clean = !this.nb;
   }
+};
+
+/* ===== Illumination flares =====
+   At night in a fight, now one side, now the other, hangs a flare on a parachute over the fight (fired from a mortar out of sight: a
+   pop and a puff of smoke high up, on a strong beat). It drifts down with the wind for some 40 s, swinging under its chute, burning
+   white with a flicker, and lights the ground round the sensor's point through the lamps' map (kind 2 in LAMPS.light): as it comes
+   down and drifts the light swings and the shadows of the houses, walls and trees stretch and turn. White-hot on the thermal sensor
+   (it sees no light: only the flare itself); night vision is blinded by it (the tube's own brightness control, SENSOR_FX, turns the
+   frame down). Its own random numbers, its sprites turned without Math.random (the tests' scenarios hang on its draws). The property "Illumination flares at night". */
+const ILLUM_FX = {
+  every: [10, 24], wait: 2.5, max: 2, ahead: 9, far: 150,   // s between flares (from the last pop), the most a beat is waited for; at most 2 burning, the next one when the last has `ahead` s left or is `far` m off the sensor's point
+  off: [40, 130], pop: [100, 135], fall: 2,         // where it pops: metres from the sensor's point, metres up; how fast it comes down (m/s)
+  life: [38, 50], fade: 4, swing: [0.6, 0.35],        // how long it burns, the last seconds dimming; the swing under the chute (m, Hz)
+  reach: 220, k: 0.6, ref: 110, close: 2.5,           // its light: metres round, the strength at `ref` m up (stronger as it comes down, at most `close` x)
+  col: [1, 0.95, 0.84], glare: 9                      // magnesium white; the glare's size (m)
+};
+const ILL_RNG = mulberry32(0x1f1a);
+const ILLUM = {
+  list: [], next: 0, due: 0, pops: 0,
+  /* a step: the flares burn and fall; one is due when the last is burning out */
+  update(dt) {
+    const F = ILLUM_FX;
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const f = this.list[i]; f.t += dt;
+      if (f.t >= f.life) { this.list.splice(i, 1); continue; }
+      f.c.x += WIND.x * dt; f.c.z += WIND.z * dt; f.c.y -= F.fall * dt;
+      const sw = Math.sin(f.t * F.swing[1] * 6.283 + f.ph) * F.swing[0]; f.p.set(f.c.x + sw * f.sx, f.c.y - 0.6 * Math.abs(sw) * 0.2, f.c.z + sw * f.sz);
+      if (f.p.y < groundH(f.p.x, f.p.z) + 2) { this.list.splice(i, 1); continue; }
+      if (f.life - f.t > F.fade && !VIEW.near(f.p, F.reach)) f.life = f.t + F.fade;   // (left behind by the fight, its light off the frame: it burns out, unseen, and makes room for the next)
+      const fl = 0.95 + 0.03 * Math.sin(T * 11 + f.ph) + 0.02 * Math.sin(T * 29 + f.ph * 3);   // (a magnesium flame flickers, a little: its light on the whole frame would pump the night vision's brightness)
+      f.b = smoothstep(0, 0.8, f.t) * (1 - smoothstep(f.life - F.fade, f.life, f.t)) * fl;
+      FX.fire.spawn(f.p, { s0: 2.6 * f.b, s1: 2.2 * f.b, life: 0.09, rot: f.t * 7 });                     // the flame itself: hot on the thermal sensor
+      if ((f.puff -= dt) <= 0) { f.puff = 0.35; FX.smoke.spawn(f.p, { s0: 1.2, s1: 6, life: 5, a0: 0.16, rise: 0.6, color: 0xd8d8d8, rot: f.t * 3 }); }   // (a thin trail of smoke over it)
+    }
+    if (!CFG.illum || !AUD.fighting || ENV.night < 0.6 || GUNSHIP.state === 'transit') { this.due = 0; return; }
+    const last = this.list[this.list.length - 1];
+    const far = !last || Math.hypot(last.p.x - CAM_TGT.x, last.p.z - CAM_TGT.z) > F.far;   // (the fight has moved on from under it: the next one without waiting `every`)
+    if (!this.due && (T > this.next || far) && this.list.length < F.max && (far || last.life - last.t < F.ahead)) this.due = T;
+    if (this.due && T - this.due > F.wait) this.pop();
+  },
+  /* a strong beat: a due flare pops (BATTLE.onBeat) */
+  onBeat(band, st) { if (this.due && st > 1.3) this.pop(); },
+  pop() {
+    const F = ILLUM_FX, r = () => ILL_RNG(), a = r() * 6.283, d = lerp(F.off[0], F.off[1], r());
+    const x = clamp(CAM_TGT.x + Math.cos(a) * d, -MAP_HALF + 60, MAP_HALF - 60), z = clamp(CAM_TGT.z + Math.sin(a) * d, -MAP_HALF + 60, MAP_HALF - 60), y = groundH(x, z) + lerp(F.pop[0], F.pop[1], r()), sa = r() * 6.283;
+    const f = { c: new V3(x, y, z), p: new V3(x, y, z), t: 0, life: lerp(F.life[0], F.life[1], r()), ph: r() * 6.283, sx: Math.cos(sa), sz: Math.sin(sa), b: 0, puff: 0, side: this.pops % 2 ? 'enemy' : 'ally' };
+    this.list.push(f); this.pops++; this.due = 0; this.next = T + lerp(F.every[0], F.every[1], r());
+    FX.flash.spawn(f.p, { s0: 6, s1: 10, life: 0.25, rot: 0 });                                              // the shell's burst
+    for (let i = 0; i < 3; i++) FX.smoke.spawn(f.p, { s0: 4, s1: 14, life: 7, a0: 0.3, rise: 0.4, color: 0xcfcfcf, rot: i * 2.1 });
+  },
+  /* all gone at once (a new map, the tests) */
+  clear() { this.list.length = 0; this.due = 0; }
 };

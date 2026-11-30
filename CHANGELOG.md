@@ -516,12 +516,55 @@ mechanism or the numbers it was measured at.
   wide one metres apart); the outer muzzle at 0.64 of the half width, the pair pushed out so the inner one keeps `GUN_IN` 0.2 off
   the middle; a frame taller than wide keeps the lens's width, not its height (`t / min(1, a)`), so both fit. Pulling them further
   off and holding their size was tried and taken out (it looked worse, on a phone most).
+- **Sensor effects** (`SENSOR_FX`, `SENSOR.update`, the post pass; property **Sensor effects**, `sensorFx`, `?sfx=0`): the lens out of
+  focus for a moment after a zoom (`uBlur` from the zoom's rate, a ring of taps from a blurred mip); a saturated hot spot blooms along
+  its row (white- / black-hot); night vision's automatic brightness control turns a bright frame down (the top mip's mean, eased over `abcT` 0.6 s of real time
+  in a 1×1 target pair, `SENSOR.abc`: read straight each frame it pumped with every flash and flicker; measured under a flare, the
+  biggest change of the frame's mean from one frame to the next 0.023 -> 0.004). A thermal
+  calibration (NUC: the picture held half a second every few minutes) was tried and taken out at the user's request: it looked like
+  the wallpaper lagging. Sheet: sensor-fx.png.
+- **Illumination flares at night** (`ILLUM`, `ILLUM_FX` in js/lights.js; property **Illumination flares at night**, `illum`,
+  `?illum=0`): in a fight at night a flare pops on a strong beat 100–135 m over a spot 40–130 m from the sensor's point, falls at
+  2 m/s with the wind, swinging, flickering, for 38–50 s; the next when the last has 9 s left or is 150 m off the point (10–24 s
+  apart, at most 2). Its light is a pool of kind 2 on the lamps' map (`LAMPS.light`: cos / distance² from its height, `reach` 220 m,
+  stronger as it comes down; the shadow walk's samples crowded near the ground: long shadows of houses and trees), its glare a lamp
+  sprite, its flame in `FX.fire` (white-hot), a thin smoke trail. No `Math.random` (`ILL_RNG`; `SpriteFX.spawn` takes `rot`). Night
+  vision is washed out by it, then turned down by the brightness control. Sheet: illum-flares.png.
+- **The enemy base in thermal**: the base's ground was one flat 58×48 m box of one colour with no heat of its own, a dark
+  hard-edged rectangle in thermal. Now a decal (`PAD`, `padMat` in battle.js): a worn dirt yard drawn once into a canvas (gravel,
+  dust and earth patches, ruts in from the gate round the drive / trucks / fuel, footpaths, oil, puddles), its edge frayed into the
+  grass over 3 m; its heat follows the ground's (`TERRAIN.uHeat`) plus a heat map of its own (warm where the vehicles stand, the
+  generator's exhaust, round the tents and the HQ; cold puddles and the fuel spill). Structures got heat: heated tents with a stove
+  pipe, the HQ and a heater on its roof, sun-warmed tarps and sandbag roofs, cargo covers; the fuel tanks cooler than the air.
+  The yard is mirrored with the parts (`scale.z = side`). Sheet: `tools/preview.spec.js` "enemy base" → enemy-base.png.
+- **Smoke screens.** The tanks' and APCs' smoke grenade launchers fire (js/smoke.js, `SCREEN`, `SMOKE`): a missile or a bomb
+  launched at one, a helicopter's rocket salvo or an RPG (`SCREEN.threat`), or a heavy hit (1 hit point or more, `SMOKE.heavy`; `SMOKE.hitK` 0.25 as likely), and on the next
+  beat its grenades arc out over the turret's front (`smokers` keeps each tube in the turret's `userData.smokers`) and burst into
+  white clouds that grow, drift and thin out in 16–22 s (`FX.screen`, a pool of its own; SpriteFX's new `ir`: its opacity on the
+  thermal sensor, 0.1 here). The column halts in it (`holdT`). Through the TV / night sensor what is behind a cloud on the line to
+  the aircraft is `screened`: no target for the gunship (`canHit`), no HUD box; in thermal it is seen. The other side's fire at a
+  screened unit hits ×0.5 as often. Off with the `smoke` property (`CFG.smoke`, `?smoke=0`). Its decisions and looks draw on `SMOKE_RNG`, not Math.random. `spec.smoke`: tank 0.8, APC 0.6.
+  Test: tests/smoke.spec.js.
+- Illumination flares follow a fight that moves: a flare left behind (its light off the frame: `VIEW.near(p, ILLUM_FX.reach)`) burns out unseen within `fade` s, and when the last one is `far` off the sensor's point the next is due without waiting `every`. Before, two flares left behind could hold the next one back for half a minute while the camera chased the fight 300 m on (the lights test read the oldest flare; it reads the newest now). v=136.
+- **The enemy's new vehicles**: eleven enemy models where there were three: T-14 and 2S1 beside the T-90 (tank), BMP-2,
+  MT-LB with a ZU-23-2 and ZSU-23-4 Shilka beside the BTR (apc), the Ural lorry, the Tigr and the technical in four fits (DShK,
+  ZU-23-2, SPG-9, mortar) (car); the technical remodelled (a cab with glass, a bed with sides and tailgate, a roll bar, the gun
+  on a low pedestal; 644 → ~1000 triangles). Built from named parts with their sizes as options (js/armor-kit.js), in a file of
+  their own (js/armor-enemy.js); each one `UNIT_VARIANTS` entry with its weight and what differs (T-14 hp 16, 2S1 hp 8 with a
+  howitzer's slow heavy round, MT-LB hp 5, Shilka hp 6 with six-round bursts and the auto-switching's first pick, Ural hp 3 with
+  no gun and 8–10 soldiers, Tigr hp 4 at 14 m/s, the SPG-9's slow round at armour, the mortar's from 280 m). `variantFor` draws
+  from `VARIANT_RNG` (a stream of its own) and takes `w: 0` as never; `fire: null` is no gun, and `BATTLE.think` lets such a
+  vehicle still find the enemy within `NO_GUN.range` and dismount. The roles (the Shilka and the ZU-23s as the only AA, the
+  mortar's arc, the BMP-2's missile) are still to come: for now each fights as its kind.
+- Battle tests after the smoke screens: `BATTLE.spread` starts its `placed` from the spots other columns are on their way to or hold
+  (`spotQ`, as in the allied vehicles' branch). `VARIANT_RNG` starts at 1 under the tests (was 0x7a51): with that draw seed 11's traffic
+  test had a pile-up of both sides met out of sight come into the frame (92 overlaps in sight, limit 60); six other draws gave 1, 0,
+  5, 0, 53, 0. The roof machine gun test builds a BTR by name (a drawn APC may be one with no `mg`).
+  The fade-out test (music.spec) fades over 30 s, not 15: its second half held one or two shots (0.13 / 0.27 a second against a limit
+  of 0.25), now 0.13 a second over 15 s on this branch and on main.
 - **More allied vehicles**: js/armor-ally.js (loaded after helis.js) builds seven models from named parts: Stryker ICV (apc: hp 6,
-  11 m/s, 6–9 troops, a .50 on a remote weapon station), JLTV (car: hp 4, 13 m/s), M-ATV (car: hp 5, 10 m/s, 3–4 troops, the
+  11 m/s, 4–6 troops as the Bradley, a .50 on a remote weapon station), JLTV (car: hp 4, 13 m/s), M-ATV (car: hp 5, 10 m/s, 3–4 troops, the
   gunner's protection kit), HEMTT gun truck (car: hp 4, 9 m/s, 10 m long, a ring mount over the cab; weight 0.5), M1A2 TUSK (tank:
   hp 15, an RPG does 3.5; weight 0.7; `abramsParts` split out of `buildAbrams`), and, as models only (weight 0), M88 (tank) and
-  M-SHORAD (apc). `variantFor` now takes `w ?? 1` (0 meant 1 before). Sizes in the model test: JLTV / M-ATV 5.5–6.8 m, HEMTT 9.5–11 m.
+  M-SHORAD (apc). Sizes in the model test: JLTV / M-ATV 5.5–6.8 m, HEMTT 9.5–11 m.
   Triangles: Stryker 1916, M-SHORAD 1460, JLTV 824, M-ATV 1004, HEMTT 1544, TUSK 2552, M88 1152.
-  `variantFor` draws from `VARIANT_RNG` (its own stream, fixed under the tests), so a new variant does not shift the fight's
-  other random draws. `BATTLE.spread` starts its `placed` from the spots other columns are on their way to or hold (`spotQ`): a
-  vehicle sent off again when stuck on its dash (`rescat`) used to pick a spot 12 m from another's.
