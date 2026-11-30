@@ -333,7 +333,7 @@ const TIME_SCALE = Math.max(1, Math.round(parseFloat(QS.get('ts') || '1')));
 function step(dt) {
   T += dt; FX.bodies.begin(); FX.plumes.begin();
   ALLIES.update(dt);
-  BATTLE.update(dt); SCREEN.update(dt); DAMAGED.update(dt);
+  BATTLE.update(dt); SCREEN.update(dt); DAMAGED.update(dt); INSERT.update(dt);
   GUNSHIP.update(dt);
   ARMS.update(dt);
   FX.tracers.update(dt);
