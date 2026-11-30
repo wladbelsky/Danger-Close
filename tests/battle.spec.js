@@ -251,7 +251,7 @@ test('a vehicle firing up at the aircraft raises its roof machine gun and the tr
   await wp.boot({ query: '?hour=12&seed=11&weapons=hf&auto=0&transit=0' });
   const r = await wp.run(() => {
     const v = new Vehicle('apc', 'enemy'); v.obj.position.set(CAM_TGT.x, groundH(CAM_TGT.x, CAM_TGT.z), CAM_TGT.z);   // (under the camera: the aircraft some 45° up) v.yaw = 1; v.obj.rotation.set(0, -1, 0, 'YZX');
-    const out = { mgs: ['tank', 'apc', 'car'].map(k => !!unitModel('enemy', k).getObjectByName('mg')), rest: v.mg.rotation.z };
+    const out = { mgs: ['tank', 'apc', 'car'].map(k => !!unitModel(UNIT_LIST.enemy[k][0]).getObjectByName('mg')), rest: v.mg.rotation.z };
     v.aaUntil = T + 99; AA.bursts.push({ u: v, wait: 0, n: 6, tick: 0, col: 0xa8ff8a, ox: 16, oy: 6 });
     const spawn0 = FX.tracers.spawn, from = []; FX.tracers.spawn = (p, vel, o) => { from.push(p.distanceTo(v.mgMuzzle(new THREE.Vector3()))); return spawn0.call(FX.tracers, p, vel, o); };
     let up = 0; for (let i = 0; i < 100; i++) { v.aimMG(0.05); __t.sim(0.05); up = Math.max(up, v.mg.rotation.z); }
@@ -280,7 +280,7 @@ test('a vehicle firing up at the aircraft raises its roof machine gun and the tr
 test('the auto-switching fires another weapon while the one in hand reloads for a while', async ({ wp }) => {
   await wp.boot({ query: '?hour=12&seed=11&weapons=g25,h105&transit=0' });
   const r = await wp.run(() => {
-    const e = { alive: true, side: 'enemy', kind: 'car', pos: CAM_TGT.clone(), ah: 1.6 }; UNITS.push(e);
+    const e = { alive: true, side: 'enemy', kind: 'car', spec: UNIT_SPEC.car, pos: CAM_TGT.clone(), ah: 1.6 }; UNITS.push(e);
     const at = (rl) => { ARMS.select('h105'); ARMS.st.h105.reload = rl; BATTLE.manualUntil = 0; BATTLE.autoTick = 0; BATTLE.nextSwitch = T + 100; BATTLE.autoArm(); return ARMS.cur; };
     const out = { ready: at(0), short: at(1), long: at(2.4) };
     UNITS.splice(UNITS.indexOf(e), 1); ARMS.st.h105.reload = 0; BATTLE.stat.hops = 0;
@@ -942,4 +942,34 @@ test('the vehicles\' machine guns kill no more than a fifth of the infantry the 
   const dead = out.reduce((a, o) => a + o.dead, 0), mg = out.reduce((a, o) => a + o.mg, 0);
   expect(out.every(o => o.bursts > 10), 'they fire').toBe(true); expect(mg, 'and kill some').toBeGreaterThan(0);
   expect(mg / dead, 'a fifth at most of the dead').toBeLessThanOrEqual(0.2);
+});
+
+test('the intensity preset: calm brings fewer enemies, chaos more, normal is unchanged', async ({ wp }) => {
+  test.setTimeout(600000);
+  await wp.boot({ query: '?hour=12&seed=11&transit=0' });
+  const r = await wp.run(() => {
+    const L = window.wallpaperPropertyListener, out = { same: JSON.stringify(INTENSITY.normal) === JSON.stringify({ foes: 1, feed: 1, heli: 1, aa: 1 }), def: WE_PROPERTIES.intensity.value, cfg: CFG.intensity };
+    L.applyUserProperties({ intensity: { value: 'chaos' } }); out.set = CFG.intensity;
+    L.applyUserProperties({ intensity: { value: 'normal' } });
+    return out;
+  });
+  expect(r.same, 'normal changes nothing').toBe(true); expect(r.def, 'normal by default').toBe('normal'); expect(r.cfg).toBe('normal'); expect(r.set, 'applied at once').toBe('chaos');
+  const run = async mode => {
+    await wp.boot({ query: `?hour=12&seed=11&transit=0&intensity=${mode}` });
+    await wp.sim(20, { audio: true });
+    return wp.run(() => {
+      let n = 0, sum = 0, inF = 0;
+      for (let i = 0; i < 240; i++) {   // 2 min, a look every 0.5 s
+        __t.sim(0.5, { audio: true }); n++;
+        for (const u of UNITS) { if (u.side !== 'enemy' || !u.alive || u.kind === 'struct') continue; sum++; if (BATTLE.inFrame(u.pos)) inF++; }
+      }
+      return { mode: CFG.intensity, map: sum / n, frame: inF / n };
+    });
+  };
+  const calm = await run('calm'), normal = await run('normal'), chaos = await run('chaos');
+  console.log(JSON.stringify({ calm, normal, chaos }));
+  expect(calm.mode).toBe('calm'); expect(chaos.mode).toBe('chaos');
+  expect(normal.map, 'enemies on the map: normal between calm and chaos').toBeGreaterThan(calm.map); expect(chaos.map).toBeGreaterThan(normal.map);
+  expect(chaos.map, 'enemies on the map: chaos over calm').toBeGreaterThan(calm.map * 1.4);
+  expect(chaos.frame, 'enemies in the frame: chaos over calm').toBeGreaterThan(calm.frame);
 });

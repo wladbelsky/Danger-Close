@@ -10,7 +10,7 @@
    blown back by the slipstream; the railgun's rails flash blue and glow again as it recharges. The barrels heat up with every
    shot (white on the thermal sensor) and cool down slowly. Lit like the world: the sun / moon and the sky turned into view space.
    Its materials skip the lamps' light map (a view-space scene has no place in the world): their own program (customProgramCacheKey). */
-const GUN_FOV = 40, GUN_TOP = -0.22, GUN_LEFT = 0.12, GUN_MOUNTS = ['h105', 'rail'];   // (how far the sensor's turn may bring the muzzles towards the middle: frame units, -1…1)   // (forward to aft along the fuselage)
+const GUN_FOV = 40, GUN_TOP = -0.22, GUN_LEFT = 0.12, GUN_MOUNTS = ['h105', 'rail'], GUN_ALONG = 0.75, GUN_IN = 0.2;   // (a frame taller than wide: the lens keeps its width, not its height, so the pair keeps its spacing to their size and fits)   // (GUN_ALONG: two guns this many metres apart, whatever the frame's shape; GUN_IN: the inner muzzle no nearer the middle at rest, a share of the half width)   // (how far the sensor's turn may bring the muzzles towards the middle: frame units, -1…1)   // (forward to aft along the fuselage)
 /* the guns with no barrel drawn (or theirs not shown yet): mounted on the same side of the fuselage, forward of the big ones (the nose
    is to the right), just out of the frame at its right edge; a shot starts on the line of sight through that point (frame units, -1..1) */
 const GUN_SIDE_D = 32;   // (metres out: just past the lens's near plane (30 m), so the round flashes in from the edge and is on the centre within a frame or two, like a gun beside the sensor)
@@ -134,19 +134,20 @@ const GUNS = {
      so it points at the frame's middle, where its shells go. The lens zooms with the sensor's: zoomed in, the barrels grow
      and move out towards the frame's edges; zoomed out, they shrink towards its middle */
   pose() {
-    const a = camera.aspect, t = Math.tan(GUN_FOV / 2 * DEG), zm = 4.6, mag = Math.max(30, CFG.zoom * GUNSHIP.zm) / 85;   // (the sensor's zoom against the 105 mm's at 100 %: the lens magnifies the barrels as it does the ground)
+    const a = camera.aspect, t = Math.tan(GUN_FOV / 2 * DEG) / Math.min(1, a), zm = 4.6, mag = Math.max(30, CFG.zoom * GUNSHIP.zm) / 85;   // (the sensor's zoom against the 105 mm's at 100 %: the lens magnifies the barrels as it does the ground)
     this.cam.aspect = a; this.cam.fov = 2 * Math.atan(t / mag) / DEG; this.cam.updateProjectionMatrix();
     _gn.position.copy(camera.position); _gn.lookAt(CAM_CTR); _gn.updateMatrixWorld();
     this.cam.quaternion.copy(_gn.quaternion).invert().multiply(camera.quaternion);   // (the sensor's turn away from the centre)
     // limited towards the frame's middle: looking down lifts the barrels, looking right (to the nose) moves them left — past a few
     // degrees softly less and less, so they never cover the picture nor come up to the lens; away from the middle they may leave it
     // (the limits from where the muzzles show at this zoom: up to GUN_TOP of the frame's height, the inner one no further left than GUN_LEFT)
-    const nOn = GUN_MOUNTS.filter(id => this.models[id].k > 0.001).length, tl = t / mag;
-    const up = Math.atan(Math.max(0.02, GUN_TOP + 0.5 * mag) * tl), left = Math.atan(Math.max(0.02, (nOn > 1 ? 0.34 : 0.64) * mag - GUN_LEFT) * tl * a);
+    const nOn = GUN_MOUNTS.filter(id => this.models[id].k > 0.001).length, tl = t / mag, W = t * zm * a, kk = nOn > 1 ? Math.min(this.models.h105.k, this.models.rail.k) : 0, two = GUN_ALONG * kk * kk * (3 - 2 * kk);   // (eased in as the second slides in)
+    const x0 = Math.max(W * 0.64, two ? two + W * GUN_IN : 0);   // (the outer muzzle 0.64 of the half width right; a narrow frame: the pair pushed out so the inner one keeps off the middle)
+    const up = Math.atan(Math.max(0.02, GUN_TOP + 0.5 * mag) * tl), left = Math.atan(Math.max(0.02, (x0 - two) / W * mag - GUN_LEFT) * tl * a);
     const soft = (x, lim) => x < 0 ? -lim * Math.tanh(-x / lim) : x;
     _ge.setFromQuaternion(this.cam.quaternion, 'YXZ'); _ge.x = soft(_ge.x, up); _ge.y = soft(_ge.y, left); _ge.z = 0; this.cam.quaternion.setFromEuler(_ge); this.cam.updateMatrixWorld();   // (no roll: looking near straight down the camera rolls about its axis, which would swing the barrels round the middle)
-    _gt.set(t * zm * a * 0.64, -t * zm * 0.5, -zm); _gd.set(0, 0, -1).applyQuaternion(this.cam.quaternion);   // (the muzzles' mounts; the barrels on the line of sight: they point where the shells go)
-    const on = GUN_MOUNTS.filter(id => this.models[id].k > 0.001), along = t * zm * a * 0.3;   // (two guns: this far apart along the fuselage)
+    _gt.set(x0, -t * zm * 0.5, -zm); _gd.set(0, 0, -1).applyQuaternion(this.cam.quaternion);   // (the muzzles' mounts; the barrels on the line of sight: they point where the shells go)
+    const on = GUN_MOUNTS.filter(id => this.models[id].k > 0.001), along = GUN_ALONG;   // (two guns: this far apart along the fuselage)
     let any = false;
     for (const g of Object.values(this.models)) {
       g.root.visible = g.k > 0.001; if (!g.root.visible) continue; any = true;

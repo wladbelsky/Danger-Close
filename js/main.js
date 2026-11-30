@@ -21,6 +21,7 @@ if (QS.has('aa')) CFG.aa = QS.get('aa') !== '0';
 if (QS.has('cost')) CFG.cost = QS.get('cost') !== '0';
 if (QS.has('auto')) CFG.autoArms = QS.get('auto') !== '0';
 if (QS.has('enemies')) CFG.enemies = parseFloat(QS.get('enemies'));
+if (QS.has('intensity')) CFG.intensity = QS.get('intensity');
 
 /* ---- Wallpaper Engine properties (project.json; in a browser the settings panel feeds the same listener: js/settings.js) ----
    They may come before the world is built (then init reads CFG) or at any time after it (then they apply at once). The URL's
@@ -48,6 +49,7 @@ window.wallpaperPropertyListener = {
     if (has('autoarms') && !url('auto')) CFG.autoArms = !!v('autoarms');
     if (has('sens')) CFG.sens = v('sens');
     if (has('fire')) CFG.fire = v('fire');
+    if (has('intensity') && !url('intensity')) CFG.intensity = v('intensity');
     if (has('enemies') && !url('enemies')) CFG.enemies = v('enemies');
     if (has('allies')) CFG.allies = v('allies');
     if (has('aa') && !url('aa')) CFG.aa = !!v('aa');
@@ -176,6 +178,7 @@ function updateCamera() {
   VIEW.frameR = Math.hypot(viewH * 0.5 * camera.aspect, viewH * 0.5 / Math.sin(CAM_ELEV));   // (VIEW.near)
   camera.updateProjectionMatrix();
   for (let i = 0; i < 3 && clampFrame(); i++) updateCameraPose();   // (moving the look-at point turns the line of sight: a few passes settle it)
+  TERRAIN.lod(Math.max(1, window.innerHeight) / viewH);
 }
 function updateCameraPose() {
   camera.position.set(CAM_CTR.x + Math.cos(CAM_ELEV) * Math.cos(camAz) * CAM_D, CAM_CTR.y + Math.sin(CAM_ELEV) * CAM_D, CAM_CTR.z + Math.cos(CAM_ELEV) * Math.sin(camAz) * CAM_D);
