@@ -641,3 +641,5 @@ mechanism or the numbers it was measured at.
   most, cached 20 s per 60 m square), and a column sent there comes in along that way across the field, 150–250 m before its end
   (`columnOnTail`, `columnPath`), not from the road. Seed 5: first enemy vehicle in the frame at 34 s, the camera 195 m off its start
   (`stat.farPlace`, `farTail`). Test: battle.spec "the enemy comes to a camera far from the roads". v=148.
+- The vision property's labels shortened so they fit Wallpaper Engine's combo box and the two autos differ at a glance: **TV camera**,
+  **Thermal: white hot / black hot**, **Night vision**, **Auto: thermal at night**, **Auto: NVG at night** (values unchanged).

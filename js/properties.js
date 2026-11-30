@@ -14,15 +14,15 @@ const WE_PROPERTIES = {
   "value": "auto",
   "options": [
    {
-    "label": "TV (daylight camera)",
+    "label": "TV camera",
     "value": "tv"
    },
    {
-    "label": "Thermal, white hot",
+    "label": "Thermal: white hot",
     "value": "wh"
    },
    {
-    "label": "Thermal, black hot",
+    "label": "Thermal: black hot",
     "value": "bh"
    },
    {
@@ -30,11 +30,11 @@ const WE_PROPERTIES = {
     "value": "nv"
    },
    {
-    "label": "Auto: TV by day, thermal at night",
+    "label": "Auto: thermal at night",
     "value": "auto"
    },
    {
-    "label": "Auto: TV by day, night vision at night",
+    "label": "Auto: NVG at night",
     "value": "autonv"
    }
   ]
