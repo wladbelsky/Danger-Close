@@ -167,10 +167,14 @@ function buildShilka() {
   const t = turretGroup(g, -0.1, 0.51);
   slab(t, P.C, { len: 0.96, h: 0.3, w: 0.98, y: 0.15, top: [0.92, 0.86], shift: -0.02 });                              // the turret
   box(t, 0.12, 0.24, 0.6, P.D, 0.44, 0.15, 0);                                                                         // the guns' mount
+  const m = new THREE.Group(); m.name = 'mg'; m.position.set(0.44, 0.155, 0); t.add(m);                                 // the guns: they elevate (Vehicle.aimMG), the turret turns them
+  box(m, 0.1, 0.2, 0.5, P.C2, 0.02, 0, 0);                                                                             // their cradle
+  const B = [];
   for (const z of [-0.2, -0.12, 0.12, 0.2]) {
-    const y = Math.abs(z) > 0.15 ? 0.11 : 0.2;                                                                         // (the inner pair over the outer)
-    barrel(t, P.D, { x0: 0.48, x1: 1.1, r: 0.011, y, z, seg: 6, sleeve: [0.48, 0.74, 0.02], brake: [0.05, 0.018] });
+    const y = Math.abs(z) > 0.15 ? -0.045 : 0.045;                                                                     // (the inner pair over the outer)
+    barrel(m, P.D, { x0: 0.04, x1: 0.66, r: 0.011, y, z, seg: 6, sleeve: [0.04, 0.3, 0.02], brake: [0.05, 0.018] }); B.push([y, z]);
   }
+  m.userData.muzzle = 0.66; m.userData.barrels = [B[0], B[3], B[1], B[2]]; m.userData.elev = true;
   bothSides(s => { for (let i = 0; i < 3; i++) box(t, 0.12, 0.05, 0.012, P.X, -0.25 + i * 0.16, 0.18, s * 0.47); });   // vents on its sides
   hatch(t, P.C2, 0.05, 0.305, -0.2, 0.07); hatch(t, P.C2, 0.05, 0.305, 0.2, 0.07);
   box(t, 0.08, 0.06, 0.06, P.C2, 0.25, 0.33, -0.25); box(t, 0.01, 0.04, 0.045, P.G, 0.29, 0.34, -0.25);

@@ -162,7 +162,7 @@ test('helicopters fire forward only (the gun in a cone off the nose, rockets dea
       for (const h of UNITS) {
         if (h.kind !== 'heli' || h.state !== 'fly') continue; const a = h.atk;
         if (a && a.slow) { if (!slowAt.has(a)) slowAt.set(a, T); if (T - slowAt.get(a) < 3) continue; slow++; if (h.off(a.tgt) < 0.3) nose++; vMin = Math.min(vMin, h.v); }
-        else if (AUD.fighting && !a) { fast++; vFast += h.v; }
+        else if (AUD.fighting && !a && !h.lz) { fast++; vFast += h.v; }   // (not a transport on its way down to a landing zone: js/insert.js)
       }
     }
     BATTLE.unitFire = f0; BATTLE.salvo = s0;
@@ -247,31 +247,42 @@ test('the light guns barely scratch an APC; a map with one base site gets its ba
   expect(r.after).toBeGreaterThanOrEqual(40); expect(r.after).toBeLessThan(120);
 });
 
-test('a vehicle firing up at the aircraft raises its roof machine gun and the tracers leave its muzzle; missiles fly with a body, flares without', async ({ wp }) => {
+test('an air defence gun firing up at the aircraft raises its guns (the Shilka turns its turret) and the tracers leave its muzzles; missiles fly with a body, flares without', async ({ wp }) => {
   await wp.boot({ query: '?hour=12&seed=11&weapons=hf&auto=0&transit=0' });
   const r = await wp.run(() => {
-    const v = new Vehicle('btr', 'enemy'); v.obj.position.set(CAM_TGT.x, groundH(CAM_TGT.x, CAM_TGT.z), CAM_TGT.z);   // (under the camera: the aircraft some 45° up) v.yaw = 1; v.obj.rotation.set(0, -1, 0, 'YZX');
-    const out = { mgs: ['tank', 'apc', 'car'].map(k => !!unitModel(UNIT_LIST.enemy[k][0]).getObjectByName('mg')), rest: v.mg.rotation.z };
-    v.aaUntil = T + 99; AA.bursts.push({ u: v, wait: 0, n: 6, tick: 0, col: 0xa8ff8a, ox: 16, oy: 6 });
-    const spawn0 = FX.tracers.spawn, from = []; FX.tracers.spawn = (p, vel, o) => { from.push(p.distanceTo(v.mgMuzzle(new THREE.Vector3()))); return spawn0.call(FX.tracers, p, vel, o); };
-    let up = 0; for (let i = 0; i < 100; i++) { v.aimMG(0.05); __t.sim(0.05); up = Math.max(up, v.mg.rotation.z); }
-    FX.tracers.spawn = spawn0;
-    const near = from.filter(d => d < 0.05).length;
-    out.raised = up; out.after = v.mg.rotation.z; out.near = near; out.shots = from.length;
+    const out = { mgs: ['tank', 'apc', 'car'].map(k => !!unitModel(UNIT_LIST.enemy[k][0]).getObjectByName('mg')), guns: {} };
+    for (const id of ['mtlb', 'shilka', 'techzu']) {
+      const v = new Vehicle(id, 'enemy'), x = CAM_TGT.x, z = CAM_TGT.z;   // (under the camera: the aircraft some 45° up)
+      v.path = new Path([{ x: x - 20, z, y: NaN, hw: 0 }, { x: x + 20, z, y: NaN, hw: 0 }]); v.s = 20; v.pose(0.05, true);
+      const g = { rest: v.mg.rotation.z };
+      v.aaUntil = T + 99; AA.bursts.push({ u: v, wait: 0, n: 8, tick: 0, col: 0xa8ff8a, ox: 16, oy: 6 });
+      const B = v.mg.userData.barrels, muz = () => B.map((_, i) => v.mgMuzzle(new THREE.Vector3(), i));
+      const spawn0 = FX.tracers.spawn, from = []; FX.tracers.spawn = (p, vel, o) => { if (o && o.len === 7) from.push(Math.min(...muz().map(m => p.distanceTo(m)))); return spawn0.call(FX.tracers, p, vel, o); };
+      let up = 0, off = 9; for (let i = 0; i < 100; i++) { v.pose(0.05); __t.sim(0.05); up = Math.max(up, v.mg.rotation.z); off = Math.min(off, v.mgOff); }
+      FX.tracers.spawn = spawn0;
+      g.raised = up; g.off = off; g.after = v.mg.rotation.z; g.near = from.filter(d => d < 0.05).length; g.shots = from.length; g.barrels = B.length;
+      out.guns[id] = g; v.remove ? v.remove() : (scene.remove(v.obj), delist(v));
+    }
     // a Hellfire on its way: a body each step; flares: none
     __t.sim(5.5, { audio: true }); let bodies = 0, steps = 0;
     for (let i = 0; i < 3000 && !BATTLE.missiles.length; i++) __t.sim(0.05, { audio: true });
     for (let i = 0; i < 10 && BATTLE.missiles.length; i++) { __t.sim(0.05, { audio: true }); steps++; bodies += FX.bodies.mesh.count; }
     let plumes = 0; for (let i = 0; i < 4 && BATTLE.missiles.length; i++) { __t.sim(0.05, { audio: true }); plumes += FX.plumes.mesh.count; }
     out.missile = { steps, bodies, plumes };
-    for (const m of BATTLE.missiles.splice(0)) {} AA.sams.length = 0; AA.flares.length = 0; AA.bursts.length = 0; AA.drop(6); let fb = 0, fp = 0, sparks = 0; const sp = FX.tracers.spawn; FX.tracers.spawn = function () { if (/flareStep/.test(new Error().stack)) sparks++; return sp.apply(this, arguments); };   // (a flare's sparks only: a blast of the fight round it sheds sparks of its own)
+    for (const m of BATTLE.missiles.splice(0)) {} BATTLE.rockets.length = 0; AA.sams.length = 0; AA.flares.length = 0; AA.bursts.length = 0; AA.drop(6); let fb = 0, fp = 0, sparks = 0; const sp = FX.tracers.spawn; FX.tracers.spawn = function () { if (/flareStep/.test(new Error().stack)) sparks++; return sp.apply(this, arguments); };   // (a flare's sparks only: a blast of the fight round it sheds sparks of its own)
     for (let i = 0; i < 20; i++) { __t.sim(0.05); fb += FX.bodies.mesh.count; fp += FX.plumes.mesh.count; }
     FX.tracers.spawn = sp; out.flareBodies = fb; out.flarePlumes = fp; out.flareSparks = sparks;
     return out;
   });
+  console.log('AA guns ' + JSON.stringify(r.guns));
   expect(r.mgs).toEqual([true, true, true]);
-  expect(Math.abs(r.rest)).toBeLessThan(1e-6); expect(r.raised, 'raised at the aircraft').toBeGreaterThan(0.5); expect(r.after, 'and lowered after').toBeLessThan(r.raised - 0.3);
-  expect(r.near, 'tracers from the muzzle').toBeGreaterThanOrEqual(5);
+  for (const id in r.guns) {
+    const g = r.guns[id];
+    expect(Math.abs(g.rest), id).toBeLessThan(1e-6); expect(g.raised, id + ': raised at the aircraft').toBeGreaterThan(0.5); expect(g.after, id + ': and lowered after').toBeLessThan(g.raised - 0.3);
+    expect(g.off, id + ': on the aircraft').toBeLessThan(0.25);
+    expect(g.near, id + ': tracers from the muzzles').toBeGreaterThanOrEqual(5); expect(g.near).toBe(g.shots);
+  }
+  expect(r.guns.shilka.barrels).toBe(4);
   expect(r.missile.steps).toBeGreaterThan(3); expect(r.missile.bodies).toBeGreaterThanOrEqual(r.missile.steps);
   expect(r.missile.plumes, 'the missile flame').toBeGreaterThan(0);
   expect(r.flareBodies).toBe(0); expect(r.flarePlumes).toBe(0); expect(r.flareSparks, 'flares as they were: no sparks').toBe(0);
@@ -897,6 +908,30 @@ test('a helicopter an air-to-air missile is fired at throws out flares from its 
   expect(r.far, 'out of its dispensers, not off somewhere').toBeLessThan(9);
   expect(r.fell, 'falling away').toBeGreaterThan(0); expect(r.left, 'burnt out').toBe(0);
   expect(r.hit, 'the missiles hit it all the same').toBeGreaterThan(0);
+});
+
+/* the allies' air defence (M-SHORAD, a spec's `sam`): Stingers on the beat at an enemy helicopter in its reach, the helicopter's flares
+   in reply; its guns go for the helicopter first (`air`); at most one on the map (`max`) */
+test('the M-SHORAD fires Stingers on the beat at an enemy helicopter, which throws out flares; its guns go for helicopters first; one at a time', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11&weapons=g25&auto=0&transit=0' });
+  await wp.sim(8, { audio: true });
+  const r = await wp.run(() => {
+    BATTLE.nextHeli = 1e9;
+    const x = CAM_TGT.x, z = CAM_TGT.z, v = new Vehicle('mshorad', 'ally');
+    v.path = new Path([{ x: x - 20, z, y: NaN, hw: 0 }, { x: x + 20, z, y: NaN, hw: 0 }]); v.s = 20; v.pose(0.05, true);
+    const h = new Heli(0, 'enemy', null, new THREE.Vector3(x + 150, groundH(x + 150, z) + 60, z)); BATTLE.helis.push(h); h.hp = 1e6; h.atkNext = 1e9; h.rkT = 1e9;
+    const pick = BATTLE.pickTarget(v, v.spec.fire);
+    const s0 = BATTLE.stat.sams || 0, f0 = BATTLE.stat.heliFlares || 0, hp0 = h.hp;
+    for (let i = 0; i < 1200; i++) { __t.sim(0.05, { audio: true }); if (!h.alive) break; }
+    const ids = []; for (let i = 0; i < 40; i++) ids.push(variantFor('ally', 'apc'));
+    return { pick: pick && pick.kind, sams: (BATTLE.stat.sams || 0) - s0, hits: BATTLE.stat.samHits || 0, flares: (BATTLE.stat.heliFlares || 0) - f0, lost: hp0 - h.hp, more: ids.filter(i => i === 'mshorad').length };
+  });
+  console.log('M-SHORAD ' + JSON.stringify(r));
+  expect(r.pick, 'its guns at the helicopter first').toBe('heli');
+  expect(r.sams, 'Stingers in a minute').toBeGreaterThanOrEqual(2); expect(r.sams).toBeLessThanOrEqual(4);
+  expect(r.flares, 'the helicopter throws out its flares').toBeGreaterThan(0);
+  expect(r.lost, 'hit').toBeGreaterThan(0);
+  expect(r.more, 'one on the map at a time').toBe(0);
 });
 
 /* a tank's and an APC's machine guns at infantry (MG): bursts out of the roof gun (the Bradley's coaxial), the roof gun turned onto

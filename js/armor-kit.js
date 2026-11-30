@@ -110,7 +110,7 @@ function zu23(p, P, o) {
     box(m, 0.13, 0.09, 0.05, P.C, -0.02, 0.02, s * 0.095);                                                  // ammunition box
   });
   box(m, 0.05, 0.05, 0.04, P.D, -0.05, 0.07, 0.0); box(m, 0.01, 0.03, 0.03, P.G, -0.02, 0.08, 0);      // the sight
-  m.userData.muzzle = 0.78; return m;
+  m.userData.muzzle = 0.78; m.userData.barrels = [[0.01, -0.04], [0.01, 0.04]]; return m;
 }
 /* an SPG-9 recoilless gun on its tripod: the tube along +x from its venturi to the muzzle, the sight on the left */
 function spg9(p, P, o) {
