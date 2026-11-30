@@ -9,6 +9,7 @@
    hp        hit points
    ah        where to aim above its position, m;  trackH: the HUD bracket's height, m
    speed     m/s on a road;  coast: m/s per second a wreck rolling on slows at (Vehicle.coast);  troops: [min, max] soldiers it carries
+   cargo     [min, max] soldiers a transport helicopter lands by the fight (js/insert.js)
    standoff  m the other side's infantry keeps off it (armourNear, STANDOFF_IN)
    fire      how it shoots: range, reload [s], n tracers a shot, v m/s, len / w the tracer's look, acc, dmg, mh (the muzzle's height),
              band (the beat it fires on), blast (a hit's size), flash (the muzzle's)
@@ -78,7 +79,7 @@ const UNIT_VARIANTS = {
   m88:       { side: 'ally',  kind: 'tank', build: buildM88, w: 0, lamp: [4.0, 1.2, 1.4] },   // (model only: the recovery role is to come)
   mshorad:   { side: 'ally',  kind: 'apc',  build: buildMSHORAD, w: 0, hp: 6, speed: 11, lamp: [3.4, 0.9, 1.2] },   // (model only: the air defence role is to come)
   ah64:      { side: 'ally',  kind: 'heli', build: buildAH64 },
-  uh60:      { side: 'ally',  kind: 'heli', build: buildUH60 },
+  uh60:      { side: 'ally',  kind: 'heli', build: buildUH60, cargo: [6, 8] },
   ah1z:      { side: 'ally',  kind: 'heli', build: buildAH1Z },
   t90:       { side: 'enemy', kind: 'tank', build: buildT90, w: 2 },
   t14:       { side: 'enemy', kind: 'tank', build: buildT14, hp: 16, speed: 8.5, lamp: [4.3, 1.4, 1.5] },   // (heavier, rarer)
@@ -101,7 +102,7 @@ const UNIT_VARIANTS = {
   tigr:      { side: 'enemy', kind: 'car',  build: buildTigr, hp: 4, speed: 14, lamp: [2.85, 0.9, 1.4], armor: { g25: 0.4, g30: 0.7 } },   // armoured: faster
   mi24:      { side: 'enemy', kind: 'heli', build: buildMi24 },
   ka52:      { side: 'enemy', kind: 'heli', build: buildKa52 },
-  mi8:       { side: 'enemy', kind: 'heli', build: buildMi8 }
+  mi8:       { side: 'enemy', kind: 'heli', build: buildMi8, cargo: [6, 8] }
 };
 /* the roles a group is made of: an enemy wave's column, the allies' quick reaction force, an outpost's garrison (by its index) */
 const UNIT_MIX = {

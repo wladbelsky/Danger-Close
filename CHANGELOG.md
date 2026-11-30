@@ -584,10 +584,16 @@ mechanism or the numbers it was measured at.
 - A vehicle at speed with one standing ahead of it is not `boxed` in yet (`SCAT_BREAK.boxV` 3 m/s): it broke off from where it was, as one
   standing would, at 9 m/s (a 72° turn in a step, the weave test's 224 m/s² sideways); it breaks off from where it can turn
   (`ahead`), and once braked behind the other it breaks off again (`rescat`). v=141.
+- **Troops in by helicopter** (js/insert.js, `INSERT`, `INSERT_CFG`). The UH-60 and the Mi-8 carry 6–8 soldiers (`spec.cargo`,
+  `Heli.cargo`). In a fight, not in a quiet part, once in 30–50 s a side (12–25 s after arming at first) a transport on its round is
+  sent to a landing zone (`INSERT.pick`: open, level ground off the roads 70–130 m from one of the other side's units by the frame,
+  none of theirs within 55 m): in fast, slowing over the last 140 m, down onto its wheels with dust under the rotor, its soldiers
+  out by both side doors one every 0.45 s into a squad that patrols round, 1.5 s, then up and on its round empty (`Heli.lz`,
+  `INSERT.step` from `Heli.update`). An ally's fills up on its pad. Draws on `INS_RNG`. Test: tests/insert.spec.js. v=142.
 - Liveries (js/livery.js, `LIVERY`): no two vehicles of a side alike and none clean. A shader on the paint, no geometry: each model a pool
   of 8 liveries (clones of its plain materials, one program `'livery'`) drawn from `LIVERY_RNG`: the paint's tint and fading; camouflage
   blotches in model space (`aMp` baked into the prototype: they stick to the hull and turn with the turret) — the enemy olive plain,
   with black, three-tone with sand, or brown and black; the allies tan, tan with brown, or woodland; the technicals in civilian paints;
   mud up the running gear and the lower hull, dust on what faces up (snow in winter), grime streaks down the sides, by season
   (`LIV_SEASON`). Helicopters: tint only. Dark steel, rubber and glass keep their colours. `?livery=0` without; the showroom's `livery`
-  button. Sheet: `liveries.png` (tools/preview.spec.js). v=142.
+  button. Sheet: `liveries.png` (tools/preview.spec.js). v=143.
