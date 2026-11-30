@@ -35,8 +35,9 @@ test('illumination flares: at night in a fight only, over the sensor\'s point, l
     const rnd = Math.random; let draws = 0;
     __t.sim(30, { audio: true }); const day = ILLUM.pops;
     CFG.fixedHour = 23.5; updateEnvironment(); __t.sim(1);
-    __t.sim(40, { audio: true });
-    const f = ILLUM.list[ILLUM.list.length - 1], d = f ? Math.hypot(f.p.x - CAM_TGT.x, f.p.z - CAM_TGT.z) : -1, up = f ? f.p.y - groundH(f.p.x, f.p.z) : -1;
+    const pop0 = ILLUM.pop; let d = -1; ILLUM.pop = function () { pop0.call(this); const q = this.list[this.list.length - 1]; d = Math.max(d, Math.hypot(q.p.x - CAM_TGT.x, q.p.z - CAM_TGT.z)); };   // (how far from the sensor's point as it pops: the camera may have slewed on since)
+    __t.sim(40, { audio: true }); ILLUM.pop = pop0;
+    const f = ILLUM.list[ILLUM.list.length - 1], up = f ? f.p.y - groundH(f.p.x, f.p.z) : -1;
     frameFx(); const A = LAMPS.aB.array; let lit = false; for (let i = 0; i < LAMPS.nb; i++) if (A[i * 4 + 2] > 1.5) lit = true;
     // the flares' own step draws no Math.random
     Math.random = () => { draws++; return rnd(); }; const n0 = draws; ILLUM.update(0.05); ILLUM.pop(); ILLUM.update(0.05); const mine = draws - n0; Math.random = rnd;
