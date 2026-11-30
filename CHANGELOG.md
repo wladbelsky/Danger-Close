@@ -516,6 +516,27 @@ mechanism or the numbers it was measured at.
   wide one metres apart); the outer muzzle at 0.64 of the half width, the pair pushed out so the inner one keeps `GUN_IN` 0.2 off
   the middle; a frame taller than wide keeps the lens's width, not its height (`t / min(1, a)`), so both fit. Pulling them further
   off and holding their size was tried and taken out (it looked worse, on a phone most).
+- **Sensor effects** (`SENSOR_FX`, `SENSOR.update`, the post pass; property **Sensor effects**, `sensorFx`, `?sfx=0`): the lens out of
+  focus for a moment after a zoom (`uBlur` from the zoom's rate, a ring of taps from a blurred mip); a saturated hot spot blooms along
+  its row (white- / black-hot); night vision's automatic brightness control turns a bright frame down (the top mip's mean, eased over `abcT` 0.6 s of real time
+  in a 1×1 target pair, `SENSOR.abc`: read straight each frame it pumped with every flash and flicker; measured under a flare, the
+  biggest change of the frame's mean from one frame to the next 0.023 -> 0.004). A thermal
+  calibration (NUC: the picture held half a second every few minutes) was tried and taken out at the user's request: it looked like
+  the wallpaper lagging. Sheet: sensor-fx.png.
+- **Illumination flares at night** (`ILLUM`, `ILLUM_FX` in js/lights.js; property **Illumination flares at night**, `illum`,
+  `?illum=0`): in a fight at night a flare pops on a strong beat 100–135 m over a spot 40–130 m from the sensor's point, falls at
+  2 m/s with the wind, swinging, flickering, for 38–50 s; the next when the last has 9 s left or is 150 m off the point (10–24 s
+  apart, at most 2). Its light is a pool of kind 2 on the lamps' map (`LAMPS.light`: cos / distance² from its height, `reach` 220 m,
+  stronger as it comes down; the shadow walk's samples crowded near the ground: long shadows of houses and trees), its glare a lamp
+  sprite, its flame in `FX.fire` (white-hot), a thin smoke trail. No `Math.random` (`ILL_RNG`; `SpriteFX.spawn` takes `rot`). Night
+  vision is washed out by it, then turned down by the brightness control. Sheet: illum-flares.png.
+- **The enemy base in thermal**: the base's ground was one flat 58×48 m box of one colour with no heat of its own, a dark
+  hard-edged rectangle in thermal. Now a decal (`PAD`, `padMat` in battle.js): a worn dirt yard drawn once into a canvas (gravel,
+  dust and earth patches, ruts in from the gate round the drive / trucks / fuel, footpaths, oil, puddles), its edge frayed into the
+  grass over 3 m; its heat follows the ground's (`TERRAIN.uHeat`) plus a heat map of its own (warm where the vehicles stand, the
+  generator's exhaust, round the tents and the HQ; cold puddles and the fuel spill). Structures got heat: heated tents with a stove
+  pipe, the HQ and a heater on its roof, sun-warmed tarps and sandbag roofs, cargo covers; the fuel tanks cooler than the air.
+  The yard is mirrored with the parts (`scale.z = side`). Sheet: `tools/preview.spec.js` "enemy base" → enemy-base.png.
 - **The enemy's new vehicles**: eleven enemy models where there were three: T-14 and 2S1 beside the T-90 (tank), BMP-2,
   MT-LB with a ZU-23-2 and ZSU-23-4 Shilka beside the BTR (apc), the Ural lorry, the Tigr and the technical in four fits (DShK,
   ZU-23-2, SPG-9, mortar) (car); the technical remodelled (a cab with glass, a bed with sides and tailgate, a roll bar, the gun
