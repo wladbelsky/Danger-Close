@@ -679,3 +679,18 @@ test('reactions', async ({ wp }) => {
   await scene('tv'); await scene('wh');
   await sheet(wp, shots, 3, 'reactions.png');
 });
+/* the sensor's own character (SENSOR_FX): sharp / refocusing after a zoom (TV), blooming along the row and the fixed pattern before a
+   calibration (white-hot), the shutter closing (NUC), night vision's brightness control under a flare */
+test('sensor effects', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 1280, height: 720 });
+  const shots = [], at = async (fn, arg) => { await wp.run(fn, arg); shots.push((await wp.page.screenshot()).toString('base64')); };
+  await wp.boot({ query: '?hour=11&seed=11&season=summer&transit=0&weather=clear&clouds=0' });
+  await wp.run(() => { SENSOR_FX.nucT = 0.55; __t.sim(30, { audio: true }); });
+  await at(() => { __t.render(); });
+  await at(() => { GUNSHIP.zm *= 0.55; __t.sim(0.2, { audio: true }); __t.render(); });
+  await at(() => { __t.sim(3, { audio: true }); (SENSOR.manual = true, SENSOR).set('wh'); HUD.markModes(); updateEnvironment(); __t.sim(3, { audio: true }); SENSOR.fpn = 1; SENSOR.nucIn = 1e7; __t.sim(0.05); __t.render(); });
+  await at(() => { SENSOR.nucIn = 0.01; __t.sim(0.1); __t.render(); });
+  await at(() => { __t.sim(0.3); __t.render(); });
+  await at(() => { CFG.fixedHour = 23.5; (SENSOR.manual = true, SENSOR).set('nv'); HUD.markModes(); updateEnvironment(); __t.sim(1, { audio: true }); __t.render(); });
+  await sheet(wp, shots, 3, 'sensor-fx.png');
+});

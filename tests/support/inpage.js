@@ -6,7 +6,7 @@
   let rt = 1000;                       // simulated real time (RT)
   const DT = 0.05;
   H.rt = () => rt;
-  H.setup = () => { window.RT = () => rt; CFG.lon = 0; };
+  H.setup = () => { window.RT = () => rt; CFG.lon = 0; SENSOR_FX.nucT = 0; };   // (no thermal calibration's frozen frames under the picture tests sample: tests/sensor.spec.js sets it back)
   H.sim = (sec, o = {}) => {
     const n = Math.round(sec / DT); let steps = 0;
     for (let i = 0; i < n; i++) { rt += DT; if (o.audio) window.__audio(o.spec ? o.spec(rt) : demoSpectrum(rt, o.bpm || 124, !!o.pauses)); step(DT); frameFx(); steps++; if (o.until && o.until()) break; }   // (audio: music playing)

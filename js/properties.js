@@ -91,6 +91,12 @@ const WE_PROPERTIES = {
   "type": "bool",
   "value": true
  },
+ "sensorfx": {
+  "order": 9,
+  "text": "Sensor effects (refocus, thermal calibration, blooming)",
+  "type": "bool",
+  "value": true
+ },
  "timemode": {
   "order": 10,
   "text": "Time of day",

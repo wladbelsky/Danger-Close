@@ -42,6 +42,7 @@ const CFG = {
   enemies: 100,       // how many enemies come, %
   weather: 'auto',    // auto (drawn for the season every few minutes) / clear / rain / snow / fog
   clouds: 35,         // cloud cover under the aircraft, %
+  sensorFx: true,     // the sensor's own character: a zoom's refocus, the thermal calibration (NUC), blooming, the tube's brightness control (js/sensor.js)
   aa: true,           // enemy anti-aircraft fire and the flares in reply (looks only)
   allies: 100,        // how many allied reinforcements come, %
   quality: 'high',    // high (antialiasing, pixel ratio up to 1.5) / medium (antialiasing, 1) / low (none, 0.75)

@@ -542,6 +542,13 @@ The stages ended at 18: later changes are no longer numbered — each is a bulle
   (an APC left in a field, the tank by the road ahead of it, a house between), and `lay(path, order, marks)` puts each where its
   own point is along the way, not at the straight distance. Found by `offroad.spec.js`'s assault test once the vehicles drew
   their machine guns' state at birth (an APC drove through a house corner going back to the road).
+- **Sensor effects** (`SENSOR_FX`, `SENSOR.update`, the post pass; property **Sensor effects**, `sensorFx`, `?sfx=0`): the lens out of
+  focus for a moment after a zoom (`uBlur` from the zoom's rate, a ring of taps from a blurred mip); the thermal camera calibrates (NUC)
+  every 150–300 s and on switching to thermal: the shutter greys the frame, the picture is held 0.55 s (`SENSOR.frozen`: the scene is
+  not drawn), `NUC` on the HUD; its fixed pattern (column / row stripes, `uFpn`) creeps back over 240 s; a saturated hot spot blooms
+  along its row (white- / black-hot); night vision's automatic brightness control turns a bright frame down (the top mip's mean). Its
+  own random numbers (`SFX_RNG`); the tests' `__t.setup` sets `SENSOR_FX.nucT` 0 (no frozen frames under sampled pictures). Sheet:
+  sensor-fx.png.
 ## Design
 - **Camera**: a slow left orbit over a district, a transit to another every few minutes in silence, slewing onto enemies in
   combat; in a fight it works one zone and leaves it only in a quiet part of the music (`ZONE`), the enemy coming to it. Per-weapon zoom. Always looking down: no sky in frame.
@@ -613,7 +620,7 @@ The stages ended at 18: later changes are no longer numbered — each is a bulle
 | `project.json` | Wallpaper Engine: title, description, `preview.gif`, `supportsaudioprocessing`, the properties (orders by group: 1–9 sensor & HUD, 10–19 time & weather, 20–29 weapons `w_<id>`, 30–39 fight & music, 40–49 map & quality). `applyUserProperties` (main.js) handles each; the URL's test parameters win; a new seed reloads |
 
 ## Rules / conventions
-- **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`. Current: `v=126`.
+- **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`. Current: `v=127`.
 - Personal git identity in this repo (`wladbelsky`); remote `origin` = github.com/wladbelsky/Danger-Close. Commits and pushes: see the commit rule under "Plan".
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - Sim time is `T`; real time is `RT()`. No scrolling UI (WE does not pass the wheel).

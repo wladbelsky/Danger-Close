@@ -108,6 +108,7 @@ const HUD = {
     // the lens at the bottom left
     const fov = camera.fov, yb = H - this.sb;
     this.text(`FOV ${fov.toFixed(2)}°`, 30 * u, yb - 84 * u, 14);
+    if (SENSOR.nucT > 0) this.text('NUC', 30 * u, yb - 106 * u, 14);   // (the thermal camera calibrating: its picture held)
     this.text(`ZOOM ×${(CFG.zoom / 100 * GUNSHIP.zm).toFixed(2)}`, 30 * u, yb - 62 * u, 14);
     if (ARMS.w) this.text(`${ARMS.w.name} ${ARMS.w.sub}`, 30 * u, yb - 40 * u, 14);
     if ((this.domT -= 1) <= 0) { this.domT = 12; this.updateDom(); }
