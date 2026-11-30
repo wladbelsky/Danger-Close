@@ -76,6 +76,29 @@ test('every unit model has a sensible size and goes through the sensor', async (
   expect(r.soldier.h).toBeGreaterThan(1.7); expect(r.soldier.h).toBeLessThan(1.9);
 });
 
+/* a model is a tree of named nodes (node(), modelDone: js/models.js): its static parts ('hull', 'running', 'engine', 'gun', 'body',
+   'tail'…) are merged and folded away, so a model carries only the nodes the code moves or looks up, and its engine is marked where
+   it is (the smoke of a damaged one rises there: js/damage.js) */
+test('every unit model is a tree of parts: only its moving nodes are left after the merge, its engine marked on it', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11' });
+  const r = await wp.run(() => {
+    const DYN = ['turret', 'mg', 'radar', 'pack', 'spg', 'mortar', 'rotor', 'rotor2', 'trotor', 'hub'], out = {}, b = new THREE.Box3();
+    for (const { kind: k, build } of Object.values(UNIT_VARIANTS)) {
+      const g = build(), names = [], parts = []; g.scale.setScalar(1); g.updateMatrixWorld(true); b.setFromObject(g).expandByScalar(0.02);
+      g.traverse(o => { if (o.userData.part) parts.push(o.name); if (o !== g && o.name) names.push(o.name); });
+      const E = g.userData.engine;
+      out[k + ':' + build.name] = { parts, odd: names.filter(n => !DYN.includes(n)), engine: !!E && b.containsPoint(new THREE.Vector3(...E)), turret: names.includes('turret'), rotor: names.includes('rotor') };
+    }
+    return out;
+  });
+  for (const [k, v] of Object.entries(r)) {
+    expect(v.parts, k + ': static nodes folded away').toEqual([]);
+    expect(v.odd, k + ': only moving nodes left').toEqual([]);
+    expect(v.engine, k + ': its engine marked on the model').toBe(true);
+    if (k.startsWith('heli:')) expect(v.rotor, k).toBe(true);
+  }
+});
+
 /* two vehicles standing nose to nose on a single track, in sight (no giving up on each other): both pull out and get past (once
    their hulls touched, a move forward and aside was refused as one and neither moved again; a column then counted as home
    without the one left standing and drove back through it, across the fields) */

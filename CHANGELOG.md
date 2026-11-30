@@ -633,3 +633,17 @@ mechanism or the numbers it was measured at.
   (8 m) aside, off the road if it must; with no way past its column turns off another way (`BATTLE.unjam`). `Vehicle.clear` now
   samples every 1.5 m and its middle too (a wall one cell thick slipped between). Road markings drawn at renderOrder 2.5, the craters
   at 2.8. Test: tests/craters.spec.js; sheet: `road-craters.png` (tools/preview.spec.js). v=147.
+- **Models as trees of nodes**: every vehicle and helicopter is built as a root with its parts hung on it as named nodes
+  (`node(parent, name, x, y, z, dyn)` in js/models.js): `hull`, `running`, `engine`, `cab`, `bed`, `turret` → `gun`, `kit`, `cage`,
+  `boom` on the vehicles, `body`, `engines`, `wings`, `tail`, `gear` on the helicopters. A static node is only a place to build in:
+  `modelDone` (it replaces `armorDone`, `heliDone`'s merge and the `mergeStatic(g, [t, mg])` calls) merges its meshes as before and
+  folds it away, so a model carries only its dynamic nodes (`turret`, `mg`, `radar`, `pack`, `spg`, `mortar`, `rotor`, `rotor2`,
+  `trotor`, `hub`) and the same few meshes. The shared parts moved into js/armor-kit.js (`tube`, `wheel`, `tracks`, `tyres`, `mgGun`,
+  `smokers`, `antenna`, `cupola`, `slats`, `turretGroup`, `ARMOR_SCALE`; it now loads before js/armor.js); the first five vehicles
+  take their colours from palettes (`T90_PAINT`, `BTR_PAINT`, `ABRAMS_PAINT`, `BRADLEY_PAINT`, `HUMVEE_PAINT`, `ALLY_PAINT`: `paintOf`);
+  the Ural and the Grad share `uralChassis`, the technicals `pickup`. Measured: every model's triangles, by node and material, the
+  same as before (a fingerprint of all 30), and their showroom pictures (TV and thermal) the same to the pixel. One deliberate
+  change: each model marks its engine (`mark`, `engineNode`: `userData.engine`) and a damaged vehicle's smoke and flames rise from
+  there (js/damage.js), not from a point 0.6 of the way back along the hull: the BMP-2's, the 2S1's, the MT-LB's, the Stryker's and
+  the M-SHORAD's engines are at the front, the Bradley's front right. Test: tests/units.spec.js (only moving nodes left, the engine
+  marked on the model). v=148.
