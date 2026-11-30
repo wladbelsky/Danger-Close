@@ -270,6 +270,26 @@ const WE_PROPERTIES = {
   "min": 10,
   "max": 100
  },
+ "intensity": {
+  "order": 32,
+  "text": "Intensity",
+  "type": "combo",
+  "value": "normal",
+  "options": [
+   {
+    "label": "Calm (fewer enemies, lighter on the PC)",
+    "value": "calm"
+   },
+   {
+    "label": "Normal",
+    "value": "normal"
+   },
+   {
+    "label": "Chaos (more of everything)",
+    "value": "chaos"
+   }
+  ]
+ },
  "enemies": {
   "order": 32,
   "text": "Enemy forces, %",
