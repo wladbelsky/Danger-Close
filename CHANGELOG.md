@@ -568,3 +568,6 @@ mechanism or the numbers it was measured at.
   hp 15, an RPG does 3.5; weight 0.7; `abramsParts` split out of `buildAbrams`), and, as models only (weight 0), M88 (tank) and
   M-SHORAD (apc). Sizes in the model test: JLTV / M-ATV 5.5–6.8 m, HEMTT 9.5–11 m.
   Triangles: Stryker 1916, M-SHORAD 1460, JLTV 824, M-ATV 1004, HEMTT 1544, TUSK 2552, M88 1152.
+  The allies' variants are drawn from `ALLY_VARIANT_RNG`, the enemy's stay on `VARIANT_RNG` (a new allied model shifts none of the
+  enemy's draws). The Stryker's and the JLTV's remote weapon station is a `turret` (it trains onto its target) holding the `mg`;
+  the Stryker has `mg: false` (its .50 is its gun). The bail-out test zeroes the troops of every unit (the M-ATV, a car, carries some).

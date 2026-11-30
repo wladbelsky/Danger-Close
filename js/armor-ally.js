@@ -15,16 +15,18 @@ function allyPaint() {
 /* ---- parts ---- */
 /* road wheels of a wheeled vehicle: a tyre either side at each x, a hub on its outer face */
 function tyres(g, xs, z, r, w, P) { for (const x of xs) for (const s of [-1, 1]) { wheel(g, x, r, s * z, r, w, P.K); wheel(g, x, r, s * (z + w / 2), r * 0.42, 0.02, P.W); } }
-/* a remote weapon station: a pedestal, the cradle with its sight box and an ammunition can, the gun; the whole station is the dynamic
-   node 'mg' (it trains and elevates as one: Vehicle.aimMG), the muzzle at userData.muzzle */
+/* a remote weapon station: a turret group (the station trains onto its ground target with it) holding the pedestal and the dynamic
+   node 'mg' (the cradle with its sight box and an ammunition can, the gun: it elevates and turns up at the aircraft, Vehicle.aimMG),
+   the muzzle at userData.muzzle */
 function allyRWS(p, x, y, z, P) {
-  cyl(p, 0.07, 0.08, 0.05, 8, P.C2, x, y + 0.025, z);
-  const m = new THREE.Group(); m.name = 'mg'; m.position.set(x, y + 0.1, z); p.add(m);
+  const t = turretGroup(p, x, y); t.position.z = z;
+  cyl(t, 0.07, 0.08, 0.05, 8, P.C2, 0, 0.025, 0);
+  const m = new THREE.Group(); m.name = 'mg'; m.position.set(0, 0.1, 0); t.add(m);
   box(m, 0.16, 0.08, 0.1, P.C2, 0, 0, 0);                                                   // cradle
   box(m, 0.09, 0.07, 0.07, P.C3, 0.01, 0.01, -0.085); box(m, 0.01, 0.04, 0.05, P.G, 0.057, 0.01, -0.085);   // sight box, its window
   box(m, 0.08, 0.06, 0.05, P.C2, -0.02, -0.005, 0.075);                                    // ammunition can
   tube(m, 0.06, 0.44, 0.013, 0.011, P.D, 0.008, 0, 6); tube(m, 0.4, 0.46, 0.018, 0.018, P.D, 0.008, 0, 6);   // the .50, its flash hider
-  m.userData.muzzle = 0.46; return m;
+  m.userData.muzzle = 0.46; return { t, mg: m };
 }
 /* a ring mount with a gun shield (front plate, two wings) and the machine gun on it, in a turret group (it trains with the ring) */
 function ringMount(g, x, y, z, P) {
@@ -95,8 +97,8 @@ function buildStryker() {
   const g = new THREE.Group(), P = allyPaint();
   strykerHull(g, P, true);
   smokers(g, 0.62, 0.06, 2, 0.75, 0.38, P.D);
-  const mg = allyRWS(g, -0.08, 0.72, 0.18, P);
-  mergeStatic(g, [mg]); return g;
+  const { t, mg } = allyRWS(g, -0.08, 0.72, 0.18, P);
+  mergeStatic(g, [t, mg]); return g;
 }
 /* M-SHORAD — the hull without the cage and a short-range air defence turret: a 30 mm cannon, a pod of four Stingers on its left, two
    Hellfires on a rail on its right, the sight on its roof */
@@ -139,8 +141,8 @@ function buildJLTV() {
   }
   box(g, 0.2, 0.08, 0.72, P.C2, -0.92, 0.61, 0); for (const z of [-0.36, 0, 0.36]) box(g, 0.22, 0.02, 0.02, P.D, -0.92, 0.66, z);   // the stowage rack at the back
   tyres(g, [0.64, -0.62], 0.37, 0.17, 0.13, P);
-  const mg = allyRWS(g, -0.22, 0.85, 0.04, P);
-  mergeStatic(g, [mg]); return g;
+  const { t, mg } = allyRWS(g, -0.22, 0.85, 0.04, P);
+  mergeStatic(g, [t, mg]); return g;
 }
 /* M-ATV — a taller, squarer MRAP: a deep V belly, a short flat hood behind a brush guard, a slab-sided cab with a flat roof, the
    gunner's protection kit on top, the spare wheel on the rear door */

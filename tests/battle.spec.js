@@ -189,9 +189,9 @@ test('APCs let their infantry out by the rear door near the enemy; a knocked-out
       if (i % 20 === 0) for (const sd of INF.list) { const p = sd.position, w = waterAt(p.x, p.z); if (w === 1 || w === 2 || (occAt(p.x, p.z) & (OCC_WATER | OCC_BUILD))) bad++; }
     }
     // an APC with its infantry aboard knocked out in the fight
-    for (const u of UNITS) if (u.kind === 'apc') u.troops = 0; __t.sim(1.2, { audio: true });   // (another knocked out just before still had its crew getting out, up to 1 s on: let them out first)
+    for (const u of UNITS) if (u.troops) u.troops = 0; __t.sim(1.2, { audio: true });   // (another knocked out just before still had its crew getting out, up to 1 s on: let them out first)
     const v = UNITS.find(u => u.kind === 'apc' && u.alive && !u.retreat && BATTLE.cols.some(E => E.col === u.col)); let bailed = -1;   // (picked after that: one picked before may have died meanwhile)
-    if (v) { for (const u of UNITS) if (u.kind === 'apc' && u !== v) u.troops = 0; v.troops = 5; const b0 = BATTLE.stat.bailed; hurt(v, 99); __t.sim(1.5, { audio: true }); bailed = BATTLE.stat.bailed - b0; }   // (its own crew only: another APC dying meanwhile has nobody aboard; counted as they get out, so one shot dead at once still counts)
+    if (v) { for (const u of UNITS) if (u.troops && u !== v) u.troops = 0; v.troops = 5; const b0 = BATTLE.stat.bailed; hurt(v, 99); __t.sim(1.5, { audio: true }); bailed = BATTLE.stat.bailed - b0; }   // (its own crew only: another APC or a car with troops, the M-ATV, dying meanwhile has nobody aboard; counted as they get out, so one shot dead at once still counts)
     const { dismounts, outOf, doorMax } = BATTLE.stat;
     return { dismounts, outOf, doorMax, bad, bailed, sides: [...sides] };
   });

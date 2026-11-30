@@ -69,8 +69,8 @@ const UNIT_VARIANTS = {
   bradley:   { side: 'ally',  kind: 'apc',  build: buildBradley },   // (no roof gun: its coaxial, MG.coax)
   humvee:    { side: 'ally',  kind: 'car',  build: buildHumvee },
   tusk:      { side: 'ally',  kind: 'tank', build: buildAbramsTUSK, w: 0.7, hp: 15, rpg: 3.5 },   // (its reactive tiles and slats: an RPG does less)
-  stryker:   { side: 'ally',  kind: 'apc',  build: buildStryker, hp: 6, speed: 11, lamp: [3.4, 0.9, 1.2],
-               fire: { dmg: 1.1, n: 3, len: 5, w: 0.22, blast: 0.2, flash: 0.6, mh: 2.6 } },   // (a .50 on its remote station, not a cannon)
+  stryker:   { side: 'ally',  kind: 'apc',  build: buildStryker, hp: 6, speed: 11, mg: false, lamp: [3.4, 0.9, 1.2],
+               fire: { dmg: 1.1, n: 3, len: 5, w: 0.22, blast: 0.2, flash: 0.6, mh: 2.6 } },   // (a .50 on its remote station, not a cannon: that is its gun, no machine gun besides it: mg false)
   jltv:      { side: 'ally',  kind: 'car',  build: buildJLTV, hp: 4, speed: 13, ah: 1.5, trackH: 2.2, lamp: [3.0, 0.8, 1.2], fire: { mh: 2.8 } },
   matv:      { side: 'ally',  kind: 'car',  build: buildMATV, w: 0.8, hp: 5, speed: 10, ah: 1.6, trackH: 2.3, troops: [3, 4], lamp: [3.1, 0.85, 1.3], fire: { mh: 3.0 } },
   hemtt:     { side: 'ally',  kind: 'car',  build: buildHEMTT, w: 0.5, hp: 4, speed: 9, ah: 1.6, trackH: 2.6, coast: 3, lamp: [5.1, 0.95, 1.5], fire: { mh: 3.2 } },   // (a gun truck: the .50 over its cab)
@@ -125,10 +125,11 @@ const UNIT_SPEC = {}, UNIT_LIST = { ally: {}, enemy: {} };
 /* a variant of a side's role (an id): the only one there is, else drawn by weight — from a stream of its own, so a new model does
    not shift every other random draw (the tests' scenarios); under the tests (their uuid stream is there) it starts the same each run */
 const VARIANT_RNG = mulberry32(self.__uuidRandom ? 1 : Date.now() >>> 0);
+const ALLY_VARIANT_RNG = mulberry32(self.__uuidRandom ? 2 : (Date.now() ^ 0x9e3779b9) >>> 0);   // (the allies' draws a stream of their own: a new allied model shifts none of the enemy's)
 function variantFor(side, kind) {
   const L = UNIT_LIST[side][kind]; if (!L) throw new Error('no ' + side + ' ' + kind);
   if (L.length === 1) return L[0];
   let s = 0; for (const id of L) s += UNIT_SPEC[id].w ?? 1;
-  let r = VARIANT_RNG() * s; for (const id of L) if ((r -= UNIT_SPEC[id].w ?? 1) < 0) return id;
+  let r = (side === 'ally' ? ALLY_VARIANT_RNG : VARIANT_RNG)() * s; for (const id of L) if ((r -= UNIT_SPEC[id].w ?? 1) < 0) return id;
   return L[L.length - 1];
 }
