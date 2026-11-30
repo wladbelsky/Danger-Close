@@ -12,11 +12,11 @@ test('a transport helicopter lands its soldiers by the fight: down onto its whee
     for (let i = 0; i < 1600 && !(lz && !h.lz); i++) {
       __t.sim(0.05, { audio: true }); if (!h.alive) break;
       if (h.lz) { lz = h.lz; if (lz.q) sq = lz.q; }
+      if (h.lz && h.lz.phase === 'up' && sq && !out.side) { out.squad = sq.m.length; out.side = sq.m[0] ? sq.m[0].side : null; out.near = sq.m.length ? Math.max(...sq.m.map(s => Math.hypot(s.position.x - lz.x, s.position.z - lz.z))) : -1; }   // (as it lifts off: the gunship and the allies may kill them after)
       if (lz && h.lz && h.lz.phase === 'unload') { low = Math.min(low, h.pos.y - groundH(h.pos.x, h.pos.z)); if (!landT) { landT = T; for (const u of UNITS) if (u.side === 'ally' && u.alive && u.kind !== 'heli') minFoe = Math.min(minFoe, Math.hypot(u.pos.x - h.pos.x, u.pos.z - h.pos.z)); } }
     }
     out.alive = h.alive; out.sent = !!lz; out.lzDone = lz && !h.lz; out.low = low; out.took = T - t0; out.minFoe = minFoe;
-    out.cargo = h.cargo; out.squad = sq ? sq.m.length : 0; out.side = sq && sq.m[0] ? sq.m[0].side : null; out.stat = Object.assign({}, INSERT.stat);
-    out.near = sq && sq.m.length ? Math.max(...sq.m.map(s => Math.hypot(s.position.x - lz.x, s.position.z - lz.z))) : -1;
+    out.cargo = h.cargo; out.stat = Object.assign({}, INSERT.stat);
     for (let i = 0; i < 60; i++) __t.sim(0.05, { audio: true }); out.up = h.pos.y - groundH(h.pos.x, h.pos.z); out.state = h.state;
     return out;
   });
