@@ -10,7 +10,7 @@ const UNITS = [];
 function enlist(u, side, kind, pos, ah) { u.spec = u.spec || UNIT_SPEC[kind]; u.side = side; u.kind = kind; u.pos = pos; u.hp = u.spec.hp; u.alive = true; u.tgt = null; u.cool = rand(1, 4); u.think = rand(0, 1); u.ah = ah; u.retreat = false; UNITS.push(u); return u; }
 function delist(u) { u.alive = false; u.tgt = null; const i = UNITS.indexOf(u); if (i >= 0) UNITS.splice(i, 1); }
 function untrack(obj) { const k = TRACKS.findIndex(t => t.obj === obj); if (k >= 0) TRACKS.splice(k, 1); }
-function hurt(u, d) { if (!u.alive || d <= 0) return; u.hp -= d; if (u.hp <= 0) u.die(); else if (u.onHit) u.onHit(); else if (u.kind === 'inf') hitPuff(u.position); }   // (a soldier hit: dust where it struck; killed: puffDust)
+function hurt(u, d) { if (!u.alive || d <= 0) return; u.hp -= d; if (u.hp <= 0) u.die(); else if (u.onHit) u.onHit(); else if (u.kind === 'inf') hitPuff(u.position); else if (u.spec.smoke) SCREEN.threat(u, SMOKE.hitK); }   // (a soldier hit: dust where it struck; killed: puffDust)
 /* a variant's model (UNIT_VARIANTS): built once, cloned after that (clones share the geometry and the materials: nothing to dispose) */
 const PROTO = {};
 function unitModel(id) { return (PROTO[id] || (PROTO[id] = UNIT_VARIANTS[id].build())).clone(); }
@@ -411,7 +411,7 @@ class Column {
   get done() { return !this.u.length || (this.u[0].s >= this.path.L - 0.5 && this.u.every(v => v.v < 0.3)); }
   update(dt, go) {
     if (!this.u.length) return;
-    if (go && this.u.some(v => v.unload > T)) go = false;   // (waits while an APC lets its infantry out)
+    if (go && this.u.some(v => v.unload > T || v.holdT > T)) go = false;   // (waits while an APC lets its infantry out, or in its own smoke screen: js/smoke.js)
     const vmax = Math.min(...this.u.map(v => v.vmax)) * (this.alarm > T ? 1.35 : 1), lead = this.u[0], P = this.path;
     // the leader: slower in bends (the heading change over the next 25 m) and braking to stop at the end
     let vt = 0;

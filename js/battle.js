@@ -772,7 +772,7 @@ const BATTLE = {
   },
   unitFire(u, t, F, pace) {
     _bm.set(u.pos.x, u.pos.y + F.mh, u.pos.z);
-    const hit = Math.random() < F.acc, off = hit ? 0.5 : rand(3, 7), a = rand(0, TAU), air = t.kind === 'heli', x = t.pos.x + Math.cos(a) * off, z = t.pos.z + Math.sin(a) * off, y = air ? t.pos.y + rand(-3, 3) : groundH(x, z) + (hit ? t.ah * 0.6 : 0);
+    const hit = Math.random() < F.acc * (t.screened ? SMOKE.acc : 1), off = hit ? 0.5 : rand(3, 7), a = rand(0, TAU), air = t.kind === 'heli', x = t.pos.x + Math.cos(a) * off, z = t.pos.z + Math.sin(a) * off, y = air ? t.pos.y + rand(-3, 3) : groundH(x, z) + (hit ? t.ah * 0.6 : 0);
     _bd.set(x - _bm.x, y - _bm.y, z - _bm.z); const d = _bd.length() || 1, fl = d / F.v, col = u.side === 'ally' ? 0xffb060 : 0xa8ff8a;
     _bd.multiplyScalar(F.v / d);
     for (let i = 0; i < F.n; i++) { _bt.copy(_bd); if (i) { _bt.x += rand(-6, 6); _bt.y += rand(-4, 4); _bt.z += rand(-6, 6); _bt.multiplyScalar(1 - i * 0.07); } FX.tracers.spawn(_bm, _bt, { life: fl, len: F.len, w: F.w, color: col, glow: TRACER_GLOW.unit }); }
@@ -796,7 +796,7 @@ const BATTLE = {
   },
   /* the target for a weapon: the one it is on while that is alive and in the frame, else the nearest to the frame's centre */
   target(w) {
-    const f = this.focus; if (f && f.alive && w.hitSet.has(f.kind) && this.inFrame(f.pos) && this.reach(f) && !this.doomed(f)) return f;
+    const f = this.focus; if (f && f.alive && w.hitSet.has(f.kind) && this.inFrame(f.pos) && this.reach(f) && !SCREEN.hides(f) && !this.doomed(f)) return f;
     let best = null, bs = 1e9;
     for (const u of UNITS) { if (!this.canHit(w, u) || this.doomed(u)) continue; const d = Math.hypot(u.pos.x - CAM_TGT.x, u.pos.z - CAM_TGT.z) * (u.kind === 'struct' ? 1.6 : 1); if (d < bs) { bs = d; best = u; } }
     if (best) { this.offT = 0; this.focus = best; } return best;
@@ -814,8 +814,8 @@ const BATTLE = {
   /* a missile on its way will kill it: no other weapon is wasted on it meanwhile (a 105 mm shell gets there first, and one is as dead
      from either), the sensor goes on to the next */
   doomed(u) { return this.missiles.length > 0 && u.hp > 0 && this.incoming(u) >= u.hp; },
-  /* an enemy in the frame that weapon w may hit */
-  canHit(w, u) { return u.side === 'enemy' && w.hitSet.has(u.kind) && this.inFrame(u.pos) && this.reach(u); },
+  /* an enemy in the frame that weapon w may hit (and the sensor sees: not in a smoke screen in TV, js/smoke.js) */
+  canHit(w, u) { return u.side === 'enemy' && w.hitSet.has(u.kind) && this.inFrame(u.pos) && this.reach(u) && !SCREEN.hides(u); },
   /* the target in the frame nearest the reticle other than x (null: none) */
   nearestTo(w, x) {
     let best = null, bs = 1e9;
@@ -824,7 +824,7 @@ const BATTLE = {
   },
   onBeat(band, st) {
     if (!ready || !AUD.fighting || paused) return;
-    this.unitsOnBeat(band, st, false); AA.onBeat(band, st); this.cookBeat(band, st);
+    this.unitsOnBeat(band, st, false); AA.onBeat(band, st); this.cookBeat(band, st); SCREEN.onBeat();
     for (const m of this.missiles) if (m.p > this.cut(m)) m.rush = true;               // what is in flight and near enough lands on this beat (cut)
     this.gunOnBeat(band, st, false);
   },
@@ -935,7 +935,8 @@ const BATTLE = {
     const G = GUN[w.id], A = at && at.clone(); GUNS.shot(w.id);
     if (w.id === 'rail') { this.spent += w.cost; this.rail(w, G, t); return; }
     const k = clamp(((st || 1.5) - 1) / 1.5, 0, 1), B = BURST[w.id], n = B ? Math.round(lerp(B[0], B[1], k)) : G.n, fx = G.fx * (0.85 + 0.35 * k), dmg = G.dmg * G.n / n * dk;   // (a trigger does the same damage, in more or fewer rounds)
-    this.lastBurst = n; if (G.missile && w.use > 1) this.pod = { id: w.id, n: 0, of: n };   // (a salvo of n (BURST: 2–6 by the beat): its rockets counted as they go, the HUD's salvo reticle)
+    this.lastBurst = n; if (G.missile && w.use > 1) this.pod = { id: w.id, n: 0, of: n };
+    if (G.missile && !G.air && !A) SCREEN.threat(t);   // (a missile or a bomb on its way: its smoke, js/smoke.js)   // (a salvo of n (BURST: 2–6 by the beat): its rockets counted as they go, the HUD's salvo reticle)
     // a gun's burst goes where the sensor points: the point at the trigger (the target, led, or `at`) kept as an offset from the
     // sensor's point, so later rounds follow the reticle, not a target running off under it (a missile flies to its target);
     // once the aircraft is off to another place (a transit) the rest stay on the trigger's point
@@ -1090,7 +1091,7 @@ const BATTLE = {
     if (!h.lined(t)) return false;   // (killed, or turned off it, since it lined up: the pods keep their rockets)
     h.rkT = T + rand(...HELI_ATK.reload);
     if (!VIEW.near(h.pos, FIRE_NEAR) && !VIEW.near(t.pos, FIRE_NEAR)) { this.stat.quiet++; return false; }   // (FIRE_NEAR: out there nobody fires, as the units' guns)
-    this.stat.salvos++;
+    this.stat.salvos++; SCREEN.threat(t);
     const dmg = ROCKET.dmg * (h.side === 'ally' ? ROCKET.ally : 1), side = h.side, tx = t.pos.x, tz = t.pos.z;
     for (let i = 0; i < ROCKET.n; i++) this.after(i * ROCKET.step, () => {
       if (!h.alive) return;
@@ -1104,7 +1105,7 @@ const BATTLE = {
   },
   /* a soldier's rocket at a vehicle (RPG): led at where it will be, a hit or a miss decided as it leaves */
   rpg(u, t) {
-    u.rpgT = T + rand(...RPG.reload); this.stat.rpg = (this.stat.rpg || 0) + 1;
+    u.rpgT = T + rand(...RPG.reload); this.stat.rpg = (this.stat.rpg || 0) + 1; SCREEN.threat(t);
     const from = new V3(u.pos.x, u.pos.y + 1.5, u.pos.z), dur0 = Math.hypot(t.pos.x - from.x, t.pos.z - from.z) / RPG.v; this.velOf(t, _bd);
     const hit = Math.random() < RPG.acc, a = rand(0, TAU), off = hit ? 0 : rand(3, 7), to = new V3(t.pos.x + _bd.x * dur0 + Math.cos(a) * off, 0, t.pos.z + _bd.z * dur0 + Math.sin(a) * off);
     to.y = hit ? t.pos.y + t.ah * 0.5 : groundH(to.x, to.z); u.a = Math.atan2(to.z - from.z, to.x - from.x);   // (he turns to it)

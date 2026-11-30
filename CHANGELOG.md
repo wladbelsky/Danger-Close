@@ -509,3 +509,11 @@ mechanism or the numbers it was measured at.
   kind in the frame (`BATTLE.prefOf`). The showroom lists the registry's models. No change in behaviour: three seeded fights
   (seeds 11 / 3 / 7, 200–240 s with music and its pauses, at night, all weapons) give the same units, positions, hit points,
   stats, mission cost and random stream, bit for bit.
+- **Smoke screens.** The tanks' and APCs' smoke grenade launchers fire (js/smoke.js, `SCREEN`, `SMOKE`): a missile or a bomb
+  launched at one, a helicopter's rocket salvo or an RPG (`SCREEN.threat`), or a hit (`SMOKE.hitK` as likely), and on the next
+  beat its grenades arc out over the turret's front (`smokers` keeps each tube in the turret's `userData.smokers`) and burst into
+  white clouds that grow, drift and thin out in 24–32 s (`FX.screen`, a pool of its own; SpriteFX's new `ir`: its opacity on the
+  thermal sensor, 0.1 here). The column halts in it (`holdT`). Through the TV / night sensor what is behind a cloud on the line to
+  the aircraft is `screened`: no target for the gunship (`canHit`), no HUD box; in thermal it is seen. The other side's fire at a
+  screened unit hits ×0.3 as often. Its decisions and looks draw on `SMOKE_RNG`, not Math.random. `spec.smoke`: tank 0.8, APC 0.6.
+  Test: tests/smoke.spec.js.
