@@ -30,7 +30,7 @@ test('the barrels are fixed to the aircraft: the sensor looking down lifts them;
     CFG.zoom = 160; __t.sim(2); const zin = scr(); CFG.zoom = 100; __t.sim(2);
     return { zout: Math.hypot(m.x, m.y), zin: Math.hypot(zin.x, zin.y), y0, yDown, dx: Math.abs(w.x - m.x), dy: Math.abs(w.y - m.y), via: BATTLE.muzzle(new THREE.Vector3()).distanceTo(camera.position) };
   });
-  expect(r.yDown - r.y0, 'looking down lifts the barrel in the frame').toBeGreaterThan(0.2);
+  expect(r.yDown - r.y0, 'looking down lifts the barrel in the frame (held under GUN_TOP)').toBeGreaterThan(0.1);
   expect(r.zin, 'zoomed in: the muzzle moves out towards the edge').toBeGreaterThan(r.zout * 1.3);
   expect(r.dx).toBeLessThan(0.1); expect(r.dy).toBeLessThan(0.1); expect(r.via).toBeCloseTo(45, 0);
 });
@@ -73,4 +73,30 @@ test('the guns with no barrel in the frame fire from beside the lens: in from th
   for (const id in r.at) { const a = r.at[id]; expect(a.x, id).toBeGreaterThan(1); expect(a.x, id).toBeLessThan(1.2); expect(a.y, id).toBeLessThan(0); expect(a.d, id).toBeLessThan(35); }
   expect(r.n).toBeGreaterThanOrEqual(10); expect(r.right, 'the 25 mm\'s rounds from the right edge').toBe(r.n);
   expect(r.inward, 'a step on: well in towards the centre').toBe(r.later);
+});
+
+/* how much of the picture they cover: rendered white on black (the guns' scene alone) at small and wide frames, a tall one, the zoom's
+   ends, the sensor slewed every way. They covered up to 59 % of the bottom right quarter (a tall frame zoomed out: a wide lens brought
+   the breech ends, close to the lens, into the picture); now a quarter of it at most */
+test('the barrels never cover much of the picture, whatever the frame, the zoom and the slew', async ({ wp }) => {
+  const out = [];
+  for (const [w, h] of [[1280, 720], [960, 720], [720, 1280], [1600, 450]]) {
+    await wp.page.setViewportSize({ width: w, height: h });
+    await wp.boot({ query: '?hour=11&seed=11&transit=0&weapons=g25,h105,rail&auto=0' });
+    out.push(...await wp.run(() => {
+      window.dispatchEvent(new Event('resize'));
+      const slew = (m, side) => { const c = GUNSHIP.ctr, dx = camera.position.x - c.x, dz = camera.position.z - c.z, d = Math.hypot(dx, dz); GUNSHIP.nextWander = 1e9; GUNSHIP.vel.set(0, 0, 0); GUNSHIP.look.set(c.x + dx / d * m - dz / d * side, 0, c.z + dz / d * m + dx / d * side); GUNSHIP.aim.copy(GUNSHIP.look); GUNSHIP.aimS.copy(GUNSHIP.look); __t.sim(0.05); };
+      const W = 160, H = Math.round(W / camera.aspect), rt = new THREE.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4), white = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const cover = () => {
+        GUNS.pose(); const S = GUNS.scene; S.overrideMaterial = white; renderer.setRenderTarget(rt); renderer.setClearColor(0, 1); renderer.clear(); renderer.render(S, GUNS.cam); renderer.readRenderTargetPixels(rt, 0, 0, W, H, px); renderer.setRenderTarget(null); S.overrideMaterial = null;
+        let n = 0, q = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4] > 128) { n++; if (x >= W / 2 && y < H / 2) q++; }
+        return { all: n / (W * H), quad: q / (W * H / 4) };
+      };
+      __t.sim(1.5); const o = [];
+      for (const zoom of [50, 100, 200]) for (const [m, side] of [[0, 0], [-150, 0], [150, 0], [0, 150], [0, -150]]) { CFG.zoom = zoom; slew(m, side); __t.sim(2); slew(m, side); o.push({ zoom, m, side, ...cover() }); }
+      rt.dispose(); white.dispose(); return o;
+    }).then(o => o.map(x => ({ w, h, ...x }))));
+  }
+  for (const o of out) { expect(o.quad, `share of the bottom right quarter, ${JSON.stringify(o)}`).toBeLessThan(0.25); expect(o.all, `share of the frame, ${JSON.stringify(o)}`).toBeLessThan(0.07); }
+  expect(out.some(o => o.all > 0.005), 'they do show').toBe(true);
 });

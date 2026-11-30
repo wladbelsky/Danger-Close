@@ -10,7 +10,11 @@
    blown back by the slipstream; the railgun's rails flash blue and glow again as it recharges. The barrels heat up with every
    shot (white on the thermal sensor) and cool down slowly. Lit like the world: the sun / moon and the sky turned into view space.
    Its materials skip the lamps' light map (a view-space scene has no place in the world): their own program (customProgramCacheKey). */
-const GUN_FOV = 40, GUN_TOP = -0.22, GUN_LEFT = 0.12, GUN_MOUNTS = ['h105', 'rail'];   // (how far the sensor's turn may bring the muzzles towards the middle: frame units, -1…1)   // (forward to aft along the fuselage)
+const GUN_FOV = 40, GUN_TOP = -0.4, GUN_LEFT = 0.36, GUN_MOUNTS = ['h105', 'rail'];
+/* how big they show: the muzzles GUN_D m out from the lens, the models ×GUN_S (far out, a long lens: the breech end close to the lens
+   no longer balloons over the corner), the lens's magnification held to GUN_MAG whatever the zoom (zoomed far out a wide lens brought
+   the barrels' near ends into the picture, zoomed far in they grew past a quarter of it), thinner in a frame narrower than GUN_ASPECT */
+const GUN_D = 9, GUN_S = 1.45, GUN_MAG = [0.85, 1.4], GUN_ASPECT = 1.5, GUN_ALONG = 0.22, GUN_LOW = 0.55;   // (the muzzles at rest: GUN_LOW under the middle, 0.64 right of it, the second GUN_ALONG nearer)   // (how far the sensor's turn may bring the muzzles towards the middle: frame units, -1…1)   // (forward to aft along the fuselage)
 /* the guns with no barrel drawn (or theirs not shown yet): mounted on the same side of the fuselage, forward of the big ones (the nose
    is to the right), just out of the frame at its right edge; a shot starts on the line of sight through that point (frame units, -1..1) */
 const GUN_SIDE_D = 32;   // (metres out: just past the lens's near plane (30 m), so the round flashes in from the edge and is on the centre within a frame or two, like a gun beside the sensor)
@@ -54,18 +58,42 @@ const GUNS = {
     this.tube(b, 0.07, 0.07, -1.5, -0.1, 14, grey, 0, 0.16);                                // the recuperator on top
     g.muzzle = 3.2; g.L = 3.2; g.kick = 0.5; g.back = 1.2;
   },
-  /* the railgun: two rails in a clamped composite barrel, a capacitor block behind; a light between the rails on every shot */
+  /* a rounded bar along +z from z0 to z1: a superellipse section (k 2 an ellipse, higher a box with round corners) w × h, w1 × h1 at
+     z1, its normals smooth round it (a box's faces are lit flat, one shade each); dx, dy: its centre in the section */
+  bar(p, w, h, k, z0, z1, seg, mat, dx, dy, w1, h1) {
+    const g = new THREE.CylinderGeometry(1, 1, z1 - z0, seg, 1), P = g.attributes.position, e = 2 / k;
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i), r = Math.hypot(x, z); if (r < 1e-6) continue;   // (the caps' centres)
+      const c = x / r, s = z / r, f = y > 0 ? 1 : 0, W = (w1 == null ? w : w + (w1 - w) * f) / 2, H = (h1 == null ? h : h + (h1 - h) * f) / 2;
+      P.setXYZ(i, W * Math.sign(c) * Math.pow(Math.abs(c), e), y, H * Math.sign(s) * Math.pow(Math.abs(s), e));
+    }
+    g.rotateX(Math.PI / 2); g.computeVertexNormals();   // (y along the bar → z, the section's h up)
+    const m = new THREE.Mesh(g, mat); m.position.set(dx || 0, dy || 0, (z0 + z1) / 2); p.add(m); return m;
+  },
+  /* the railgun: two copper rails in a rounded composite barrel held by bolted clamps, a slot along its top where the rails show, a
+     flared muzzle shroud, the capacitor bank behind with its cooling ribs and the feed cables; a light between the rails on every shot */
   buildRail(g) {
-    const rail = this.mat(0x8a6a4c, g.heat, { shininess: 80, specular: 0xa08a70, emissive: 0x000000 }), comp = this.mat(0x464b50, null, { shininess: 30, specular: 0x50565c }), clamp = this.mat(0x6a7076, null), b = g.body;
+    const rail = this.mat(0xb07a4e, g.heat, { shininess: 90, specular: 0xd0a078, emissive: 0x000000 }), comp = this.mat(0x3c4146, null, { shininess: 40, specular: 0x5a6066 }),
+      clamp = this.mat(0x5c6268, null, { shininess: 60, specular: 0x8a9096 }), dark = this.mat(0x1e2124, null, { shininess: 10, specular: 0x202224 }), b = g.body;
     g.railMat = rail;
-    this.cube(b, 0.24, 0.2, 4.1, comp, 0, 0, 1.05);                                          // the barrel's composite body
-    for (const s of [-1, 1]) this.cube(b, 0.025, 0.07, 4.1, rail, s * 0.128, 0, 1.05);      // the rails' edges along its sides
-    for (const z of [-0.5, 0.45, 1.4, 2.35]) this.cube(b, 0.3, 0.26, 0.06, clamp, 0, 0, z); // the clamps
-    this.cube(b, 0.32, 0.28, 0.14, clamp, 0, 0, 3.08);                                      // the muzzle ring
-    this.cube(b, 0.5, 0.42, 1.1, comp, 0, -0.06, -1.45);                                    // the capacitors' block
-    for (const s of [-1, 1]) this.tube(b, 0.035, 0.035, -2, -0.4, 10, clamp, s * 0.17, -0.24);   // the feeds
-    g.arc = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.02, 3.95), sensorMat(new THREE.MeshBasicMaterial({ color: 0x7fb4ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }), 0.9));
-    g.arc.position.set(0, 0.101, 1.05); b.add(g.arc);                                       // (the slot along its top: the light between the rails)
+    this.bar(b, 0.26, 0.22, 4, -0.5, 2.9, 28, comp);                                          // the barrel's composite body
+    for (const s of [-1, 1]) this.bar(b, 0.05, 0.05, 3, -0.5, 2.9, 12, rail, s * 0.05, 0.1);  // the rails showing either side of the slot
+    this.bar(b, 0.05, 0.02, 4, -0.48, 2.88, 10, dark, 0, 0.11);                               // the slot between them
+    for (const z of [-0.3, 0.45, 1.2, 1.95, 2.6]) {                                           // the clamps: a band, bolts on its sides
+      this.bar(b, 0.32, 0.28, 4, z - 0.05, z + 0.05, 28, clamp);
+      for (const s of [-1, 1]) for (const y of [-0.07, 0.07]) this.tube(b, 0.02, 0.02, z - 0.012, z + 0.012, 8, clamp, s * 0.165, y).rotation.set(0, 0, Math.PI / 2);
+    }
+    for (const s of [-1, 1]) this.bar(b, 0.02, 0.04, 3, -0.4, 2.8, 8, comp, s * 0.135, -0.04);   // a cooling line along each side
+    this.bar(b, 0.3, 0.26, 4, 2.9, 3.15, 28, clamp, 0, 0, 0.36, 0.31);                       // the muzzle shroud, flared
+    this.bar(b, 0.1, 0.04, 4, 3.0, 3.16, 12, dark, 0, 0.02);                                  // (the bore's mouth)
+    this.bar(b, 0.52, 0.42, 5, -2.1, -0.55, 28, comp, 0, -0.04);                              // the capacitor bank
+    for (let z = -2.0; z < -0.6; z += 0.16) this.bar(b, 0.56, 0.45, 5, z, z + 0.04, 28, clamp, 0, -0.04);   // its cooling ribs
+    for (const s of [-1, 1]) {                                                                // the feed cables, from the bank up into the breech
+      const c = new THREE.CatmullRomCurve3([new THREE.Vector3(s * 0.2, -0.2, -0.7), new THREE.Vector3(s * 0.22, -0.2, -0.35), new THREE.Vector3(s * 0.16, -0.1, -0.1), new THREE.Vector3(s * 0.13, -0.02, 0.1)]);
+      b.add(new THREE.Mesh(new THREE.TubeGeometry(c, 12, 0.03, 8), dark));
+    }
+    g.arc = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.02, 3.35), sensorMat(new THREE.MeshBasicMaterial({ color: 0x7fb4ff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }), 0.9));
+    g.arc.position.set(0, 0.122, 1.2); b.add(g.arc);                                         // (the slot along its top: the light between the rails)
     g.muzzle = 3.15; g.L = 3.15; g.kick = 0.14; g.back = 0.45;
   },
   /* a shot of a weapon (BATTLE.fire) */
@@ -110,7 +138,7 @@ const GUNS = {
      so it points at the frame's middle, where its shells go. The lens zooms with the sensor's: zoomed in, the barrels grow
      and move out towards the frame's edges; zoomed out, they shrink towards its middle */
   pose() {
-    const a = camera.aspect, t = Math.tan(GUN_FOV / 2 * DEG), zm = 4.6, mag = Math.max(30, CFG.zoom * GUNSHIP.zm) / 85;   // (the sensor's zoom against the 105 mm's at 100 %: the lens magnifies the barrels as it does the ground)
+    const a = camera.aspect, t = Math.tan(GUN_FOV / 2 * DEG), zm = GUN_D, mag = clamp(Math.max(30, CFG.zoom * GUNSHIP.zm) / 85, GUN_MAG[0], GUN_MAG[1]);   // (the sensor's zoom against the 105 mm's at 100 %: the lens magnifies the barrels as it does the ground, within GUN_MAG)
     this.cam.aspect = a; this.cam.fov = 2 * Math.atan(t / mag) / DEG; this.cam.updateProjectionMatrix();
     _gn.position.copy(camera.position); _gn.lookAt(CAM_CTR); _gn.updateMatrixWorld();
     this.cam.quaternion.copy(_gn.quaternion).invert().multiply(camera.quaternion);   // (the sensor's turn away from the centre)
@@ -118,16 +146,16 @@ const GUNS = {
     // degrees softly less and less, so they never cover the picture nor come up to the lens; away from the middle they may leave it
     // (the limits from where the muzzles show at this zoom: up to GUN_TOP of the frame's height, the inner one no further left than GUN_LEFT)
     const nOn = GUN_MOUNTS.filter(id => this.models[id].k > 0.001).length, tl = t / mag;
-    const up = Math.atan(Math.max(0.02, GUN_TOP + 0.5 * mag) * tl), left = Math.atan(Math.max(0.02, (nOn > 1 ? 0.34 : 0.64) * mag - GUN_LEFT) * tl * a);
+    const up = Math.atan(Math.max(0.02, GUN_TOP + GUN_LOW * mag) * tl), left = Math.atan(Math.max(0.02, (nOn > 1 ? 0.64 - GUN_ALONG : 0.64) * mag - GUN_LEFT) * tl * a);
     const soft = (x, lim) => x < 0 ? -lim * Math.tanh(-x / lim) : x;
     _ge.setFromQuaternion(this.cam.quaternion, 'YXZ'); _ge.x = soft(_ge.x, up); _ge.y = soft(_ge.y, left); _ge.z = 0; this.cam.quaternion.setFromEuler(_ge); this.cam.updateMatrixWorld();   // (no roll: looking near straight down the camera rolls about its axis, which would swing the barrels round the middle)
-    _gt.set(t * zm * a * 0.64, -t * zm * 0.5, -zm); _gd.set(0, 0, -1).applyQuaternion(this.cam.quaternion);   // (the muzzles' mounts; the barrels on the line of sight: they point where the shells go)
-    const on = GUN_MOUNTS.filter(id => this.models[id].k > 0.001), along = t * zm * a * 0.3;   // (two guns: this far apart along the fuselage)
+    _gt.set(t * zm * a * 0.64, -t * zm * GUN_LOW, -zm); _gd.set(0, 0, -1).applyQuaternion(this.cam.quaternion);   // (the muzzles' mounts; the barrels on the line of sight: they point where the shells go)
+    const on = GUN_MOUNTS.filter(id => this.models[id].k > 0.001), along = t * zm * a * GUN_ALONG, sc = GUN_S * Math.min(1, a / GUN_ASPECT);   // (two guns: this far apart along the fuselage; a narrow frame: the barrels thinner with it)
     let any = false;
     for (const g of Object.values(this.models)) {
       g.root.visible = g.k > 0.001; if (!g.root.visible) continue; any = true;
       const e = g.k * g.k * (3 - 2 * g.k), slot = on.length > 1 ? on.indexOf(g.id) : 0;
-      g.root.scale.setScalar(1.15); g.root.position.copy(_gt).addScaledVector(_gd, -(g.L + 0.3) * 1.15 - (1 - e) * 4); g.root.position.x -= slot * along; g.root.lookAt(_gp.copy(g.root.position).add(_gd)); g.root.updateMatrixWorld();
+      g.root.scale.setScalar(sc); g.root.position.copy(_gt).addScaledVector(_gd, -(g.L + 0.3) * sc - (1 - e) * zm * 0.6); g.root.position.x -= slot * along; g.root.lookAt(_gp.copy(g.root.position).add(_gd)); g.root.updateMatrixWorld();
       (g.tube || g.body).position.z = -g.rec;
       if (g.arc) { g.arc.material.opacity = Math.min(1, g.glow * 1.6); const s = ARMS.st.rail, ch = s && s.reload > 0 ? 1 - s.reload / WEAPON.rail.reload : 1; g.railMat.emissive.setRGB(0.25, 0.5, 1).multiplyScalar(g.glow * 2.5 + ch * 0.03 * (0.7 + 0.3 * Math.sin(T * 9))); }
     }

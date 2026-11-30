@@ -542,6 +542,16 @@ The stages ended at 18: later changes are no longer numbered — each is a bulle
   (an APC left in a field, the tank by the road ahead of it, a house between), and `lay(path, order, marks)` puts each where its
   own point is along the way, not at the straight distance. Found by `offroad.spec.js`'s assault test once the vehicles drew
   their machine guns' state at birth (an APC drove through a house corner going back to the road).
+- The barrels in the frame take less of it, and the railgun is no longer grey boxes. Measured (the guns' scene alone rendered white,
+  frames 1280x720, 960x720, 720x1280, 1600x450, zoom 50 / 100 / 200, the sensor slewed four ways): at most 59 % of the bottom right
+  quarter covered before (a tall frame zoomed out), now 21 %; 3.4 % of the frame on average, now 1.6 %. The muzzles sit `GUN_D` 9 m
+  from the lens (was 4.6) at `GUN_S` 1.45 (a long lens: the breech end close to the lens no longer balloons over the corner); the
+  lens's magnification held to `GUN_MAG` 0.85-1.4 whatever the zoom (zoomed far out a wide lens brought their near ends into the
+  picture); thinner in a frame narrower than `GUN_ASPECT` 1.5; the muzzles at rest `GUN_LOW` 0.55 under the middle, two `GUN_ALONG`
+  0.22 apart, never lifted past `GUN_TOP` -0.4 nor further in than `GUN_LEFT` 0.36. The railgun rebuilt of rounded bars (`GUNS.bar`:
+  a superellipse section with smooth normals, so it shades round instead of one flat tone a face): the composite barrel, copper rails
+  either side of a dark slot along its top, bolted clamps, cooling lines, a flared muzzle shroud, a ribbed capacitor bank and feed
+  cables. Test: guns.spec.js (the share of the quarter < 0.25, of the frame < 0.07).
 ## Design
 - **Camera**: a slow left orbit over a district, a transit to another every few minutes in silence, slewing onto enemies in
   combat; in a fight it works one zone and leaves it only in a quiet part of the music (`ZONE`), the enemy coming to it. Per-weapon zoom. Always looking down: no sky in frame.
@@ -613,7 +623,7 @@ The stages ended at 18: later changes are no longer numbered — each is a bulle
 | `project.json` | Wallpaper Engine: title, description, `preview.gif`, `supportsaudioprocessing`, the properties (orders by group: 1–9 sensor & HUD, 10–19 time & weather, 20–29 weapons `w_<id>`, 30–39 fight & music, 40–49 map & quality). `applyUserProperties` (main.js) handles each; the URL's test parameters win; a new seed reloads |
 
 ## Rules / conventions
-- **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`. Current: `v=126`.
+- **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`. Current: `v=128`.
 - Personal git identity in this repo (`wladbelsky`); remote `origin` = github.com/wladbelsky/Danger-Close. Commits and pushes: see the commit rule under "Plan".
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - Sim time is `T`; real time is `RT()`. No scrolling UI (WE does not pass the wheel).
