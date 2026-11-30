@@ -159,7 +159,7 @@ function finishInit() {
     const s = document.getElementById('splash'); if (s) { s.classList.add('off'); setTimeout(() => s.remove(), 700); }
     requestAnimationFrame(frame);
   };
-  Promise.race([Promise.all([renderer.compileAsync(scene, camera), GUNS.warm(), renderer.compileAsync(LAMPS.mapScene, LAMPS.mapCam)]), deadline]).then(go, go);   // (the lamps' map too: its beams were first made at the first nightfall)
+  Promise.race([Promise.all([renderer.compileAsync(scene, camera), GUNS.warm(), renderer.compileAsync(LAMPS.mapScene, LAMPS.mapCam), renderer.compileAsync(SENSOR.abcScene, SENSOR.postCam)]), deadline]).then(go, go);   // (the lamps' map too: its beams were first made at the first nightfall; the night vision's brightness control at the first switch to it)
 }
 
 /* ---- camera: perspective with a narrow lens from far away; ~95 m of screen height at 100 % zoom ---- */

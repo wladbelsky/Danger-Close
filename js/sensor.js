@@ -30,7 +30,7 @@ function sensorHook(shader) {
 function sensorMat(mat, heat) { mat.onBeforeCompile = sensorHook; if (heat != null) mat.userData.heat = heat; return mat; }
 
 const POST_FS = `
-  uniform sampler2D tMap; uniform float uMode, uTime, uNight, uExp, uFx, uBlur; uniform vec2 uPx; varying vec2 vUv;
+  uniform sampler2D tMap; uniform sampler2D tAbc; uniform float uMode, uTime, uNight, uExp, uFx, uBlur; uniform vec2 uPx; varying vec2 vUv;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   /* linear light → the display: a soft shoulder for what is over 1 (flashes, snow in the sun), then the sRGB curve. Thermal frames hold heat, not light: taken as they are */
   vec3 show(vec3 c) { if (uMode > 0.5 && uMode < 2.5) return c; c *= uExp; c = c / (1.0 + max(c - 0.8, 0.0) * 0.55); return pow(clamp(c, 0.0, 1.0), vec3(0.4545)); }
@@ -65,7 +65,7 @@ const POST_FS = `
       h += grain * 0.05; o = vec3(h) * vec3(0.985, 1.0, 0.99); o *= 1.0 - scan * 0.07;
     } else {                                                    // night vision: amplified mono, in the phosphor's green
       float l = dot(c, vec3(0.299, 0.587, 0.114)) + glow.g * 0.9;
-      if (uFx > 0.5) { float m = dot(textureLod(tMap, vec2(0.5), 12.0).rgb, vec3(0.299, 0.587, 0.114)) * uExp; l *= 1.0 / (1.0 + max(m - 0.3, 0.0) * 1.6); }   // the tube's automatic brightness control: a bright frame (a flare, a fire) is turned down whole
+      if (uFx > 0.5) { float m = texture2D(tAbc, vec2(0.5)).r * uExp; l *= 1.0 / (1.0 + max(m - 0.3, 0.0) * 1.6); }   // the tube's automatic brightness control: a bright frame (a flare, a fire) is turned down whole
       l = pow(clamp(l, 0.0, 1.0), 0.82);
       vec3 a = vec3(0.01, 0.07, 0.03), b = vec3(0.16, 0.52, 0.19), d = vec3(0.80, 0.98, 0.70);
       o = l < 0.5 ? mix(a, b, l * 2.0) : mix(b, d, (l - 0.5) * 2.0);
@@ -77,20 +77,30 @@ const POST_FS = `
 /* the sensor's own character (CFG.sensorFx, the property "Sensor effects"): the lens out of focus for a moment after a zoom;
    blooming along the row of a saturated hot spot (thermal); the night vision tube's automatic brightness control. (A thermal
    calibration with a frozen frame was tried and taken out at the user's request: it looked like the wallpaper lagging.) */
-const SENSOR_FX = { zoomRate: [0.12, 0.9], blurIn: 7, blurOut: 2.2, blur: 1 };
+const SENSOR_FX = { zoomRate: [0.12, 0.9], blurIn: 7, blurOut: 2.2, blur: 1, abcT: 0.6 };
 const SENSOR = {
   mode: 'tv', rt: null, post: null, postScene: null, postCam: null,
   build(renderer) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     this.rt = new THREE.WebGLRenderTarget(size.x, size.y, { samples: CFG.msaa, depthBuffer: true, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
     this.post = new THREE.ShaderMaterial({
-      uniforms: { tMap: { value: this.rt.texture }, uMode: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uExp: { value: 1.6 }, uFx: { value: 1 }, uBlur: { value: 0 }, uPx: { value: new THREE.Vector2(1 / size.x, 1 / size.y) } },
+      uniforms: { tMap: { value: this.rt.texture }, uMode: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uExp: { value: 1.6 }, uFx: { value: 1 }, uBlur: { value: 0 }, tAbc: { value: null }, uPx: { value: new THREE.Vector2(1 / size.x, 1 / size.y) } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: POST_FS, depthTest: false, depthWrite: false
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.post); quad.frustumCulled = false;
     this.postScene = new THREE.Scene(); this.postScene.add(quad);
     this.postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    // the night vision tube's brightness control follows the frame's mean slowly (SENSOR_FX.abcT): a 1×1 target eased frame to frame
+    const o = { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter };
+    this.abc = [new THREE.WebGLRenderTarget(1, 1, o), new THREE.WebGLRenderTarget(1, 1, o)]; this.abcI = 0; this.abcRT = 0;
+    this.abcMat = new THREE.ShaderMaterial({
+      uniforms: { tMap: { value: this.rt.texture }, tPrev: { value: null }, uK: { value: 1 } },
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'uniform sampler2D tMap, tPrev; uniform float uK; void main() { float m = dot(textureLod(tMap, vec2(0.5), 12.0).rgb, vec3(0.299, 0.587, 0.114)); gl_FragColor = vec4(mix(texture2D(tPrev, vec2(0.5)).r, m, uK), 0.0, 0.0, 1.0); }',
+      depthTest: false, depthWrite: false
+    });
+    const aq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.abcMat); aq.frustumCulled = false; this.abcScene = new THREE.Scene(); this.abcScene.add(aq);
   },
   resize(renderer) {
     const s = renderer.getDrawingBufferSize(new THREE.Vector2());
@@ -133,6 +143,11 @@ const SENSOR = {
     const guns = GUNS.pose(), tex = this.rt.texture;
     renderer.setRenderTarget(this.rt); tex.generateMipmaps = !guns; renderer.render(scene, camera); tex.generateMipmaps = true;
     if (guns) GUNS.render();
+    if (this.mode === 'nv' && CFG.sensorFx) {   // (the tube's brightness control: the mean eased over abcT s of real time, from scratch when it starts again)
+      const now = RT(), dt = now - this.abcRT, K = this.abcRT && dt < 0.5 ? 1 - Math.exp(-dt / SENSOR_FX.abcT) : 1, a = this.abc[this.abcI], b = this.abc[1 - this.abcI];
+      this.abcRT = now; this.abcMat.uniforms.tMap.value = tex; this.abcMat.uniforms.tPrev.value = a.texture; this.abcMat.uniforms.uK.value = K;
+      renderer.setRenderTarget(b); renderer.render(this.abcScene, this.postCam); this.abcI = 1 - this.abcI; this.post.uniforms.tAbc.value = b.texture;
+    } else this.abcRT = 0;
     renderer.setRenderTarget(null); renderer.render(this.postScene, this.postCam);
   }
 };

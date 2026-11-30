@@ -190,7 +190,7 @@ const ILLUM = {
       f.c.x += WIND.x * dt; f.c.z += WIND.z * dt; f.c.y -= F.fall * dt;
       const sw = Math.sin(f.t * F.swing[1] * 6.283 + f.ph) * F.swing[0]; f.p.set(f.c.x + sw * f.sx, f.c.y - 0.6 * Math.abs(sw) * 0.2, f.c.z + sw * f.sz);
       if (f.p.y < groundH(f.p.x, f.p.z) + 2) { this.list.splice(i, 1); continue; }
-      const fl = 0.86 + 0.08 * Math.sin(T * 23 + f.ph) + 0.06 * Math.sin(T * 61 + f.ph * 3);   // (a magnesium flame flickers)
+      const fl = 0.95 + 0.03 * Math.sin(T * 11 + f.ph) + 0.02 * Math.sin(T * 29 + f.ph * 3);   // (a magnesium flame flickers, a little: its light on the whole frame would pump the night vision's brightness)
       f.b = smoothstep(0, 0.8, f.t) * (1 - smoothstep(f.life - F.fade, f.life, f.t)) * fl;
       FX.fire.spawn(f.p, { s0: 2.6 * f.b, s1: 2.2 * f.b, life: 0.09, rot: f.t * 7 });                     // the flame itself: hot on the thermal sensor
       if ((f.puff -= dt) <= 0) { f.puff = 0.35; FX.smoke.spawn(f.p, { s0: 1.2, s1: 6, life: 5, a0: 0.16, rise: 0.6, color: 0xd8d8d8, rot: f.t * 3 }); }   // (a thin trail of smoke over it)
