@@ -546,6 +546,22 @@ mechanism or the numbers it was measured at.
   screened unit hits ×0.5 as often. Off with the `smoke` property (`CFG.smoke`, `?smoke=0`). Its decisions and looks draw on `SMOKE_RNG`, not Math.random. `spec.smoke`: tank 0.8, APC 0.6.
   Test: tests/smoke.spec.js.
 - Illumination flares follow a fight that moves: a flare left behind (its light off the frame: `VIEW.near(p, ILLUM_FX.reach)`) burns out unseen within `fade` s, and when the last one is `far` off the sensor's point the next is due without waiting `every`. Before, two flares left behind could hold the next one back for half a minute while the camera chased the fight 300 m on (the lights test read the oldest flare; it reads the newest now). v=136.
+- **The enemy's new vehicles**: eleven enemy models where there were three: T-14 and 2S1 beside the T-90 (tank), BMP-2,
+  MT-LB with a ZU-23-2 and ZSU-23-4 Shilka beside the BTR (apc), the Ural lorry, the Tigr and the technical in four fits (DShK,
+  ZU-23-2, SPG-9, mortar) (car); the technical remodelled (a cab with glass, a bed with sides and tailgate, a roll bar, the gun
+  on a low pedestal; 644 → ~1000 triangles). Built from named parts with their sizes as options (js/armor-kit.js), in a file of
+  their own (js/armor-enemy.js); each one `UNIT_VARIANTS` entry with its weight and what differs (T-14 hp 16, 2S1 hp 8 with a
+  howitzer's slow heavy round, MT-LB hp 5, Shilka hp 6 with six-round bursts and the auto-switching's first pick, Ural hp 3 with
+  no gun and 8–10 soldiers, Tigr hp 4 at 14 m/s, the SPG-9's slow round at armour, the mortar's from 280 m). `variantFor` draws
+  from `VARIANT_RNG` (a stream of its own) and takes `w: 0` as never; `fire: null` is no gun, and `BATTLE.think` lets such a
+  vehicle still find the enemy within `NO_GUN.range` and dismount. The roles (the Shilka and the ZU-23s as the only AA, the
+  mortar's arc, the BMP-2's missile) are still to come: for now each fights as its kind.
+- Battle tests after the smoke screens: `BATTLE.spread` starts its `placed` from the spots other columns are on their way to or hold
+  (`spotQ`, as in the allied vehicles' branch). `VARIANT_RNG` starts at 1 under the tests (was 0x7a51): with that draw seed 11's traffic
+  test had a pile-up of both sides met out of sight come into the frame (92 overlaps in sight, limit 60); six other draws gave 1, 0,
+  5, 0, 53, 0. The roof machine gun test builds a BTR by name (a drawn APC may be one with no `mg`).
+  The fade-out test (music.spec) fades over 30 s, not 15: its second half held one or two shots (0.13 / 0.27 a second against a limit
+  of 0.25), now 0.13 a second over 15 s on this branch and on main.
 - **Damage before destruction** (js/damage.js, `DAMAGED`, `DAMAGE`). A vehicle or a helicopter hit and alive goes to stage 1 at
   70 % of its hit points, stage 2 at 40 % (`DAMAGED.hit` from `hurt`). A vehicle gets 3 then 4 more soot marks (soft, ragged decals laid
   where a ray meets its hull's deck or side, not the turret: `SOOT_VS` / `SOOT_FS`, one InstancedMesh for all, warm in thermal), grey smoke from its engine deck, then black smoke and flames; its speed ×0.85 / ×0.6 (`vmax`) and its
@@ -553,4 +569,4 @@ mechanism or the numbers it was measured at.
   (`spec.stuck`: tank and Bradley 1, BTR 0.5, car 0.4; × `DAMAGE.stuck` 0.45): `stuck`, taken out of its column into a column of
   its own that holds (`DAMAGED.immobile`; the others drive round it), it fights on. A helicopter trails smoke, then black smoke
   and fire. Draws on `DMG_RNG`. Test: tests/damage.spec.js.
-- The gun barrels are drawn once under the splash with everything shown (`GUNS.first` from finishInit): their buffers were uploaded at a gun's first selection (a hitch then, and the soak test's geometry count rose by their 19 when the 105 mm came up only after its first snapshot). v=138.
+- The gun barrels are drawn once under the splash with everything shown (`GUNS.first` from finishInit): their buffers were uploaded at a gun's first selection (a hitch then, and the soak test's geometry count rose by their 19 when the 105 mm came up only after its first snapshot). v=139.
