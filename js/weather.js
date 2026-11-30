@@ -79,7 +79,7 @@ const _wcol = new THREE.Color();
    smoke trail from a soldier with a launcher on his shoulder (`s.sam`, AA_SRC.manpads of the enemy's soldiers; one in the base's
    garrison). Nothing else fires up: no rifle, no roof machine gun. They all pass the lens: the tracers wide of it, the missile drawn off
    by the flares the aircraft drops (bright, falling away below it). Its own random stream (AA_RNG): a new source shifts no other draw.  */
-const AA_SRC = { r: 230, manpads: 0.12, prio: 0.4, hot: 6 };   // reach round the sensor's point, m; the share of the enemy's soldiers with a launcher; the gunship's pick: an air defence unit's distance × prio, × prio again for `hot` s after it fired up
+const AA_SRC = { r: 350, manpads: 0.12, prio: 0.4, hot: 6 };   // reach round the sensor's point, m; the share of the enemy's soldiers with a launcher; the gunship's pick: an air defence unit's distance × prio, × prio again for `hot` s after it fired up
 const AA_RNG = mulberry32(self.__uuidRandom ? 3 : (Date.now() ^ 0x5bd1e995) >>> 0);
 const aar = (a, b) => a + AA_RNG() * (b - a), aai = (a, b) => Math.floor(aar(a, b + 1));
 const AA = {
