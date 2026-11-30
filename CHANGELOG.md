@@ -509,6 +509,13 @@ mechanism or the numbers it was measured at.
   kind in the frame (`BATTLE.prefOf`). The showroom lists the registry's models. No change in behaviour: three seeded fights
   (seeds 11 / 3 / 7, 200–240 s with music and its pauses, at night, all weapons) give the same units, positions, hit points,
   stats, mission cost and random stream, bit for bit.
+- The railgun in the frame is no longer grey boxes lit flat: rebuilt of rounded bars (`GUNS.bar`: a superellipse section with smooth
+  normals, so it shades round instead of one flat tone a face): the composite barrel, copper rails either side of a dark slot along
+  its top, bolted clamps, cooling lines, a flared muzzle shroud, a ribbed capacitor bank and feed cables. The two barrels stand
+  `GUN_ALONG` 0.75 m apart whatever the frame's shape (it was 0.3 of the frame's width: in a tall frame they nearly touched, in a
+  wide one metres apart); the outer muzzle at 0.64 of the half width, the pair pushed out so the inner one keeps `GUN_IN` 0.2 off
+  the middle; a frame taller than wide keeps the lens's width, not its height (`t / min(1, a)`), so both fit. Pulling them further
+  off and holding their size was tried and taken out (it looked worse, on a phone most).
 - **The enemy base in thermal**: the base's ground was one flat 58×48 m box of one colour with no heat of its own, a dark
   hard-edged rectangle in thermal. Now a decal (`PAD`, `padMat` in battle.js): a worn dirt yard drawn once into a canvas (gravel,
   dust and earth patches, ruts in from the gate round the drive / trucks / fuel, footpaths, oil, puddles), its edge frayed into the
