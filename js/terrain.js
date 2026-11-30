@@ -35,21 +35,110 @@ function vegGeometry(parts) {   // a geometry from parts with per-vertex colours
   out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return out;
 }
-/* a broadleaf crown seen from above: one lumpy blob with soft round normals (facets looked like gems), darker low down, on a thin trunk */
-function crownGeo(v) {
-  const base = new THREE.IcosahedronGeometry(1, 1), p = base.attributes.position, trunk = new THREE.CylinderGeometry(0.07, 0.1, 0.9, 4, 1, true).toNonIndexed(); trunk.translate(0, 0.45, 0); trunk.computeVertexNormals();
-  const pos = [], nor = [], col = [], n = new V3();
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = 1 + (vnoise(x * 1.9 + v * 5, z * 1.9 + y * 2.3, v * 3 + 1) - 0.5) * 0.55;
-    pos.push(x * d, y * d * 0.8 + 1.25, z * d); n.set(x, y * 1.2, z).normalize(); nor.push(n.x, n.y, n.z);
-    const k = lerp(0.58, 1.08, (y + 1) / 2) * (0.82 + vnoise(x * 3 + v, z * 3 - v, 9 + v) * 0.36); col.push(k, k, k);
+/* a broadleaf crown seen from above: a cluster of leaf clumps round a core (hi), or one lumpy blob (lo: zoomed out), on a thin trunk.
+   The clumps' normals are bent towards the crown's own round (the light reads the whole crown, then each clump); colour darker low
+   down and deep in. Attribute `leaf`: 1 foliage, 0 the trunk (the crown's shader textures only the foliage). */
+function crownGeo(v, lo) {
+  const rng = mulberry32(300 + v), pos = [], nor = [], col = [], leaf = [], n = new V3(), r = new V3(), C = new V3(0, 1.25, 0);
+  const core = [0, 1.22, 0, 0.8 * 0.83];   // (the core's centre and the least of its radii: a clump's faces inside it are left out)
+  const blob = (det, cx, cy, cz, R, amp, bend, isCore) => {
+    const g = new THREE.IcosahedronGeometry(1, det), p = g.attributes.position, P = [], Nn = [], K = [];
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = 1 + (vnoise(x * 1.9 + v * 5 + cx * 3, z * 1.9 + y * 2.3, v * 3 + 1 + cz * 3) - 0.5) * amp;
+      const X = cx + x * d * R, Y = cy + y * d * R * 0.8, Z = cz + z * d * R; P.push(X, Y, Z);
+      r.set(X - C.x, (Y - C.y) * 1.25, Z - C.z).normalize(); n.set(x, y * 1.2, z).normalize().lerp(r, bend).normalize(); Nn.push(n.x, n.y, n.z);
+      const deep = clamp(Math.hypot(X - C.x, (Y - C.y) * 1.25, Z - C.z), 0, 1.05) / 1.05; K.push(lerp(0.58, 1.08, clamp((Y - 0.45) / 1.6, 0, 1)) * lerp(0.62, 1, deep * deep) * (0.85 + vnoise(X * 3 + v, Z * 3 - v, 9 + v) * 0.3));
+    }
+    const inCore = i => !isCore && Math.hypot(P[i * 3] - core[0], (P[i * 3 + 1] - core[1]) / 0.8, P[i * 3 + 2] - core[2]) < core[3];
+    for (let t = 0; t < p.count; t += 3) {   // the sensor looks down at 45 deg and the sun is above: a face turned down more than that is never seen, nor one inside the core
+      const e1 = new V3(P[t * 3 + 3] - P[t * 3], P[t * 3 + 4] - P[t * 3 + 1], P[t * 3 + 5] - P[t * 3 + 2]), e2 = new V3(P[t * 3 + 6] - P[t * 3], P[t * 3 + 7] - P[t * 3 + 1], P[t * 3 + 8] - P[t * 3 + 2]), fn = e1.cross(e2).normalize();
+      if (fn.y < -0.75 || (inCore(t) && inCore(t + 1) && inCore(t + 2))) continue;
+      for (let i = t; i < t + 3; i++) { pos.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); nor.push(Nn[i * 3], Nn[i * 3 + 1], Nn[i * 3 + 2]); col.push(K[i], K[i], K[i]); leaf.push(1); }
+    }
+    g.dispose();
+  };
+  if (lo) blob(1, 0, 1.25, 0, 1, 0.55, 0);
+  else {
+    blob(1, 0, 1.22, 0, 0.8, 0.35, 0.3, true);
+    const N = 5 + (v % 2), a0 = rng() * TAU;
+    for (let i = 0; i < N; i++) {   // a ring of clumps round the middle and up, one on top
+      const a = a0 + i / N * TAU + (rng() - 0.5) * 0.6, el = i === N - 1 ? 1.45 : lerp(0.1, 0.8, rng()), D = i === N - 1 ? 0.3 : lerp(0.5, 0.62, rng()), R = lerp(0.44, 0.58, rng());
+      blob(1, Math.cos(a) * Math.cos(el) * D, 1.25 + Math.sin(el) * D * 0.8, Math.sin(a) * Math.cos(el) * D, R, 0.5, 0.45);
+    }
   }
-  for (let i = 0; i < trunk.attributes.position.count; i++) { pos.push(trunk.attributes.position.getX(i), trunk.attributes.position.getY(i), trunk.attributes.position.getZ(i)); nor.push(trunk.attributes.normal.getX(i), trunk.attributes.normal.getY(i), trunk.attributes.normal.getZ(i)); col.push(0.34, 0.28, 0.22); }
-  base.dispose(); trunk.dispose();
+  const trunk = new THREE.CylinderGeometry(0.07, 0.1, 0.9, 4, 1, true).toNonIndexed(); trunk.translate(0, 0.45, 0); trunk.computeVertexNormals();
+  for (let i = 0; i < trunk.attributes.position.count; i++) { pos.push(trunk.attributes.position.getX(i), trunk.attributes.position.getY(i), trunk.attributes.position.getZ(i)); nor.push(trunk.attributes.normal.getX(i), trunk.attributes.normal.getY(i), trunk.attributes.normal.getZ(i)); col.push(0.34, 0.28, 0.22); leaf.push(0); }
+  trunk.dispose();
   const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); out.setAttribute('leaf', new THREE.Float32BufferAttribute(leaf, 1));
   return out;
 }
+/* the leaves: a tiling texture of clumps (overlapping domes of their own sizes, dark in the gaps between them): r 10 a tile, g 28
+   a tile (the finer leaves), b a random value per coarse clump (its tint). A data texture: untagged */
+function leafTex() {
+  const S = 256, rng = mulberry32(91), data = new Uint8Array(S * S * 4);
+  const cells = n => { const p = new Float32Array(n * n * 3); for (let i = 0; i < n * n; i++) { p[i * 3] = rng(); p[i * 3 + 1] = rng(); p[i * 3 + 2] = rng(); } return p; };
+  const domes = (P, n, u, v) => {   // the brightest of the overlapping domes round (each cell's own size), and that cell's value; wrapped
+    const x = u * n, y = v * n, i0 = Math.floor(x), j0 = Math.floor(y); let best = 0, id = 0;
+    for (let j = j0 - 2; j <= j0 + 2; j++) for (let i = i0 - 2; i <= i0 + 2; i++) {
+      const I = ((i % n) + n) % n, J = ((j % n) + n) % n, k = (J * n + I) * 3, R = lerp(0.6, 1.15, P[k + 2]), d = Math.hypot(i + P[k] - x, j + P[k + 1] - y) / R, h = d < 1 ? Math.sqrt(1 - d * d) * lerp(0.75, 1, P[k + 2]) : 0;
+      if (h > best) { best = h; id = P[k + 2]; }
+    }
+    return [best, id];
+  };
+  const A = cells(10), B = cells(28);
+  for (let y = 0, k = 0; y < S; y++) for (let x = 0; x < S; x++, k += 4) {
+    const u = x / S, v = y / S, [ha, ia] = domes(A, 10, u, v), [hb] = domes(B, 28, u, v);
+    data[k] = 255 * ha; data[k + 1] = 255 * hb; data[k + 2] = 255 * ia; data[k + 3] = 255;
+  }
+  const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+const LEAF_U = { tLeaf: { value: null } };   // (made with the ground: TERRAIN.buildMaterial)
+/* the crown's shader: the leaves (triplanar in the model's own space, offset per tree); the shadow pass leaves the gaps out (dappled
+   shadows, light into the crown); in thermal the sunlit clumps warmer by day, by night the crown warmer than the open ground, the
+   gaps warmest and what faces the sky coolest (LEAF) */
+const LEAF = { scale: 0.45, gap: 0.45, fleck: 7, dark: [0.4, 1.15], heat: [-0.14, 0.1], night: 0.13, sky: 0.07 };
+const LEAF_VS = s => 'attribute float leaf; varying vec3 vLP, vLN; varying float vLeaf; varying vec2 vSeed;\n' + s.replace('#include <begin_vertex>', `#include <begin_vertex>
+  vLP = position; vLN = normal; vLeaf = leaf;
+  #ifdef USE_INSTANCING
+  vSeed = fract(instanceMatrix[3].xz * 0.0173);
+  #else
+  vSeed = vec2(0.0);
+  #endif`);
+const LEAF_FN = `uniform sampler2D tLeaf; varying vec3 vLP, vLN; varying float vLeaf; varying vec2 vSeed;
+  vec3 leafAt() { vec3 w = abs(normalize(vLN)); w *= w; w /= w.x + w.y + w.z; vec3 p = vLP * ${LEAF.scale.toFixed(3)};
+    return texture2D(tLeaf, p.zy + vSeed).rgb * w.x + texture2D(tLeaf, p.xz + vSeed.yx).rgb * w.y + texture2D(tLeaf, p.xy - vSeed).rgb * w.z; }
+`;
+const CROWN_MAT = sensorMat(new THREE.MeshPhongMaterial({ color: 0x8c9084, vertexColors: true, shininess: 3, specular: 0x050505 }), 0.03); CROWN_MAT.userData.shared = true;
+CROWN_MAT.userData.extend = shader => {
+  shader.uniforms.tLeaf = LEAF_U.tLeaf; shader.uniforms.uLit = SU.uLit;
+  shader.vertexShader = LEAF_VS(shader.vertexShader);
+  shader.fragmentShader = 'uniform float uLit;\n' + LEAF_FN + shader.fragmentShader
+    .replace('#include <color_fragment>', `#include <color_fragment>
+      float leafV = 1.0, leafHeat = 0.0;
+      if (vLeaf > 0.5) {
+        vec3 L = leafAt(); leafV = L.r * 0.6 + L.g * 0.4;
+        diffuseColor.rgb *= pow(mix(${LEAF.dark[0]}, ${LEAF.dark[1]}, leafV), 2.2) * mix(vec3(1.07, 0.96, 0.9), vec3(0.92, 1.04, 1.07), L.b);   // (a display-space factor)
+        float day = clamp(uLit * 2.0, 0.0, 1.0);   // (by night the canopy keeps warmer than the open ground, its tops facing the sky the coolest, the gaps warmest)
+        leafHeat = (leafV - 0.5) * mix(${LEAF.heat[0]}, ${LEAF.heat[1]}, day) + (${LEAF.night} - ${LEAF.sky} * max(normalize(vLN).y, 0.0)) * (1.0 - day);
+      }`)
+    .replace('vHeat * uBaked', '(vHeat * uBaked + leafHeat)');
+};
+CROWN_MAT.customProgramCacheKey = () => 'crown';
+const CROWN_DEPTH = new THREE.MeshDepthMaterial();   // the shadow pass: gaps let the light through, the same for every surface along a sunbeam (holes laid out across the sun's direction): flecks of sun on the ground and in the crown
+CROWN_DEPTH.onBeforeCompile = shader => {
+  shader.uniforms.tLeaf = LEAF_U.tLeaf; shader.uniforms.uSunDir = { value: SUN_DIR };
+  shader.vertexShader = 'uniform vec3 uSunDir; varying vec2 vLS;\n' + LEAF_VS(shader.vertexShader).replace('vLP = position;', `vLP = position;
+    vec4 lw = vec4(transformed, 1.0);
+    #ifdef USE_INSTANCING
+    lw = instanceMatrix * lw;
+    #endif
+    lw = modelMatrix * lw; vec3 t1 = normalize(cross(uSunDir, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0)), t2 = cross(t1, uSunDir); vLS = vec2(dot(lw.xyz, t1), dot(lw.xyz, t2));`);
+  shader.fragmentShader = 'uniform sampler2D tLeaf; varying float vLeaf; varying vec2 vLS;\n' + shader.fragmentShader.replace('void main() {', `void main() {
+    if (vLeaf > 0.5) { vec3 L = texture2D(tLeaf, vLS * ${(1 / LEAF.fleck).toFixed(4)}).rgb; if (L.r * 0.6 + L.g * 0.4 < ${LEAF.gap}) discard; }`);
+};
+CROWN_DEPTH.customProgramCacheKey = () => 'crownDepth';
 function bareGeo(v) {   // a leafless tree: a trunk and a fan of branches
   const rng = mulberry32(100 + v), parts = [[new THREE.CylinderGeometry(0.05, 0.11, 2.1, 4, 1, true), 0x5a5046, 0, 1.05, 0]];
   for (let i = 0; i < 7; i++) {
@@ -59,12 +148,12 @@ function bareGeo(v) {   // a leafless tree: a trunk and a fan of branches
   return vegGeometry(parts);
 }
 const cone = (r, h, s) => new THREE.ConeGeometry(r, h, s || 7, 1, true), cylv = (a, b, h, s) => new THREE.CylinderGeometry(a, b, h, s || 4, 1, true);
-const CROWN_MAT = sensorMat(new THREE.MeshPhongMaterial({ color: 0x8c9084, vertexColors: true, shininess: 3, specular: 0x050505 }), 0.03); CROWN_MAT.userData.shared = true;
 const FIR_MAT = sensorMat(new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, flatShading: true, shininess: 3, specular: 0x050505, side: THREE.DoubleSide }), 0.01); FIR_MAT.userData.shared = true;
 const FIR_DEPTH = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
 const SNOW_FIR_MAT = sensorMat(new THREE.MeshPhongMaterial({ color: 0xbcc2ca, vertexColors: true, flatShading: true, shininess: 3, specular: 0x050505, side: THREE.DoubleSide }), -0.16); SNOW_FIR_MAT.userData.shared = true;
 const BARE_MAT = sensorMat(new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, flatShading: true, shininess: 2, specular: 0x050505 }), 0.02); BARE_MAT.userData.shared = true;
 /* what grows in a season: roles are the same every season (the layout does not change), the shapes are not */
+const CROWN_LOD = [5, 6];   // pixels a metre: under the first the blobs, over the second the clumps again
 const VEG_ROLES = ['broad0', 'broad1', 'fir', 'bush'];
 function vegKinds(season) {
   const S = SEASONS[season];
@@ -75,13 +164,13 @@ function vegKinds(season) {
       fir: { geo: vegGeometry(snowy), mat: SNOW_FIR_MAT, size: [1.5, 2.6], tint: [0xffffff, 0xe8f0e8, 0xf4f4ec] },
       bush: { geo: bareGeo(2), mat: BARE_MAT, size: [0.7, 1.1], tint: [0xcccccc] } };
   }
-  return { broad0: { geo: crownGeo(0), mat: CROWN_MAT, size: [2.3, 4.4], tint: S.leaf }, broad1: { geo: crownGeo(1), mat: CROWN_MAT, size: [2.3, 4.4], tint: S.leaf },
+  return { broad0: { geo: crownGeo(0), lo: crownGeo(0, true), mat: CROWN_MAT, size: [2.3, 4.4], tint: S.leaf }, broad1: { geo: crownGeo(1), lo: crownGeo(1, true), mat: CROWN_MAT, size: [2.3, 4.4], tint: S.leaf },
     fir: { geo: vegGeometry(firParts), mat: FIR_MAT, size: [1.5, 2.6], tint: [0xffffff, 0xe0f0e0] },
-    bush: { geo: crownGeo(2), mat: CROWN_MAT, size: [0.9, 1.7], tint: S.leaf, flat: true } };
+    bush: { geo: crownGeo(2), lo: crownGeo(2, true), mat: CROWN_MAT, size: [0.9, 1.7], tint: S.leaf } };
 }
 const _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _ts = new V3(), _tp = new V3(), _tc = new THREE.Color(), _tup = new V3(0, 1, 0);
 const TERRAIN = {
-  season: null, chunks: [], veg: [], kinds: null, trees: 0, uHeat: { value: 0.13 }, u: null, mat: null,
+  season: null, chunks: [], veg: [], kinds: null, trees: 0, lo: false, uHeat: { value: 0.13 }, u: null, mat: null,
   /* the world's ground, once per map */
   *buildGround() {
     const V = CHUNK_CELLS + 1, idx = new Uint16Array(CHUNK_CELLS * CHUNK_CELLS * 6);
@@ -109,6 +198,7 @@ const TERRAIN = {
     const data = new Uint8Array(MAP_V * MAP_V * 4), F = MAP.forest, D = MAP.dry;
     for (let k = 0; k < F.length; k++) { const x = -MAP_HALF + (k % MAP_V) * MAP_CELL, z = -MAP_HALF + ((k / MAP_V) | 0) * MAP_CELL; data[k * 4] = 255 * D[k] * (1 - F[k]); data[k * 4 + 1] = 255 * F[k]; data[k * 4 + 2] = occAt(x, z) & OCC_YARD ? 230 : 0; data[k * 4 + 3] = 255; }
     const mask = new THREE.DataTexture(data, MAP_V, MAP_V, THREE.RGBAFormat); mask.magFilter = THREE.LinearFilter; mask.minFilter = THREE.LinearMipmapLinearFilter; mask.generateMipmaps = true; mask.needsUpdate = true;
+    LEAF_U.tLeaf.value = LEAF_U.tLeaf.value || leafTex();
     const u = this.u = { tMask: { value: mask }, tDet: { value: detailTex() }, uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uFld: { value: new THREE.Color() }, uFrs: { value: new THREE.Color() }, tLand: { value: landTex() }, uYard: { value: new THREE.Color() }, uC0: { value: new THREE.Color() }, uC1: { value: new THREE.Color() }, uC2: { value: new THREE.Color() }, uC3: { value: new THREE.Color() } };
     const uHeat = this.uHeat, mat = this.mat = sensorMat(new THREE.MeshPhongMaterial({ shininess: 0, specular: 0 }));
     mat.userData.shared = true; mat.userData.albK = 1.0;
@@ -163,8 +253,8 @@ const TERRAIN = {
     this.trees = n;
     for (let c = 0; c < buckets.length; c++) {
       const list = buckets[c]; if (!list.length) continue;
-      const K = kinds[VEG_ROLES[c % N]], count = list.length / 4, g = new THREE.BufferGeometry(); for (const k in K.geo.attributes) g.setAttribute(k, K.geo.attributes[k]);
-      const inst = new THREE.InstancedMesh(g, K.mat, count);
+      const K = kinds[VEG_ROLES[c % N]], count = list.length / 4, view = src => { const g = new THREE.BufferGeometry(); for (const k in src.attributes) g.setAttribute(k, src.attributes[k]); return g; };
+      const geos = K.lo ? [view(K.geo), view(K.lo)] : null, inst = new THREE.InstancedMesh(geos ? geos[this.lo ? 1 : 0] : view(K.geo), K.mat, count); inst.userData.geos = geos;
       let lo = 1e9, hi = -1e9, sx = 0, sz = 0;
       for (let i = 0; i < count; i++) {
         const px = list[i * 4], pz = list[i * 4 + 1], d = list[i * 4 + 2], e = list[i * 4 + 3], y = groundH(px, pz), s = lerp(K.size[0], K.size[1], d);
@@ -175,16 +265,23 @@ const TERRAIN = {
       let r = 0; for (let i = 0; i < count; i++) r = Math.max(r, Math.hypot(list[i * 4] - sx, list[i * 4 + 1] - sz));
       inst.boundingSphere = new THREE.Sphere(new V3(sx, (lo + hi) / 2 + 6, sz), Math.hypot(r + 9, (hi - lo) / 2 + 12));
       inst.castShadow = true; inst.receiveShadow = true; inst.instanceColor.needsUpdate = true;
-      if (K.mat.side === THREE.DoubleSide) inst.customDepthMaterial = FIR_DEPTH;   // (two-sided firs: a depth material of their own, compiled with the rest at the start; the shared one only switches its program in some orders)
+      if (K.mat.side === THREE.DoubleSide) inst.customDepthMaterial = FIR_DEPTH;
+      if (K.mat === CROWN_MAT) inst.customDepthMaterial = CROWN_DEPTH;   // (two-sided firs: a depth material of their own, compiled with the rest at the start; the shared one only switches its program in some orders)
       scene.add(inst); this.veg.push(inst);
       if (c % 64 === 0) yield;
     }
   },
   clearVeg() {
-    for (const v of this.veg) { scene.remove(v); v.geometry.dispose(); v.dispose(); }
+    for (const v of this.veg) { scene.remove(v); if (v.userData.geos) v.userData.geos.forEach(g => g.dispose()); else v.geometry.dispose(); v.dispose(); }
     this.veg = [];
-    if (this.kinds) for (const k in this.kinds) this.kinds[k].geo.dispose();
+    if (this.kinds) for (const k in this.kinds) { this.kinds[k].geo.dispose(); if (this.kinds[k].lo) this.kinds[k].lo.dispose(); }
     this.kinds = null;
+  },
+  /* the crowns' detail by how many pixels a metre takes in the frame (updateCamera): the clumps (hi) close in, one blob (lo) zoomed
+     out, where a crown is a few pixels; only the instanced meshes' geometry is swapped (no recompile) */
+  lod(pxPerM) {
+    const lo = this.lo ? pxPerM < CROWN_LOD[1] : pxPerM < CROWN_LOD[0]; if (lo === this.lo) return;
+    this.lo = lo; for (const v of this.veg) if (v.userData.geos) v.geometry = v.userData.geos[lo ? 1 : 0];
   },
   /* a new season (the month turned, or the setting): palette at once, the shapes rebuilt in one go */
   changeSeason(season) { this.setSeason(season); for (const _ of this.buildVeg(season)); LAMPS.bake(); }

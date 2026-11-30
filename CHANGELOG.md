@@ -492,6 +492,14 @@ mechanism or the numbers it was measured at.
   AA bursts and missiles come. normal is all 1: the fight as before.
   Measured (seed 11, 2 min of the demo beat): enemies on the map 44 / 89 / 129, in the frame 3.3 / 5.2 / 13; a step (SwiftShader)
   1.26 ms at normal, 1.72 at chaos. Test: battle.spec.js.
+- **Trees, not balls**: a broadleaf crown is a core with 5–6 clumps of leaves round it and on top (`crownGeo`, faces turned down past the
+  45° look or inside the core left out: 330 triangles), their normals bent towards the crown's round; zoomed out under `CROWN_LOD`
+  5 px a metre the old single blob (`TERRAIN.lod` from `updateCamera`: only the instanced meshes' geometry swapped). `CROWN_MAT`'s
+  shader (`LEAF`, `LEAF_U.tLeaf`: a tiling texture of overlapping domes, `leafTex`) textures the leaves triplanar in the model's
+  space, offset per tree; its shadow (`CROWN_DEPTH`) has holes laid out across the sun's direction (`SUN_DIR`), the same for every
+  surface along a sunbeam: flecks of sun on the ground and in the crown, ragged shadow edges. Thermal: by day the sunlit clumps
+  warmer, by night the canopy warmer than the open ground (`LEAF.night`), what faces the sky coolest. Triangles in the frame at zoom
+  100: 0.36M -> 0.96M; the most (zoomed out) 1.45M -> 1.27M. Sheet: trees.png (preview.spec.js). Test: terrain.spec.js.
 - **One registry for the units' numbers** (`js/variants.js`), ready for more vehicles: the ~12 tables by kind (`UNIT_HP`,
   `UNIT_SPEED`, `UNIT_TYPES`, `FIRE`, `VS`, `ARMOR`, `PREF`, `RICO`, `STANDOFF`, `RPG.dmg`, `MG.kinds`, `COAST`, `COOK`'s counts,
   `ALLY_RATE`, `LAMP_AT`, the APC's troops, the aim and bracket heights; `QRF_TYPES`, `WAVES`, `POST_TYPES`) are now `UNIT_KINDS`

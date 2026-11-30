@@ -679,3 +679,26 @@ test('reactions', async ({ wp }) => {
   await scene('tv'); await scene('wh');
   await sheet(wp, shots, 3, 'reactions.png');
 });
+
+/* trees.png: a forest's edge with hedgerows and lone trees, close and far, TV / white-hot by day, summer / autumn / winter, NV at night */
+test('trees', async ({ wp }) => {
+  await wp.boot({ query: '?hour=10&hud=0&seed=11&az=135&season=summer&weather=clear&clouds=0' });
+  save('trees.png', await wp.run(async () => {
+    const W = 960, H = 540, c = document.createElement('canvas'); c.width = W * 2; c.height = H * 4; const g = c.getContext('2d');
+    let best = null;   // a forest's edge: forest on one side, open ground on the other, not on a road
+    for (let z = -700; z <= 700 && !best; z += 20) for (let x = -700; x <= 700; x += 20) {
+      const f = MAP.sample(MAP.forest, x, z), f2 = MAP.sample(MAP.forest, x + 40, z);
+      if (f > 0.8 && f2 < 0.05 && !(occAt(x + 30, z) & (OCC_ROAD | OCC_BUILD | OCC_WATER))) { best = [x + 20, z]; break; }
+    }
+    const [x, z] = best;
+    const shots = [['tv', 10, 'summer', 100], ['tv', 10, 'summer', 400], ['wh', 10, 'summer', 100], ['wh', 23, 'summer', 400], ['tv', 16, 'autumn', 200], ['nv', 23.5, 'summer', 200], ['tv', 10, 'winter', 200], ['bh', 14, 'summer', 200]];
+    for (let i = 0; i < shots.length; i++) {
+      const [m, h, s, zm] = shots[i];
+      CFG.season = s;
+      CAM_CTR.set(x, groundH(x, z), z); CAM_TGT.set(x, groundH(x, z), z); CFG.zoom = zm; CFG.fixedHour = h; (SENSOR.manual = true, SENSOR).set(m); updateCamera(); updateEnvironment(); renderFrame(); renderFrame();
+      g.drawImage(renderer.domElement, (i % 2) * W, (i >> 1) * H, W, H);
+      g.font = '600 18px Consolas, monospace'; g.fillStyle = '#000'; g.fillRect((i % 2) * W + 12, (i >> 1) * H + 12, 300, 30); g.fillStyle = '#fff'; g.fillText(`${SENSOR_LABEL[m]} ${h}h ${s} zoom ${zm}`, (i % 2) * W + 22, (i >> 1) * H + 33);
+    }
+    return c.toDataURL('image/png');
+  }));
+});
