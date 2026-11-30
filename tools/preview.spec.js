@@ -174,7 +174,7 @@ test('units lineup', async ({ wp }) => {
     ALLIES.update = () => {};
     const T0 = LAYOUT.towns[0], r = LAYOUT.roads.filter(r => r.kind === 'street').sort((a, b) => Math.hypot(a.pts[0][0] - T0.x, a.pts[0][1] - T0.z) - Math.hypot(b.pts[0][0] - T0.x, b.pts[0][1] - T0.z))[0];
     const P = r.pts, i0 = Math.min(6, P.length - 1), list = [];
-    for (const side of ['ally', 'enemy']) for (const k of ['tank', 'apc', 'car', 'heli']) for (const b of [].concat(UNIT_TYPES[side][k])) list.push([side, k, b]);
+    for (const side of ['ally', 'enemy']) for (const k of ['tank', 'apc', 'car', 'heli']) for (const id of UNIT_LIST[side][k]) list.push([side, k, UNIT_VARIANTS[id].build]);
     window.__L = { pts: P.slice(i0, i0 + list.length * 3 + 6) };
     list.forEach(([side, k, b], n) => {
       const p = P[Math.min(P.length - 2, i0 + n * 3)], q = P[Math.min(P.length - 1, i0 + n * 3 + 1)], g = b(); if (k !== 'heli') g.scale.setScalar(ARMOR_SCALE);
@@ -521,7 +521,7 @@ test('vehicles close', async ({ wp }) => {
   await wp.run(() => {
     ALLIES.update = () => {}; const S = LAYOUT.sites[0], list = [['enemy', 'tank'], ['enemy', 'apc'], ['enemy', 'car'], ['ally', 'tank'], ['ally', 'apc'], ['ally', 'car']];
     window.__V = list.map(([side, k], i) => {
-      const g = UNIT_TYPES[side][k](); g.scale.setScalar(ARMOR_SCALE);
+      const g = UNIT_VARIANTS[UNIT_LIST[side][k][0]].build(); g.scale.setScalar(ARMOR_SCALE);
       const x = S.x + ((i % 3) - 1) * 11, z = S.z + (i < 3 ? -6 : 6); g.position.set(x, groundH(x, z), z); g.rotation.y = 0.5 + i * 0.4; scene.add(g);
       const t = g.getObjectByName('turret'); if (t) t.rotation.y = -0.6;
       return g;
@@ -547,9 +547,9 @@ test('helis close', async ({ wp }) => {
   await wp.page.setViewportSize({ width: 1200, height: 675 });
   await wp.boot({ query: '?hour=10&seed=11&transit=0&season=summer&hud=0&weather=clear&clouds=0' });
   await wp.run(() => {
-    ALLIES.update = () => {}; const S = LAYOUT.sites[0], list = ['enemy', 'ally'].flatMap(side => UNIT_TYPES[side].heli.map((b, k) => [side, k]));   // (every model: a row of the enemy's, one of the allies')
+    ALLIES.update = () => {}; const S = LAYOUT.sites[0], list = ['enemy', 'ally'].flatMap(side => UNIT_LIST[side].heli.map((id, k) => [side, k]));   // (every model: a row of the enemy's, one of the allies')
     window.__V = list.map(([side, k], i) => {
-      const g = UNIT_TYPES[side].heli[k](), n = list.length / 2, x = S.x + ((i % n) - (n - 1) / 2) * 24, z = S.z + (i < n ? -13 : 13); g.position.set(x, groundH(x, z), z); g.rotation.y = 0.6 + i * 0.5; scene.add(g);   // (24 m apart: the Mi-8's rotor is 21 m)
+      const g = UNIT_VARIANTS[UNIT_LIST[side].heli[k]].build(), n = list.length / 2, x = S.x + ((i % n) - (n - 1) / 2) * 24, z = S.z + (i < n ? -13 : 13); g.position.set(x, groundH(x, z), z); g.rotation.y = 0.6 + i * 0.5; scene.add(g);   // (24 m apart: the Mi-8's rotor is 21 m)
       g.traverse(o => { if (o.name === 'rotor' || o.name === 'rotor2') o.rotation.y = 0.3 + i; });
       return g;
     });

@@ -53,7 +53,7 @@ test('every unit model has a sensible size and goes through the sensor', async (
   await wp.boot({ query: '?hour=12&seed=11' });
   const r = await wp.run(() => {
     const out = {}, b = new THREE.Box3(), sz = new THREE.Vector3();
-    for (const side of ['ally', 'enemy']) for (const [k, f] of Object.entries(UNIT_TYPES[side])) for (const build of [].concat(f)) {
+    for (const { side, kind: k, build } of Object.values(UNIT_VARIANTS)) {
       const g = build(); if (k !== 'heli') g.scale.setScalar(ARMOR_SCALE); g.updateMatrixWorld(true); b.setFromObject(g).getSize(sz);
       let raw = 0; g.traverse(o => { if (o.isMesh && o.material.onBeforeCompile !== sensorHook) raw++; });
       let tris = 0; g.traverse(m => { if (m.isMesh) tris += (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count) / 3; });

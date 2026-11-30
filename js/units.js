@@ -2,24 +2,18 @@
 /* ===== Units: the road graph, vehicles driving paths, columns, helicopters, infantry squads, and the allies' patrols =====
    The allies always exist: from each outpost a column drives out along the roads to a district and back, a helicopter takes off
    from the pad, flies a round of the map and lands, a fireteam walks a loop round the walls. Runtime choices use Math.random.   */
-const UNIT_TYPES = {
-  ally:  { tank: buildAbrams, apc: buildBradley, car: buildHumvee, heli: [buildAH64, buildUH60, buildAH1Z] },
-  enemy: { tank: buildT90, apc: buildBTR, car: buildTechnical, heli: [buildMi24, buildKa52, buildMi8] }
-};
-const UNIT_SPEED = { tank: 8, apc: 9.5, car: 12 };   // m/s on a road
 const GAP = 16;                                          // metres between vehicles in a column
 
 /* ---- combatants: every vehicle, helicopter, soldier and base structure is in UNITS with { side, kind, pos, hp, alive, tgt,
-   ah (where to aim above pos), die(), remove() }; js/battle.js makes them fight ---- */
+   ah (where to aim above pos), spec (its numbers: js/variants.js), die(), remove() }; js/battle.js makes them fight ---- */
 const UNITS = [];
-const UNIT_HP = { inf: 1, car: 3, apc: 7, tank: 14, heli: 6, struct: 8 };
-function enlist(u, side, kind, pos, ah) { u.side = side; u.kind = kind; u.pos = pos; u.hp = UNIT_HP[kind]; u.alive = true; u.tgt = null; u.cool = rand(1, 4); u.think = rand(0, 1); u.ah = ah; u.retreat = false; UNITS.push(u); return u; }
+function enlist(u, side, kind, pos, ah) { u.spec = u.spec || UNIT_SPEC[kind]; u.side = side; u.kind = kind; u.pos = pos; u.hp = u.spec.hp; u.alive = true; u.tgt = null; u.cool = rand(1, 4); u.think = rand(0, 1); u.ah = ah; u.retreat = false; UNITS.push(u); return u; }
 function delist(u) { u.alive = false; u.tgt = null; const i = UNITS.indexOf(u); if (i >= 0) UNITS.splice(i, 1); }
 function untrack(obj) { const k = TRACKS.findIndex(t => t.obj === obj); if (k >= 0) TRACKS.splice(k, 1); }
 function hurt(u, d) { if (!u.alive || d <= 0) return; u.hp -= d; if (u.hp <= 0) u.die(); else if (u.onHit) u.onHit(); else if (u.kind === 'inf') hitPuff(u.position); }   // (a soldier hit: dust where it struck; killed: puffDust)
-/* a model of a type: built once, cloned after that (clones share the geometry and the materials: nothing to dispose) */
+/* a variant's model (UNIT_VARIANTS): built once, cloned after that (clones share the geometry and the materials: nothing to dispose) */
 const PROTO = {};
-function unitModel(side, type, variant) { const b = UNIT_TYPES[side][type], fn = Array.isArray(b) ? b[variant || 0] : b; return (PROTO[fn.name] || (PROTO[fn.name] = fn())).clone(); }
+function unitModel(id) { return (PROTO[id] || (PROTO[id] = UNIT_VARIANTS[id].build())).clone(); }
 
 /* ---- the road graph: a node per road sample (4 m), edges along each road and where a road's end meets another road ---- */
 const ROADNET = {
@@ -109,8 +103,8 @@ class Path {
 const _va = new V3(), _vb = new V3(), _vc = new V3();
 /* a vehicle swerving across the road under fire (BATTLE: laneT, weaveUntil) changes its lane factor at most this fast, per second,
    and that rate at most WEAVE_ACC per second: it eases into a swerve and out of it, an S, not a zigzag. Knocked out on the move,
-   it rolls on down the road, slowing at COAST m/s per second and drifting towards a kerb */
-const WEAVE_RATE = 2, WEAVE_ACC = 3, COAST = { tank: 4, apc: 3, car: 2.5 };
+   it rolls on down the road, slowing at its spec's `coast` m/s per second and drifting towards a kerb */
+const WEAVE_RATE = 2, WEAVE_ACC = 3;
 /* every vehicle (not only a column's leader) takes a bend no faster than this sideways acceleration allows (m/s per second): it
    slows for the bend over the next BEND_LOOK metres of its own lane */
 const BEND_ACC = 3, BEND_LOOK = 16;
@@ -137,20 +131,21 @@ function obbOverlap(A, B) {
   return true;
 }
 const HULL = {};   // half length, half width and the centre's offset along x of each model's hull (turret, gun and roof MG left out), metres
-function hullOf(side, type) {
-  const k = side + type; if (HULL[k]) return HULL[k];
-  const o = unitModel(side, type), b = new THREE.Box3(); o.updateMatrixWorld(true);
+function hullOf(k) {
+  if (HULL[k]) return HULL[k];
+  const o = unitModel(k), b = new THREE.Box3(); o.updateMatrixWorld(true);
   o.traverse(m => { if (!m.isMesh) return; for (let p = m; p; p = p.parent) if (p.name === 'turret' || p.name === 'mg') return; b.expandByObject(m); });
   return (HULL[k] = { l: (b.max.x - b.min.x) / 2 * ARMOR_SCALE, w: (b.max.z - b.min.z) / 2 * ARMOR_SCALE, c: (b.max.x + b.min.x) / 2 * ARMOR_SCALE });
 }
 class Vehicle {
-  constructor(type, side) {
-    this.type = type; this.obj = unitModel(side, type); this.obj.scale.setScalar(ARMOR_SCALE); scene.add(this.obj);
+  constructor(type, side) {   // (type: a role, its variant drawn for the side, or a variant's id)
+    const id = UNIT_VARIANTS[type] ? type : variantFor(side, type); this.spec = UNIT_SPEC[id]; type = this.spec.kind;
+    this.type = type; this.obj = unitModel(id); this.obj.scale.setScalar(ARMOR_SCALE); scene.add(this.obj);
     this.turret = this.obj.getObjectByName('turret'); this.mg = this.obj.getObjectByName('mg'); this.aaUntil = 0; this.mgOff = 9; this.mgAimT = -9; this.mgTgt = null; this.mgCool = rand(1, 4); this.mgThink = rand(0, 1); this.mgReady = 0; this.mgUntil = 0; this.ph = Math.random() * TAU;   // (mg: the machine gun on the roof, raised at the aircraft while it fires up: AA in js/weather.js)
-    this.path = null; this.s = 0; this.v = 0; this.yaw = 0; this.laneK = 1; this.lv = 0; this.vmax = UNIT_SPEED[type]; this.col = null; this.troops = type === 'apc' ? randi(4, 6) : 0;   // (troops: the infantry it carries)
-    this.hull = hullOf(side, type); this.obj.userData.veh = this; this.po = 0; this.pov = 0; this.tk = Math.random() * TRAFFIC.every; this.blk = null; this.blkT = 0; this.byp = null; this.ghosts = null;   // (po: aside of its track, m; blk: what is in its way)
-    enlist(this, side, type, this.obj.position, type === 'car' ? 1.3 : 1.9);
-    TRACKS.push({ obj: this.obj, side, inf: false, h: type === 'car' ? 1.5 : 2.2 });
+    this.path = null; this.s = 0; this.v = 0; this.yaw = 0; this.laneK = 1; this.lv = 0; this.vmax = this.spec.speed; this.col = null; this.troops = this.spec.troops ? randi(...this.spec.troops) : 0;   // (troops: the infantry it carries)
+    this.hull = hullOf(id); this.obj.userData.veh = this; this.po = 0; this.pov = 0; this.tk = Math.random() * TRAFFIC.every; this.blk = null; this.blkT = 0; this.byp = null; this.ghosts = null;   // (po: aside of its track, m; blk: what is in its way)
+    enlist(this, side, type, this.obj.position, this.spec.ah);
+    TRACKS.push({ obj: this.obj, side, inf: false, h: this.spec.trackH });
   }
   /* where it can turn off its way from, at its speed (a little further than it takes to stop: `x`, `z`), its way there (`via`) and its
      heading there (`hd`) */
@@ -337,7 +332,7 @@ class Vehicle {
   }
   /* a wreck still rolling: slower and slower along the road; false once it stands */
   coast(dt) {
-    this.v = Math.max(0, this.v - (COAST[this.type] || 4) * dt); this.step(dt, Math.min(this.path.L, this.s + this.v * dt));
+    this.v = Math.max(0, this.v - (this.spec.coast || 4) * dt); this.step(dt, Math.min(this.path.L, this.s + this.v * dt));
     if (this.s >= this.path.L) this.v = 0;
     return this.v > 0;
   }
@@ -443,15 +438,16 @@ const HELI_FIGHT = { r: [60, 180], near: 40, reach: 900 }, _hrU = { pos: new V3(
 const HELI_ATK = { fast: 34, slow: [8, 12], cone: 0.8, line: 0.14, rk: [70, 420], ring: [70, 130], brake: 80, hold: [10, 16], every: [6, 14], low: 35, yawRate: 0.8, course: 0.9, reload: [9, 15] };
 class Heli {
   /* pad: where it lives (the allies'); without one it starts in the air at `start` and never lands (the enemies') */
-  constructor(variant, side, pad, start) {
-    this.side = side; this.pad = pad; this.obj = unitModel(side, 'heli', variant); scene.add(this.obj);
+  constructor(variant, side, pad, start) {   // (variant: an index into its side's helicopters, UNIT_LIST, or a variant's id)
+    const id = UNIT_VARIANTS[variant] ? variant : UNIT_LIST[side].heli[variant || 0]; this.spec = UNIT_SPEC[id];
+    this.side = side; this.pad = pad; this.obj = unitModel(id); scene.add(this.obj);
     this.rotors = []; this.obj.traverse(o => { if (o.name === 'rotor' || o.name === 'rotor2' || o.name === 'trotor') this.rotors.push(o); });
     this.pos = pad ? new V3(pad.x, pad.y, pad.z) : start.clone(); this.yaw = pad ? pad.a : Math.atan2(-start.z, -start.x); this.v = pad ? 0 : 30; this.bank = 0; this.spin = pad ? 0 : 26; this.state = pad ? 'pad' : 'fly'; this.timer = rand(15, 60);
     this.out = false;   // (crashed or flown away: its owner drops it)
     this.atk = null; this.atkNext = T + rand(3, 10); this.arm = null; this.rkT = T + rand(2, 6); this.rkLook = 0;   // (atk: the target it goes for, fightStep; arm: a salvo lined up, rockets)
     this.cv = this.yaw;   // (its course: where it flies; the nose (yaw) may point elsewhere when slow)
-    enlist(this, side, 'heli', this.pos, 1.5); this.wps = pad ? [] : this.round();
-    TRACKS.push({ obj: this.obj, side, inf: false, h: 2.5 });
+    enlist(this, side, 'heli', this.pos, this.spec.ah); this.wps = pad ? [] : this.round();
+    TRACKS.push({ obj: this.obj, side, inf: false, h: this.spec.trackH });
     this.pose(0);
   }
   agl(x, z) { let h = groundH(x, z); const c = Math.cos(this.cv), s = Math.sin(this.cv);   /* (ahead along its course: sliding sideways, not where its nose points) */ for (const d of [40, 90]) h = Math.max(h, groundH(x + c * d, z + s * d)); return h; }
@@ -577,10 +573,11 @@ class Heli {
 /* an allied squad closes in on what it shoots at to SQUAD_CLOSE m before it halts to fight */
 const SQUAD_CLOSE = 35, SQUAD_ZONE = 100, SQUAD_IN = 15, SQUAD_NEAR = 220;
 /* infantry keeps this far (m) from the other side's vehicles: not up against a tank (rifles do it no harm; their rockets, RPG, reach
-   further); a squad closer than STANDOFF_IN of it backs off, a waypoint by one is passed over, an advance on one halts at it */
-const STANDOFF = { tank: 45, apc: 32, car: 16 }, STANDOFF_IN = 0.85;
+   further: its spec's `standoff`); a squad closer than STANDOFF_IN of it backs off, a waypoint by one is passed over, an advance on
+   one halts at it */
+const STANDOFF_IN = 0.85;
 /* the other side's vehicle the nearest past its STANDOFF × k to (x, z), or null */
-function armourNear(side, x, z, k) { let best = null, bm = 0; for (const u of UNITS) { const r = STANDOFF[u.kind]; if (!r || u.side === side || !u.alive) continue; const m = r * k - Math.hypot(u.pos.x - x, u.pos.z - z); if (m > bm) { bm = m; best = u; } } return best; }   // (they halt for a fight within SQUAD_ZONE m of where the sensor looks; one further off they shoot at on the move)
+function armourNear(side, x, z, k) { let best = null, bm = 0; for (const u of UNITS) { const r = u.spec.standoff; if (!r || u.side === side || !u.alive) continue; const m = r * k - Math.hypot(u.pos.x - x, u.pos.z - z); if (m > bm) { bm = m; best = u; } } return best; }   // (they halt for a fight within SQUAD_ZONE m of where the sensor looks; one further off they shoot at on the move)
 class Squad {
   constructor(side, n, x, z, wps) {
     this.side = side; this.wps = wps; this.wi = 0; this.wait = rand(2, 8); this.gap = 4; this.go = 0;   // (go: running out until then, not halting to fight)
@@ -632,10 +629,10 @@ class Squad {
       if (adv) { fight = false; BATTLE.stat.backoff = (BATTLE.stat.backoff || 0) + 1; }
     }
     if (!adv && fight && this.side === 'ally' && !run(L)) {
-      const tg = L.tgt || this.m.find(s => s.tgt).tgt, so = STANDOFF[tg.kind] || 0; let t = tg.pos; const lc = Math.hypot(P0.x - CAM_TGT.x, P0.z - CAM_TGT.z), out = lc < SQUAD_NEAR && !VIEW.onScreen(P0, -0.15);
+      const tg = L.tgt || this.m.find(s => s.tgt).tgt, so = tg.spec.standoff || 0; let t = tg.pos; const lc = Math.hypot(P0.x - CAM_TGT.x, P0.z - CAM_TGT.z), out = lc < SQUAD_NEAR && !VIEW.onScreen(P0, -0.15);
       if (out && !BATTLE.inFrame(t)) t = CAM_TGT;
       const dx = t.x - P0.x, dz = t.z - P0.z, d = Math.hypot(dx, dz) || 1;
-      const near = this.m.some(s => s.tgt && Math.hypot(s.tgt.pos.x - s.position.x, s.tgt.pos.z - s.position.z) < Math.max(SQUAD_CLOSE, (STANDOFF[s.tgt.kind] || 0) + 8)) && !(out && d > Math.max(SQUAD_IN, so + 8));   // (a vehicle: no closer than its STANDOFF)
+      const near = this.m.some(s => s.tgt && Math.hypot(s.tgt.pos.x - s.position.x, s.tgt.pos.z - s.position.z) < Math.max(SQUAD_CLOSE, (s.tgt.spec.standoff || 0) + 8)) && !(out && d > Math.max(SQUAD_IN, so + 8));   // (a vehicle: no closer than its STANDOFF)
       const nx = P0.x + dx / d * 3, nz = P0.z + dz / d * 3;
       if (!near && Math.hypot(t.x - CAM_TGT.x, t.z - CAM_TGT.z) > SQUAD_ZONE) fight = false;   // (a fight out of the sensor's frame: on round their loop, which goes round where it looks)
       else if (!near && walkable(P0.x, P0.z, nx, nz) && !armourNear(this.side, nx, nz, 1)) { adv = [dx / d, dz / d]; fight = false; }   // (not on into another vehicle's STANDOFF)
@@ -760,7 +757,6 @@ function fieldRoute(ax, az, bx, bz, max = 500) {
 
 /* ---- the allies: a garrison per outpost. In a fight the columns drive to the enemies' base and the helicopters fly round it;
    afterwards they come home. Losses are replaced at the outpost, out of sight ---- */
-const POST_TYPES = [['tank', 'apc'], ['apc', 'car', 'car'], ['tank', 'car']];
 const ALLIES = {
   posts: [], helis: [], squads: [],
   init() {
@@ -773,8 +769,8 @@ const ALLIES = {
       P.squad = new Squad('ally', 4, P.sq[0], P.sq[1], patrolLoop(o.x, o.z, 50, 110, P.sq)); this.squads.push(P.squad);
     });
   },
-  garrison(P) { P.col = new Column(POST_TYPES[P.k % 3].map(t => new Vehicle(t, 'ally'))); P.col.place(new Path(P.drive)); P.full = P.col.u.length; P.state = 'park'; },
-  fly(P) { P.flights = (P.flights || 0) + 1; P.heli = new Heli((P.k + P.flights - 1) % UNIT_TYPES.ally.heli.length, 'ally', P.pad); this.helis.push(P.heli); },   // (each sortie from a pad the next model: all of theirs show up, with two pads or three)
+  garrison(P) { P.col = new Column(UNIT_MIX.post[P.k % UNIT_MIX.post.length].map(t => new Vehicle(t, 'ally'))); P.col.place(new Path(P.drive)); P.full = P.col.u.length; P.state = 'park'; },
+  fly(P) { P.flights = (P.flights || 0) + 1; P.heli = new Heli((P.k + P.flights - 1) % UNIT_LIST.ally.heli.length, 'ally', P.pad); this.helis.push(P.heli); },   // (each sortie from a pad the next model: all of theirs show up, with two pads or three)
   /* a district to drive to: 350–1200 m off, reached along the roads */
   outbound(post) {
     const o = post.o, g = post.gateNode; if (g < 0) return null;
@@ -795,7 +791,7 @@ const ALLIES = {
       if (P.refill && T > P.refill && away && !war && (P.state === 'park' || !c.u.length)) { for (const v of c.u.slice()) v.remove(); this.garrison(P); P.timer = rand(20, 60); P.refill = 0; }
       if (P.heli.out) { const i = this.helis.indexOf(P.heli); if (i >= 0) { this.helis.splice(i, 1); P.heliAt = T + rand(70, 130); } if (T > P.heliAt && away) this.fly(P); }
       if (P.squad.m.length < 4 && away && !war) P.squad.refill(P.sq[0], P.sq[1]);
-      if (away && !war && P.state === 'park') for (const v of c.u) if (v.kind === 'apc' && !v.troops) v.troops = randi(4, 6);   // (its infantry back aboard at home)
+      if (away && !war && P.state === 'park') for (const v of c.u) if (v.spec.troops && !v.troops) v.troops = randi(...v.spec.troops);   // (its infantry back aboard at home)
       if (!c.u.length) continue;
       if (war && P.state !== 'sortie') { if (T > (P.retry || 0)) { if (c.reroute(BATTLE.base.node)) P.state = 'sortie'; else P.retry = T + 5; } }   // (no way there: tried again in 5 s, not every step)
       else if (!war && P.state === 'sortie') { if (P.gateNode >= 0 && c.reroute(P.gateNode, P.drive.slice().reverse())) P.state = 'back'; else { P.state = 'hold'; P.timer = 20; } }

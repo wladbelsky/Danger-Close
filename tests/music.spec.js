@@ -27,7 +27,7 @@ test('music with no beats: the units still fire', async ({ wp }) => {
 test('denser music: more shots, the same damage a second', async ({ wp }) => {
   await wp.boot({ query: '?hour=12&seed=11' });
   const r = await wp.run(() => {
-    const u = UNITS.find(o => o.side === 'ally' && o.kind === 'tank') || UNITS.find(o => o.side === 'ally' && FIRE[o.kind]);
+    const u = UNITS.find(o => o.side === 'ally' && o.kind === 'tank') || UNITS.find(o => o.side === 'ally' && o.spec.fire);
     const tgt = { alive: true, kind: 'inf', pos: CAM_TGT.clone(), ah: 1.6 };   // (in the frame: further off nobody fires, FIRE_NEAR)
     const fire0 = BATTLE.unitFire, out = {};
     for (const H of [0.1, 1]) {
