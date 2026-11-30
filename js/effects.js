@@ -104,7 +104,7 @@ class SpriteFX {
     it.life = it.max = o.life || 1; it.s0 = o.s0 || 1; it.s1 = o.s1 || it.s0; it.a0 = o.a0 != null ? o.a0 : 1;
     if (o.v) it.v.copy(o.v); else it.v.set(0, 0, 0);
     it.drag = o.drag || 0; it.rise = o.rise || 0;
-    it.col.set(o.color != null ? o.color : 0xffffff); it.rot = Math.random() * 6.28;
+    it.col.set(o.color != null ? o.color : 0xffffff); it.rot = o.rot != null ? o.rot : Math.random() * 6.28;   // (rot given: no draw of Math.random, ILLUM)
     it.tintWithSmoke = !!o.smoke;
     return it;
   }

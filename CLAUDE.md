@@ -549,6 +549,13 @@ The stages ended at 18: later changes are no longer numbered — each is a bulle
   along its row (white- / black-hot); night vision's automatic brightness control turns a bright frame down (the top mip's mean). Its
   own random numbers (`SFX_RNG`); the tests' `__t.setup` sets `SENSOR_FX.nucT` 0 (no frozen frames under sampled pictures). Sheet:
   sensor-fx.png.
+- **Illumination flares at night** (`ILLUM`, `ILLUM_FX` in js/lights.js; property **Illumination flares at night**, `illum`,
+  `?illum=0`): in a fight at night a flare pops on a strong beat 100–135 m over a spot 40–130 m from the sensor's point, falls at
+  2 m/s with the wind, swinging, flickering, for 38–50 s; the next when the last has 9 s left or is 150 m off the point (10–24 s
+  apart, at most 2). Its light is a pool of kind 2 on the lamps' map (`LAMPS.light`: cos / distance² from its height, `reach` 220 m,
+  stronger as it comes down; the shadow walk's samples crowded near the ground: long shadows of houses and trees), its glare a lamp
+  sprite, its flame in `FX.fire` (white-hot), a thin smoke trail. No `Math.random` (`ILL_RNG`; `SpriteFX.spawn` takes `rot`). Night
+  vision is washed out by it, then turned down by the brightness control. Sheet: illum-flares.png.
 ## Design
 - **Camera**: a slow left orbit over a district, a transit to another every few minutes in silence, slewing onto enemies in
   combat; in a fight it works one zone and leaves it only in a quiet part of the music (`ZONE`), the enemy coming to it. Per-weapon zoom. Always looking down: no sky in frame.

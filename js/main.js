@@ -18,6 +18,7 @@ if (QS.has('transit')) CFG.transitMin = parseFloat(QS.get('transit'));
 if (QS.has('weather')) CFG.weather = QS.get('weather');
 if (QS.has('clouds')) CFG.clouds = parseFloat(QS.get('clouds'));
 if (QS.has('sfx')) CFG.sensorFx = QS.get('sfx') !== '0';
+if (QS.has('illum')) CFG.illum = QS.get('illum') !== '0';
 if (QS.has('aa')) CFG.aa = QS.get('aa') !== '0';
 if (QS.has('cost')) CFG.cost = QS.get('cost') !== '0';
 if (QS.has('auto')) CFG.autoArms = QS.get('auto') !== '0';
@@ -52,6 +53,7 @@ window.wallpaperPropertyListener = {
     if (has('enemies') && !url('enemies')) CFG.enemies = v('enemies');
     if (has('allies')) CFG.allies = v('allies');
     if (has('sensorfx') && !url('sfx')) CFG.sensorFx = !!v('sensorfx');
+    if (has('illum') && !url('illum')) CFG.illum = !!v('illum');
     if (has('aa') && !url('aa')) CFG.aa = !!v('aa');
     if (has('shadows')) { CFG.shadows = !!v('shadows'); if (sunLight) sunLight.castShadow = CFG.shadows; }
     if (has('quality')) { CFG.quality = v('quality'); applyQuality(); }
@@ -336,7 +338,7 @@ function step(dt) {
   FX.puff.update(dt, null, camera);
   FX.scorch.update(dt);
   FX.flare.update(dt);
-  WEATHER.update(dt); AA.update(dt); LAMPS.update(dt); GUNS.update(dt); SENSOR.update(dt);
+  WEATHER.update(dt); AA.update(dt); LAMPS.update(dt); ILLUM.update(dt); GUNS.update(dt); SENSOR.update(dt);
   envTimer -= dt; if (envTimer <= 0) { envTimer = 2; updateEnvironment(); }
 }
 

@@ -694,3 +694,16 @@ test('sensor effects', async ({ wp }) => {
   await at(() => { CFG.fixedHour = 23.5; (SENSOR.manual = true, SENSOR).set('nv'); HUD.markModes(); updateEnvironment(); __t.sim(1, { audio: true }); __t.render(); });
   await sheet(wp, shots, 3, 'sensor-fx.png');
 });
+/* illumination flares (ILLUM): night, TV / NV / white-hot, the light round the sensor's point with the shadows; a flare in the frame */
+test('illumination flares', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 1280, height: 720 });
+  const shots = [], at = async (fn, arg) => { await wp.run(fn, arg); shots.push((await wp.page.screenshot()).toString('base64')); };
+  await wp.boot({ query: '?hour=23.5&seed=11&spot=town&season=summer&transit=0&weather=clear&clouds=0&mode=tv&aa=0' });
+  await at(() => { CFG.illum = false; CFG.zoom = 60; __t.sim(8, { audio: true }); __t.render(); });
+  await at(() => { CFG.illum = true; ILLUM.next = 0; for (let i = 0; i < 200 && !ILLUM.list.length; i++) __t.sim(0.05, { audio: true }); const f = ILLUM.list[0]; f.c.set(CAM_TGT.x + 60, CAM_TGT.y + 60, CAM_TGT.z - 30); __t.sim(4, { audio: true }); __t.render(); });
+  await at(() => { __t.sim(20, { audio: true }); __t.render(); });
+  await at(() => { (SENSOR.manual = true, SENSOR).set('nv'); HUD.markModes(); updateEnvironment(); __t.sim(0.5, { audio: true }); __t.render(); });
+  await at(() => { (SENSOR.manual = true, SENSOR).set('wh'); HUD.markModes(); updateEnvironment(); SENSOR.nucT = 0; SENSOR.nucIn = 1e7; __t.sim(0.5, { audio: true }); __t.render(); });
+  await at(() => { (SENSOR.manual = true, SENSOR).set('tv'); HUD.markModes(); updateEnvironment(); const f = ILLUM.list[0] || ILLUM.list[ILLUM.list.length - 1]; const up = 70; f.c.set(CAM_TGT.x + Math.cos(camAz) * up, CAM_TGT.y + up, CAM_TGT.z + Math.sin(camAz) * up); __t.sim(0.1, { audio: true }); __t.render(); });
+  await sheet(wp, shots, 3, 'illum-flares.png');
+});

@@ -28,3 +28,22 @@ test('the laser is red and casts a red glow where it hits, by day too', async ({
   });
   expect(r.on, 'the laser fired').toBe(true); expect(r.beamRed).toBe(true); expect(r.glow).toBe(true); expect(r.red, 'a red light on the map at the hit').toBe(true);
 });
+
+test('illumination flares: at night in a fight only, over the sensor\'s point, lighting the map; no Math.random', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11&weather=clear&aa=0&transit=0' });
+  const r = await wp.run(() => {
+    const rnd = Math.random; let draws = 0;
+    __t.sim(30, { audio: true }); const day = ILLUM.pops;
+    CFG.fixedHour = 23.5; updateEnvironment(); __t.sim(1);
+    __t.sim(40, { audio: true });
+    const f = ILLUM.list[0], d = f ? Math.hypot(f.p.x - CAM_TGT.x, f.p.z - CAM_TGT.z) : -1, up = f ? f.p.y - groundH(f.p.x, f.p.z) : -1;
+    frameFx(); const A = LAMPS.aB.array; let lit = false; for (let i = 0; i < LAMPS.nb; i++) if (A[i * 4 + 2] > 1.5) lit = true;
+    // the flares' own step draws no Math.random
+    Math.random = () => { draws++; return rnd(); }; const n0 = draws; ILLUM.update(0.05); ILLUM.pop(); ILLUM.update(0.05); const mine = draws - n0; Math.random = rnd;
+    CFG.illum = false; ILLUM.clear(); __t.sim(30, { audio: true });
+    return { day, pops: ILLUM.pops, d, up, lit, mine, off: ILLUM.list.length };
+  });
+  expect(r.day, 'none by day').toBe(0); expect(r.pops, 'some at night').toBeGreaterThan(1);
+  expect(r.d).toBeLessThan(260); expect(r.up).toBeGreaterThan(10); expect(r.lit, 'its light on the map').toBe(true);
+  expect(r.mine).toBe(0); expect(r.off, 'none with the property off').toBe(0);
+});

@@ -298,6 +298,12 @@ const WE_PROPERTIES = {
   "type": "bool",
   "value": true
  },
+ "illum": {
+  "order": 35,
+  "text": "Illumination flares at night",
+  "type": "bool",
+  "value": true
+ },
  "seed": {
   "order": 40,
   "text": "Map seed (0 = a new map every start)",
