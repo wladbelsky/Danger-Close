@@ -548,6 +548,14 @@ The stages ended at 18: later changes are no longer numbered — each is a bulle
   AA bursts and missiles come. normal is all 1: the fight as before.
   Measured (seed 11, 2 min of the demo beat): enemies on the map 44 / 89 / 129, in the frame 3.3 / 5.2 / 13; a step (SwiftShader)
   1.26 ms at normal, 1.72 at chaos. Test: battle.spec.js.
+- **Trees, not balls**: a broadleaf crown is a core with 5–6 clumps of leaves round it and on top (`crownGeo`, faces turned down past the
+  45° look or inside the core left out: 330 triangles), their normals bent towards the crown's round; zoomed out under `CROWN_LOD`
+  5 px a metre the old single blob (`TERRAIN.lod` from `updateCamera`: only the instanced meshes' geometry swapped). `CROWN_MAT`'s
+  shader (`LEAF`, `LEAF_U.tLeaf`: a tiling texture of overlapping domes, `leafTex`) textures the leaves triplanar in the model's
+  space, offset per tree; its shadow (`CROWN_DEPTH`) has holes laid out across the sun's direction (`SUN_DIR`), the same for every
+  surface along a sunbeam: flecks of sun on the ground and in the crown, ragged shadow edges. Thermal: by day the sunlit clumps
+  warmer, by night the canopy warmer than the open ground (`LEAF.night`), what faces the sky coolest. Triangles in the frame at zoom
+  100: 0.36M -> 0.96M; the most (zoomed out) 1.45M -> 1.27M. Sheet: trees.png (preview.spec.js). Test: terrain.spec.js.
 - **Sensor effects** (`SENSOR_FX`, `SENSOR.update`, the post pass; property **Sensor effects**, `sensorFx`, `?sfx=0`): the lens out of
   focus for a moment after a zoom (`uBlur` from the zoom's rate, a ring of taps from a blurred mip); a saturated hot spot blooms along
   its row (white- / black-hot); night vision's automatic brightness control turns a bright frame down (the top mip's mean, eased over `abcT` 0.6 s of real time
@@ -614,7 +622,7 @@ The stages ended at 18: later changes are no longer numbered — each is a bulle
 | `js/helis.js` | helicopter models (FAB airframes, ×`HELI_SCALE` = 10): AH-64, UH-60, AH-1Z (ally), Mi-24, Ka-52, Mi-8 (enemy), all on wheels (the Mi-24's and Mi-8's bodies lofted round: `hull`, `hullAt`, `skin`); rotors named `rotor` / `rotor2` / `trotor`; `userData.nav`: their navigation lights; `userData.flares`: their flare dispensers |
 | `js/mapgen.js` | `MAP` (seeded heights and masks on a 4 m grid, built as a generator run in slices), `vnoise`, `groundH` (exactly the mesh's triangles), `groundN` |
 | `js/layout.js` | `LAYOUT`: outposts (`OP_W`×`OP_D` walled compounds beside a country road: parts, gate, inner drive, pad), lakes, the river, towns, the railway, roads (A* on a 16 m grid, profiles, carving into `MAP.h`), streets, building lots, the station, farms, tracks, fields; the occupancy grid `OCC` (2 m cells, `OCC_*` flags: `occAt`), `MAP.water` / `MAP.wl` (`waterAt`, `waterLevelAt`), the land-use canvas (fields as premultiplied rgb(coverage, row angle, crop)) |
-| `js/terrain.js` | `TERRAIN`: ground chunks (16×16 of 128 m), the ground material (mask + tiled detail in world space, `GROUND_PAL` per season), vegetation (one InstancedMesh per kind and chunk; roles fixed per seed, shapes per season) |
+| `js/terrain.js` | `TERRAIN`: ground chunks (16×16 of 128 m), the ground material (mask + tiled detail in world space, `GROUND_PAL` per season), vegetation (one InstancedMesh per kind and chunk; roles fixed per seed, shapes per season; broadleaf crowns of clumps with a leaf shader and dappled shadows, `CROWN_MAT`, `CROWN_DEPTH`, `TERRAIN.lod`) |
 | `js/structures.js` | `STRUCT`: water (lakes, river), road / rail ribbons draped on the carved ground (decal materials: no depth write, polygon offset, renderOrder), bridges, the station, buildings (`BUILDERS`) merged per town / farm |
 | `js/effects.js` | `Tracers`, `SpriteFX`, `Scorch`, `blast`, missiles in flight (`StepPool`, `Bodies`, `Plumes`, `missileFx`, `MISSILE_LOOK`), `flareStep` (a falling flare: the gunship's and the helicopters') |
 | `js/infantry.js` | `INF`: every soldier in two InstancedMeshes (bodies; legs swinging), instance colour = side; a soldier is its own HUD track |
@@ -633,7 +641,7 @@ The stages ended at 18: later changes are no longer numbered — each is a bulle
 | `project.json` | Wallpaper Engine: title, description, `preview.gif`, `supportsaudioprocessing`, the properties (orders by group: 1–9 sensor & HUD, 10–19 time & weather, 20–29 weapons `w_<id>`, 30–39 fight & music, 40–49 map & quality). `applyUserProperties` (main.js) handles each; the URL's test parameters win; a new seed reloads |
 
 ## Rules / conventions
-- **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`. Current: `v=130`.
+- **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`. Current: `v=131`.
 - Personal git identity in this repo (`wladbelsky`); remote `origin` = github.com/wladbelsky/Danger-Close. Commits and pushes: see the commit rule under "Plan".
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - Sim time is `T`; real time is `RT()`. No scrolling UI (WE does not pass the wheel).
@@ -654,7 +662,7 @@ The stages ended at 18: later changes are no longer numbered — each is a bulle
 
 ## Running & testing
 - Browser preview: `python -m http.server 8767` in this folder, URL params `?hour=22`, `?season=winter`, `?mode=wh`, `?zoom=150`, `?ts=N`.
-- Tests: `powershell -ExecutionPolicy Bypass -File tools/test.ps1 [file / -g pattern]` (Playwright in Docker, SwiftShader; `$env:SEED = N`). CI runs the same image on every push / PR (`.github/workflows/tests.yml`).
+- Tests: `powershell -ExecutionPolicy Bypass -File tools/test.ps1 [file / -g pattern]` (Playwright in Docker, SwiftShader; `$env:SEED = N`). CI runs the same image on every push to `main` and on every PR (`.github/workflows/tests.yml`; a branch without a PR is not tested); the `tests` check is required to merge into `main` (ruleset "protect main").
 - Review sheets: `powershell -ExecutionPolicy Bypass -File tools/test.ps1 -c tools/preview.config.js` → `test-results/*.png`, `terrain-metrics.json`. URL params also `?seed=N`, `?x=&z=` (view point), `?az=` (fixed camera azimuth, deg), `?spot=town` (start district by name), `?transit=N` (minutes between transits, 0 = never), `?weapons=all` or `g25,h105`, `?hud=0`, `?demo=124` (a synthetic beat: the fight in a browser; `&pause=0` without silent bars), `?auto=0` (no auto-switching), `?enemies=N` (%), `?intensity=calm` (calm / normal / chaos), `?weather=rain` (clear / rain / snow / fog / auto), `?clouds=N` (%), `?aa=0`.
 - Tests feed music with `wp.sim(sec, { audio: true })` (`pauses: true`: the demo's quiet part and silent bars; `spec: rt => array`: any spectrum, in-page only). `tests/music.spec.js`: units on the beat, pace vs damage, drops, AA on the beat, the tempo and the guns' rate. `tests/soak.spec.js`: five fights and silences with every weapon, weather, day and night and a new season; nothing may pile up.
 - **Performance on a real GPU** (Wallpaper Engine: Settings → General → CEF devtools port, e.g. 8080; open `http://localhost:8080`
