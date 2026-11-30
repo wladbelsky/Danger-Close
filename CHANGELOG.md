@@ -509,6 +509,13 @@ mechanism or the numbers it was measured at.
   kind in the frame (`BATTLE.prefOf`). The showroom lists the registry's models. No change in behaviour: three seeded fights
   (seeds 11 / 3 / 7, 200–240 s with music and its pauses, at night, all weapons) give the same units, positions, hit points,
   stats, mission cost and random stream, bit for bit.
+- The railgun in the frame is no longer grey boxes lit flat: rebuilt of rounded bars (`GUNS.bar`: a superellipse section with smooth
+  normals, so it shades round instead of one flat tone a face): the composite barrel, copper rails either side of a dark slot along
+  its top, bolted clamps, cooling lines, a flared muzzle shroud, a ribbed capacitor bank and feed cables. The two barrels stand
+  `GUN_ALONG` 0.75 m apart whatever the frame's shape (it was 0.3 of the frame's width: in a tall frame they nearly touched, in a
+  wide one metres apart); the outer muzzle at 0.64 of the half width, the pair pushed out so the inner one keeps `GUN_IN` 0.2 off
+  the middle; a frame taller than wide keeps the lens's width, not its height (`t / min(1, a)`), so both fit. Pulling them further
+  off and holding their size was tried and taken out (it looked worse, on a phone most).
 - **More allied vehicles**: js/armor-ally.js (loaded after helis.js) builds seven models from named parts: Stryker ICV (apc: hp 6,
   11 m/s, 6–9 troops, a .50 on a remote weapon station), JLTV (car: hp 4, 13 m/s), M-ATV (car: hp 5, 10 m/s, 3–4 troops, the
   gunner's protection kit), HEMTT gun truck (car: hp 4, 9 m/s, 10 m long, a ring mount over the cab; weight 0.5), M1A2 TUSK (tank:
