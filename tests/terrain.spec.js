@@ -58,6 +58,21 @@ test('only a few chunks and vegetation meshes are drawn', async ({ wp }) => {
   expect(r.shadow).toBeLessThan(70);
 });
 
+test('the crowns: clumps close in, one blob zoomed out (the geometry swapped, no new programs); textured leaves, dappled shadows', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11&season=summer' });
+  const r = await wp.run(() => {
+    const crowns = TERRAIN.veg.filter(v => v.material === CROWN_MAT), tris = () => crowns.reduce((s, v) => s + v.geometry.attributes.position.count / 3, 0) / crowns.length;
+    CFG.zoom = 100; updateCamera(); __t.render(); const hi = tris(), lo0 = TERRAIN.lo, p0 = renderer.info.programs.length;
+    CFG.zoom = 30; updateCamera(); __t.render(); const lo = tris(), lo1 = TERRAIN.lo, p1 = renderer.info.programs.length;
+    CFG.zoom = 100; updateCamera();
+    return { hi, lo, lo0, lo1, p0, p1, depth: crowns.every(v => v.customDepthMaterial === CROWN_DEPTH), leaf: !!LEAF_U.tLeaf.value, attr: crowns.every(v => v.geometry.attributes.leaf) };
+  });
+  expect(r.lo0).toBe(false); expect(r.lo1).toBe(true);
+  expect(r.hi).toBeGreaterThan(r.lo * 2.5); expect(r.hi).toBeLessThan(400);
+  expect(r.p1, 'no program compiled for the swap').toBe(r.p0);
+  expect(r.depth && r.leaf && r.attr).toBe(true);
+});
+
 test('every kind of vegetation goes through the sensor in every season', async ({ wp }) => {
   await wp.boot({ query: '?hour=12&seed=5' });
   for (const season of ['spring', 'summer', 'autumn', 'winter']) {

@@ -548,6 +548,14 @@ The stages ended at 18: later changes are no longer numbered — each is a bulle
   AA bursts and missiles come. normal is all 1: the fight as before.
   Measured (seed 11, 2 min of the demo beat): enemies on the map 44 / 89 / 129, in the frame 3.3 / 5.2 / 13; a step (SwiftShader)
   1.26 ms at normal, 1.72 at chaos. Test: battle.spec.js.
+- **Trees, not balls**: a broadleaf crown is a core with 5–6 clumps of leaves round it and on top (`crownGeo`, faces turned down past the
+  45° look or inside the core left out: 330 triangles), their normals bent towards the crown's round; zoomed out under `CROWN_LOD`
+  5 px a metre the old single blob (`TERRAIN.lod` from `updateCamera`: only the instanced meshes' geometry swapped). `CROWN_MAT`'s
+  shader (`LEAF`, `LEAF_U.tLeaf`: a tiling texture of overlapping domes, `leafTex`) textures the leaves triplanar in the model's
+  space, offset per tree; its shadow (`CROWN_DEPTH`) has holes laid out across the sun's direction (`SUN_DIR`), the same for every
+  surface along a sunbeam: flecks of sun on the ground and in the crown, ragged shadow edges. Thermal: by day the sunlit clumps
+  warmer, by night the canopy warmer than the open ground (`LEAF.night`), what faces the sky coolest. Triangles in the frame at zoom
+  100: 0.36M -> 0.96M; the most (zoomed out) 1.45M -> 1.27M. Sheet: trees.png (preview.spec.js). Test: terrain.spec.js.
 ## Design
 - **Camera**: a slow left orbit over a district, a transit to another every few minutes in silence, slewing onto enemies in
   combat; in a fight it works one zone and leaves it only in a quiet part of the music (`ZONE`), the enemy coming to it. Per-weapon zoom. Always looking down: no sky in frame.
@@ -600,7 +608,7 @@ The stages ended at 18: later changes are no longer numbered — each is a bulle
 | `js/helis.js` | helicopter models (FAB airframes, ×`HELI_SCALE` = 10): AH-64, UH-60, AH-1Z (ally), Mi-24, Ka-52, Mi-8 (enemy), all on wheels (the Mi-24's and Mi-8's bodies lofted round: `hull`, `hullAt`, `skin`); rotors named `rotor` / `rotor2` / `trotor`; `userData.nav`: their navigation lights; `userData.flares`: their flare dispensers |
 | `js/mapgen.js` | `MAP` (seeded heights and masks on a 4 m grid, built as a generator run in slices), `vnoise`, `groundH` (exactly the mesh's triangles), `groundN` |
 | `js/layout.js` | `LAYOUT`: outposts (`OP_W`×`OP_D` walled compounds beside a country road: parts, gate, inner drive, pad), lakes, the river, towns, the railway, roads (A* on a 16 m grid, profiles, carving into `MAP.h`), streets, building lots, the station, farms, tracks, fields; the occupancy grid `OCC` (2 m cells, `OCC_*` flags: `occAt`), `MAP.water` / `MAP.wl` (`waterAt`, `waterLevelAt`), the land-use canvas (fields as premultiplied rgb(coverage, row angle, crop)) |
-| `js/terrain.js` | `TERRAIN`: ground chunks (16×16 of 128 m), the ground material (mask + tiled detail in world space, `GROUND_PAL` per season), vegetation (one InstancedMesh per kind and chunk; roles fixed per seed, shapes per season) |
+| `js/terrain.js` | `TERRAIN`: ground chunks (16×16 of 128 m), the ground material (mask + tiled detail in world space, `GROUND_PAL` per season), vegetation (one InstancedMesh per kind and chunk; roles fixed per seed, shapes per season; broadleaf crowns of clumps with a leaf shader and dappled shadows, `CROWN_MAT`, `CROWN_DEPTH`, `TERRAIN.lod`) |
 | `js/structures.js` | `STRUCT`: water (lakes, river), road / rail ribbons draped on the carved ground (decal materials: no depth write, polygon offset, renderOrder), bridges, the station, buildings (`BUILDERS`) merged per town / farm |
 | `js/effects.js` | `Tracers`, `SpriteFX`, `Scorch`, `blast`, missiles in flight (`StepPool`, `Bodies`, `Plumes`, `missileFx`, `MISSILE_LOOK`), `flareStep` (a falling flare: the gunship's and the helicopters') |
 | `js/infantry.js` | `INF`: every soldier in two InstancedMeshes (bodies; legs swinging), instance colour = side; a soldier is its own HUD track |
@@ -619,7 +627,7 @@ The stages ended at 18: later changes are no longer numbered — each is a bulle
 | `project.json` | Wallpaper Engine: title, description, `preview.gif`, `supportsaudioprocessing`, the properties (orders by group: 1–9 sensor & HUD, 10–19 time & weather, 20–29 weapons `w_<id>`, 30–39 fight & music, 40–49 map & quality). `applyUserProperties` (main.js) handles each; the URL's test parameters win; a new seed reloads |
 
 ## Rules / conventions
-- **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`. Current: `v=127`.
+- **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`. Current: `v=128`.
 - Personal git identity in this repo (`wladbelsky`); remote `origin` = github.com/wladbelsky/Danger-Close. Commits and pushes: see the commit rule under "Plan".
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - Sim time is `T`; real time is `RT()`. No scrolling UI (WE does not pass the wheel).
