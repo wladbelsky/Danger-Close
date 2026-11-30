@@ -570,9 +570,23 @@ mechanism or the numbers it was measured at.
   its own that holds (`DAMAGED.immobile`; the others drive round it), it fights on. A helicopter trails smoke, then black smoke
   and fire. Draws on `DMG_RNG`. Test: tests/damage.spec.js.
 - The gun barrels are drawn once under the splash with everything shown (`GUNS.first` from finishInit): their buffers were uploaded at a gun's first selection (a hitch then, and the soak test's geometry count rose by their 19 when the 105 mm came up only after its first snapshot). v=139.
+- **More allied vehicles**: js/armor-ally.js (loaded after helis.js) builds seven models from named parts: Stryker ICV (apc: hp 6,
+  11 m/s, 4–6 troops as the Bradley, a .50 on a remote weapon station), JLTV (car: hp 4, 13 m/s), M-ATV (car: hp 5, 10 m/s, 3–4 troops, the
+  gunner's protection kit), HEMTT gun truck (car: hp 4, 9 m/s, 10 m long, a ring mount over the cab; weight 0.5), M1A2 TUSK (tank:
+  hp 15, an RPG does 3.5; weight 0.7; `abramsParts` split out of `buildAbrams`), and, as models only (weight 0), M88 (tank) and
+  M-SHORAD (apc). Sizes in the model test: JLTV / M-ATV 5.5–6.8 m, HEMTT 9.5–11 m.
+  Triangles: Stryker 1916, M-SHORAD 1460, JLTV 824, M-ATV 1004, HEMTT 1544, TUSK 2552, M88 1152.
+  The allies' variants are drawn from `ALLY_VARIANT_RNG`, the enemy's stay on `VARIANT_RNG` (a new allied model shifts none of the
+  enemy's draws). The Stryker's and the JLTV's remote weapon station is a `turret` (it trains onto its target) holding the `mg`;
+  the Stryker has `mg: false` (its .50 is its gun). The bail-out test zeroes the troops of every unit (the M-ATV, a car, carries some).
+  The machine-gun test places an Abrams and a Bradley by name; the flare test counts only a flare's sparks (`flareStep` in the stack),
+  not a blast's from the fight round it. v=140.
+- A vehicle at speed with one standing ahead of it is not `boxed` in yet (`SCAT_BREAK.boxV` 3 m/s): it broke off from where it was, as one
+  standing would, at 9 m/s (a 72° turn in a step, the weave test's 224 m/s² sideways); it breaks off from where it can turn
+  (`ahead`), and once braked behind the other it breaks off again (`rescat`). v=141.
 - **Troops in by helicopter** (js/insert.js, `INSERT`, `INSERT_CFG`). The UH-60 and the Mi-8 carry 6–8 soldiers (`spec.cargo`,
   `Heli.cargo`). In a fight, not in a quiet part, once in 30–50 s a side (12–25 s after arming at first) a transport on its round is
   sent to a landing zone (`INSERT.pick`: open, level ground off the roads 70–130 m from one of the other side's units by the frame,
   none of theirs within 55 m): in fast, slowing over the last 140 m, down onto its wheels with dust under the rotor, its soldiers
   out by both side doors one every 0.45 s into a squad that patrols round, 1.5 s, then up and on its round empty (`Heli.lz`,
-  `INSERT.step` from `Heli.update`). An ally's fills up on its pad. Draws on `INS_RNG`. Test: tests/insert.spec.js.
+  `INSERT.step` from `Heli.update`). An ally's fills up on its pad. Draws on `INS_RNG`. Test: tests/insert.spec.js. v=142.

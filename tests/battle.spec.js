@@ -189,9 +189,9 @@ test('APCs let their infantry out by the rear door near the enemy; a knocked-out
       if (i % 20 === 0) for (const sd of INF.list) { const p = sd.position, w = waterAt(p.x, p.z); if (w === 1 || w === 2 || (occAt(p.x, p.z) & (OCC_WATER | OCC_BUILD))) bad++; }
     }
     // an APC with its infantry aboard knocked out in the fight
-    for (const u of UNITS) if (u.kind === 'apc') u.troops = 0; __t.sim(1.2, { audio: true });   // (another knocked out just before still had its crew getting out, up to 1 s on: let them out first)
+    for (const u of UNITS) if (u.troops) u.troops = 0; __t.sim(1.2, { audio: true });   // (another knocked out just before still had its crew getting out, up to 1 s on: let them out first)
     const v = UNITS.find(u => u.kind === 'apc' && u.alive && !u.retreat && BATTLE.cols.some(E => E.col === u.col)); let bailed = -1;   // (picked after that: one picked before may have died meanwhile)
-    if (v) { for (const u of UNITS) if (u.kind === 'apc' && u !== v) u.troops = 0; v.troops = 5; const b0 = BATTLE.stat.bailed; hurt(v, 99); __t.sim(1.5, { audio: true }); bailed = BATTLE.stat.bailed - b0; }   // (its own crew only: another APC dying meanwhile has nobody aboard; counted as they get out, so one shot dead at once still counts)
+    if (v) { for (const u of UNITS) if (u.troops && u !== v) u.troops = 0; v.troops = 5; const b0 = BATTLE.stat.bailed; hurt(v, 99); __t.sim(1.5, { audio: true }); bailed = BATTLE.stat.bailed - b0; }   // (its own crew only: another APC or a car with troops, the M-ATV, dying meanwhile has nobody aboard; counted as they get out, so one shot dead at once still counts)
     const { dismounts, outOf, doorMax } = BATTLE.stat;
     return { dismounts, outOf, doorMax, bad, bailed, sides: [...sides] };
   });
@@ -264,7 +264,7 @@ test('a vehicle firing up at the aircraft raises its roof machine gun and the tr
     for (let i = 0; i < 10 && BATTLE.missiles.length; i++) { __t.sim(0.05, { audio: true }); steps++; bodies += FX.bodies.mesh.count; }
     let plumes = 0; for (let i = 0; i < 4 && BATTLE.missiles.length; i++) { __t.sim(0.05, { audio: true }); plumes += FX.plumes.mesh.count; }
     out.missile = { steps, bodies, plumes };
-    for (const m of BATTLE.missiles.splice(0)) {} AA.sams.length = 0; AA.flares.length = 0; AA.bursts.length = 0; AA.drop(6); let fb = 0, fp = 0, sparks = 0; const sp = FX.tracers.spawn; FX.tracers.spawn = function () { sparks++; return sp.apply(this, arguments); };
+    for (const m of BATTLE.missiles.splice(0)) {} AA.sams.length = 0; AA.flares.length = 0; AA.bursts.length = 0; AA.drop(6); let fb = 0, fp = 0, sparks = 0; const sp = FX.tracers.spawn; FX.tracers.spawn = function () { if (/flareStep/.test(new Error().stack)) sparks++; return sp.apply(this, arguments); };   // (a flare's sparks only: a blast of the fight round it sheds sparks of its own)
     for (let i = 0; i < 20; i++) { __t.sim(0.05); fb += FX.bodies.mesh.count; fp += FX.plumes.mesh.count; }
     FX.tracers.spawn = sp; out.flareBodies = fb; out.flarePlumes = fp; out.flareSparks = sparks;
     return out;
@@ -351,7 +351,7 @@ test('a long fight keeps the enemy in the frame: their squads follow the point o
   });
   console.log(JSON.stringify(r));
   expect(r.back, 'squads sent on round the new point').toBeGreaterThan(0);
-  expect(r.staleMax, 'looks in a row with a squad of theirs left far off and out of sight (it is taken away at the next feed, 0.5 s on)').toBeLessThanOrEqual(1);
+  expect(r.staleMax, 'looks in a row with a squad of theirs left far off and out of sight (it is taken away at the next feed, 0.5 s on; one scattering from a hit then waits for the next)').toBeLessThanOrEqual(2);
   expect(r.empty, 'share of the time with no enemy in the frame (was 0.10–0.14)').toBeLessThan(0.2);
   expect(r.maxEn, 'enemies on the map at most (FEED.max and what the waves add)').toBeLessThanOrEqual(r.cap * 1.25);
   expect(r.seenIn, 'nobody appears in sight').toBe(0);
@@ -908,7 +908,7 @@ test('tanks and APCs fire their machine guns at infantry, loosely', async ({ wp 
     for (const u of UNITS.slice()) if (u instanceof Vehicle) u.remove(); for (const q of BATTLE.squads.slice()) for (const s of q.m.slice()) s.remove(); BATTLE.squads.length = 0;
     BATTLE.nextWave = BATTLE.nextFeed = BATTLE.nextSquad = BATTLE.nextField = BATTLE.nextQrf = BATTLE.nextAsq = BATTLE.nextAllyFeed = BATTLE.nextAllyCol = BATTLE.nextHeli = 1e9; BATTLE.feed = () => {}; CFG.fire = 0;
     const C = CAM_TGT.clone(), put = (kind, dx) => { const v = new Vehicle(kind, 'ally'); v.obj.position.set(C.x + dx, 0, C.z); v.obj.position.y = groundH(v.obj.position.x, v.obj.position.z); v.path = new Path([{ x: v.pos.x, z: v.pos.z, y: NaN, hw: 0 }, { x: v.pos.x + 1, z: v.pos.z, y: NaN, hw: 0 }]); v.troops = 0; v.hp = 1e9; return v; };
-    const tank = put('tank', 0), apc = put('apc', 8);
+    const tank = put('abrams', 0), apc = put('bradley', 8);   // (by name: an allied tank or APC drawn may be a TUSK or a Stryker)
     let q = null; for (let t = 0; t < 30 && !q; t++) { const a = t * 0.7, x = C.x + Math.cos(a) * 60, z = C.z + Math.sin(a) * 60; if (walkable(x, z, x, z)) { const loop = patrolLoop(C.x, C.z, ...ALLY_LOOP, [x, z]); if (loop.length > 2) q = new Squad('enemy', 6, x, z, loop); } }
     BATTLE.squads.push(q); for (const s of q.m) { s.hp = 1e9; s.at = false; }
     const spawn0 = FX.tracers.spawn, m = new THREE.Vector3(); let fromMg = 0, fromCoax = 0, turned = 0, aimed = 0;
