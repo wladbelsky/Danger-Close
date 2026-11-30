@@ -635,3 +635,5 @@ mechanism or the numbers it was measured at.
   at 2.8. Test: tests/craters.spec.js; sheet: `road-craters.png` (tools/preview.spec.js). v=147.
 - The air defence fires from further off: `AA_SRC.r` 350 m round the sensor's point (was 230), so a Shilka or a ZU-23-2 near the
   frame's edge fires up at the aircraft too (a Shilka was seen in the frame and silent). v=148.
+- A roaming squad of the enemy's far off and out of sight is taken away from 10 m short of `FEED.r + FEED.gone` (`roamStep`): the
+  sensor's point drifts between two feeds, and one hovering at the limit was missed three looks running. v=148.

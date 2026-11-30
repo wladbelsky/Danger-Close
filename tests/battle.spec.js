@@ -942,7 +942,7 @@ test('the Grad halts, lays its pack on the allies and fires a ripple on the beat
   const r = await wp.run(() => {
     CFG.fire = 0;   // (the gunship holds its fire: it would go for the Grad first)
     const x = CAM_TGT.x, z = CAM_TGT.z, v = new Vehicle('grad', 'enemy');
-    v.path = new Path([{ x: x - 20, z, y: NaN, hw: 0 }, { x: x + 20, z, y: NaN, hw: 0 }]); v.s = 20; v.pose(0.05, true);
+    v.path = new Path([{ x: x - 20, z, y: NaN, hw: 0 }, { x: x + 20, z, y: NaN, hw: 0 }]); v.s = 20; v.pose(0.05, true); v.hp = 1e6;   // (the allies round the point would knock it out mid-ripple)
     let a = null; for (let i = 0; i < 40 && !a; i++) { const ang = i * 0.7, d = 280, ax = x + Math.cos(ang) * d, az = z + Math.sin(ang) * d; if (walkable(ax, az, ax, az)) a = [ax, az]; }
     const t = new Vehicle('abrams', 'ally'); t.path = new Path([{ x: a[0] - 10, z: a[1], y: NaN, hw: 0 }, { x: a[0] + 10, z: a[1], y: NaN, hw: 0 }]); t.s = 10; t.pose(0.05, true); t.hp = 1e6;
     for (const o of UNITS) if (o.side === 'ally' && o !== t && Math.hypot(o.pos.x - v.pos.x, o.pos.z - v.pos.z) < 470) o.pos.y += 0;   // (others may be in reach too: the pick goes where they are thickest)
