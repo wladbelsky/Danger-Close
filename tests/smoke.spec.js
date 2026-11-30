@@ -40,3 +40,15 @@ test('a tank fires its smoke grenades at a missile: a white cloud that hides it 
   expect(Math.abs(r.wh1 - r.whBare), 'hardly anything in thermal').toBeLessThan(0.04);
   expect(r.left, 'all gone').toBe(0); expect(r.live).toBe(0); expect(r.after).toBe(false);
 });
+
+test('the smoke property turns the screens off', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11&transit=0&smoke=0' });
+  await wp.sim(1);
+  const r = await wp.run(() => {
+    const x = CAM_TGT.x + 20, z = CAM_TGT.z, v = new Vehicle('t90', 'enemy'); v.obj.position.set(x, groundH(x, z), z); v.spec = Object.assign({}, v.spec, { smoke: 1 });
+    SCREEN.threat(v); const q = SCREEN.queue.length; SCREEN.pop(v); __t.sim(2); const out = { q, cfg: CFG.smoke, nades: SCREEN.stat.nades, clouds: SCREEN.clouds.length };
+    window.wallpaperPropertyListener.applyUserProperties({ smoke: { value: true } }); SCREEN.threat(v); out.on = SCREEN.queue.length; v.remove(); return out;
+  });
+  expect(r.cfg).toBe(false); expect(r.q).toBe(0); expect(r.nades).toBe(0); expect(r.clouds).toBe(0);
+  expect(r.on, 'the URL wins over the property').toBe(0);
+});

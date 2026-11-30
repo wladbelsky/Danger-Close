@@ -6,7 +6,7 @@
    `life` s; the column halts `hold` s in it (Column.update: holdT). Through the TV or night sensor a cloud hides what is in it or behind
    it on the line to the aircraft: the gunship does not pick it (BATTLE.canHit), its HUD box goes, the other side's fire at it rarely
    hits (`acc`, any sensor: theirs are on the ground). The thermal sensor sees through it: the cloud is cold and thin there (FX.screen's
-   ir). Decisions and looks draw on a stream of their own (SMOKE_RNG): Math.random's sequence is not shifted by a screen. */
+   ir). Off with the `smoke` property (CFG.smoke): no new screens. Decisions and looks draw on a stream of their own (SMOKE_RNG): Math.random's sequence is not shifted by a screen. */
 const SMOKE = { reload: 90, again: 4, hitK: 0.5, late: 0.7, delay: [0.15, 0.4], gap: 0.07, r: [6, 13], fan: 1.6, fly: 0.75, up: 6, grow: 2.5,
   life: [24, 32], puffs: 5, s: [3, 4.5], S: [12, 17], R: 10, hold: [5, 8], acc: 0.3, near: 400, drift: 0.55, drag: 0.12, look: [1.5, 5] };
 const SMOKE_RNG = mulberry32(0x5c4ee7), smRand = (a, b) => a + (b - a) * SMOKE_RNG();
@@ -15,7 +15,7 @@ const SCREEN = {
   nades: [], clouds: [], queue: [], stat: { pops: 0, nades: 0, threats: 0 },
   /* a threat to u (k: on the chance): its grenades on the next beat, if it has a load; a no now is thought over again `again` s on */
   threat(u, k = 1) {
-    const p = u.spec && u.spec.smoke; if (!p || !u.alive || u.dead || !u.turret || !u.turret.userData.smokers || T < (u.smokeT || 0)) return;
+    const p = u.spec && u.spec.smoke; if (!p || !CFG.smoke || !u.alive || u.dead || !u.turret || !u.turret.userData.smokers || T < (u.smokeT || 0)) return;
     if (!VIEW.near(u.pos, SMOKE.near)) return;   // (far from the frame: kept for later)
     this.stat.threats++;
     if (SMOKE_RNG() >= p * k) { u.smokeT = T + SMOKE.again; return; }
@@ -25,7 +25,7 @@ const SCREEN = {
   onBeat() { for (let i = this.queue.length - 1; i >= 0; i--) if (T >= this.queue[i].at) this.pop(this.queue.splice(i, 1)[0].u); },
   /* every grenade of u's launchers, one `gap` s after the other, fanned over the front of its turret */
   pop(u) {
-    const S = u.turret && u.turret.userData.smokers; if (!S || !u.alive || u.dead) return;
+    const S = u.turret && u.turret.userData.smokers; if (!S || !CFG.smoke || !u.alive || u.dead) return;
     u.obj.updateMatrixWorld(true); this.stat.pops++; u.holdT = T + smRand(...SMOKE.hold);
     const b = u.yaw - u.turret.rotation.y, side = { '-1': 0, 1: 0 };   // (b: where its gun points; local +z is to its left: the heading + 90°)
     for (const q of S) side[q[3]]++;

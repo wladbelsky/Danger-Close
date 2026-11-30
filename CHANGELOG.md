@@ -515,5 +515,5 @@ mechanism or the numbers it was measured at.
   white clouds that grow, drift and thin out in 24–32 s (`FX.screen`, a pool of its own; SpriteFX's new `ir`: its opacity on the
   thermal sensor, 0.1 here). The column halts in it (`holdT`). Through the TV / night sensor what is behind a cloud on the line to
   the aircraft is `screened`: no target for the gunship (`canHit`), no HUD box; in thermal it is seen. The other side's fire at a
-  screened unit hits ×0.3 as often. Its decisions and looks draw on `SMOKE_RNG`, not Math.random. `spec.smoke`: tank 0.8, APC 0.6.
+  screened unit hits ×0.3 as often. Off with the `smoke` property (`CFG.smoke`, `?smoke=0`). Its decisions and looks draw on `SMOKE_RNG`, not Math.random. `spec.smoke`: tank 0.8, APC 0.6.
   Test: tests/smoke.spec.js.
