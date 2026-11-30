@@ -404,7 +404,7 @@ const BATTLE = {
   slow() { return AUD.bpm > 0 && AUD.bpm < FEED.slow && AUD.tempo < 0.05 && T - this.armT > 8; },
   /* keeps the next group coming in round the sensor's point (FEED); true while slow music has its break */
   feed(k) {
-    if (T < this.feedT) return T < this.breakUntil; this.feedT = T + 0.5;
+    if (T < this.feedT) return T < this.breakUntil; this.feedT = T + 0.499;   // (0.499: every tenth step, not the eleventh as T's sum of steps rounds)
     const F = FEED, C = CAM_TGT, en = ARMS.enabled(); let n = 0, nf = 0, all = 0, allG = 0, ev = false;
     let an = 0, av = false, ain = 0;
     for (const u of UNITS) {
