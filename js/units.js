@@ -467,7 +467,7 @@ class Heli {
       if (p.y <= groundH(p.x, p.z) + 0.8) { p.y = groundH(p.x, p.z) + 0.3; this.obj.position.copy(p); this.obj.rotation.set(rand(-0.3, 0.3), -this.yaw, rand(-0.25, 0.25), 'YZX'); blast(p, 2.4); if (waterAt(p.x, p.z)) scene.remove(this.obj); else WRECKS.add(this.obj, 1.8); this.out = true; return; }
       this.pose(dt); return;
     }
-    if (this.lz && this.state === 'fly' && INSERT.step(this, dt)) { if (this.lz && this.lz.phase !== 'unload') this.spin = Math.min(26, this.spin + dt * 6); this.pose(dt); return; }   // (on its way to land its soldiers, on the ground, lifting off)
+    if (this.lz && this.state === 'fly' && INSERT.step(this, dt)) { const ph = this.lz && this.lz.phase; if (ph === 'wait') this.spin = Math.max(9, this.spin - dt * 4); else if (ph && ph !== 'unload') this.spin = Math.min(26, this.spin + dt * 6); this.pose(dt); return; }   // (wait: idling on the ground, a patrol out: js/peace.js)   // (on its way to land its soldiers, on the ground, lifting off)
     if (this.state === 'leave') {                                      // flying off the map: taken away once out of sight
       if (!this.wps.length) { const d = Math.hypot(p.x - CAM_TGT.x, p.z - CAM_TGT.z) || 1; this.wps = [[p.x + (p.x - CAM_TGT.x) / d * 3000, p.z + (p.z - CAM_TGT.z) / d * 3000]]; }
       if (!VIEW.onScreen(p, 0.3)) { BATTLE.seen('out', p); this.remove(); return; }

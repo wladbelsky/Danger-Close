@@ -623,3 +623,11 @@ mechanism or the numbers it was measured at.
   soot, more on the deck and up high; the wreck's heat by stage, `WRECK_HEAT`; program `'livery-burnt'` warmed under the splash).
   Glass, lamps and other parts outside the livery still go to `WRECK_MATS`, as do all wrecks with `?livery=0`. Asked for because the M88
   seemed to tow a lump of coal. v=146.
+- Quiet time livelier (js/peace.js, `PEACE`, `PEACE_CFG`): in silence (no music, no enemy left) supply convoys run between the outposts
+  and out to roads' ends at the map's edge (an escort, 1–3 HEMTTs / fuelers, an escort; of the ways drawn, the one passing nearest
+  the sensor's point; out of sight in and out); every outpost's pad has a HEMTT fueler (new model `buildHEMTTFuel`, variant `fueler`,
+  weight 0) and a crew of three who walk out to the helicopter once its rotor stops, one holding a hose from the reel at its fuel
+  point; an allied transport on its round drops a patrol in the frame, idles (`lz.peace`, phases `wait` / `board` in js/insert.js,
+  the rotor at 9) while the squad walks a loop, takes it back aboard at its doors and lifts off; IR strobes blink on the allies'
+  soldiers and vehicles at night, seen only in night vision (a pool's gain 0 in the other modes). Its own random stream
+  (`PC_RNG`, `pcOwn`): the fights' scenarios are unchanged. `?peace=0` without. tests/peace.spec.js. v=147.

@@ -1,7 +1,7 @@
 const { test, expect } = require('./support/harness');
 
 test('headlights and navigation lights only at night; only some windows are lit', async ({ wp }) => {
-  await wp.boot({ query: '?hour=12&seed=11&weather=clear&transit=0' });
+  await wp.boot({ query: '?hour=12&seed=11&weather=clear&transit=0&peace=0' });   // (no supply convoy: one far off the map of light has no lamps on it, yet moves)
   const r = await wp.run(() => {
     for (const P of ALLIES.posts) P.timer = 0; for (const h of ALLIES.helis) h.timer = 0;
     __t.sim(60);
