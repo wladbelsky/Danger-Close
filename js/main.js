@@ -155,7 +155,7 @@ function finishInit() {
     if (ready) return;
     renderer.setRenderTarget(null);
     const cull = []; scene.traverse(o => { if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } });
-    if (CFG.shadows) fitShadow(); SENSOR.render();
+    if (CFG.shadows) fitShadow(); SENSOR.render(); GUNS.first();
     for (const o of cull) o.frustumCulled = true;
     for (const o of hid) o.visible = false;
     ready = true;

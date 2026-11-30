@@ -553,3 +553,4 @@ mechanism or the numbers it was measured at.
   (`spec.stuck`: tank and Bradley 1, BTR 0.5, car 0.4; × `DAMAGE.stuck` 0.45): `stuck`, taken out of its column into a column of
   its own that holds (`DAMAGED.immobile`; the others drive round it), it fights on. A helicopter trails smoke, then black smoke
   and fire. Draws on `DMG_RNG`. Test: tests/damage.spec.js.
+- The gun barrels are drawn once under the splash with everything shown (`GUNS.first` from finishInit): their buffers were uploaded at a gun's first selection (a hitch then, and the soak test's geometry count rose by their 19 when the 105 mm came up only after its first snapshot). v=138.
