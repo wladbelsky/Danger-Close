@@ -274,7 +274,7 @@ const WE_PROPERTIES = {
   "order": 32,
   "text": "Intensity",
   "type": "combo",
-  "value": "chaos",
+  "value": "normal",
   "options": [
    {
     "label": "Calm (fewer enemies, lighter on the PC)",

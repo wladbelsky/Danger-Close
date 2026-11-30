@@ -948,11 +948,12 @@ test('the intensity preset: calm brings fewer enemies, chaos more, normal is unc
   test.setTimeout(600000);
   await wp.boot({ query: '?hour=12&seed=11&transit=0' });
   const r = await wp.run(() => {
-    const L = window.wallpaperPropertyListener, out = { same: JSON.stringify(INTENSITY.normal) === JSON.stringify({ foes: 1, feed: 1, heli: 1, aa: 1 }), def: WE_PROPERTIES.intensity.value, url: CFG.intensity };
-    L.applyUserProperties({ intensity: { value: 'calm' } }); out.won = CFG.intensity;   // (the URL's intensity=normal, from the harness, wins)
+    const L = window.wallpaperPropertyListener, out = { same: JSON.stringify(INTENSITY.normal) === JSON.stringify({ foes: 1, feed: 1, heli: 1, aa: 1 }), def: WE_PROPERTIES.intensity.value, cfg: CFG.intensity };
+    L.applyUserProperties({ intensity: { value: 'chaos' } }); out.set = CFG.intensity;
+    L.applyUserProperties({ intensity: { value: 'normal' } });
     return out;
   });
-  expect(r.same, 'normal changes nothing').toBe(true); expect(r.def, 'chaos by default').toBe('chaos'); expect(r.url).toBe('normal'); expect(r.won).toBe('normal');
+  expect(r.same, 'normal changes nothing').toBe(true); expect(r.def, 'normal by default').toBe('normal'); expect(r.cfg).toBe('normal'); expect(r.set, 'applied at once').toBe('chaos');
   const run = async mode => {
     await wp.boot({ query: `?hour=12&seed=11&transit=0&intensity=${mode}` });
     await wp.sim(20, { audio: true });

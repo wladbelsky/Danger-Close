@@ -40,7 +40,7 @@ const CFG = {
   transitMin: 4,      // minutes between transits to another district (in silence)
   fire: 100,          // how often the gunship fires on a fitting beat, %
   enemies: 100,       // how many enemies come, %
-  intensity: 'chaos', // the fight's intensity preset: calm / normal / chaos (INTENSITY)
+  intensity: 'normal', // the fight's intensity preset: calm / normal / chaos (INTENSITY)
   weather: 'auto',    // auto (drawn for the season every few minutes) / clear / rain / snow / fog
   clouds: 35,         // cloud cover under the aircraft, %
   aa: true,           // enemy anti-aircraft fire and the flares in reply (looks only)
@@ -51,7 +51,7 @@ const CFG = {
 
 /* the intensity preset (property `intensity`, ?intensity=): one setting over several: `foes` × the enemy's share (how many come and
    how often: columns, squads, field fights, the feed's caps), `feed` × how many the feed keeps by the frame (FEED.want), `heli` × the
-   enemy's helicopters (how many and how often), `aa` × how often the anti-aircraft fire comes up. normal is all 1 (as before it; the tests run at normal: tests/support/harness.js); chaos is the default.
+   enemy's helicopters (how many and how often), `aa` × how often the anti-aircraft fire comes up. normal is all 1 (as before it) and the default.
    calm also spares the CPU: fewer units, a cheaper step. */
 const INTENSITY = {
   calm:   { foes: 0.6, feed: 0.55, heli: 0.5, aa: 0.5 },

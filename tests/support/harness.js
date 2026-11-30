@@ -27,8 +27,6 @@ function initScript({ seed, we }) {
   if (we) window.wallpaperRegisterAudioListener = cb => { window.__audio = cb; };
 }
 
-/* the tests run the fight at the normal intensity (the wallpaper's default is chaos) unless a query names one */
-const withIntensity = q => /[?&]intensity=/.test(q) ? q : q + (q.includes('?') ? '&' : '?') + 'intensity=normal';
 class Wallpaper {
   constructor(page, errors) { this.page = page; this.errors = errors; this.installed = false; }
   /* load the wallpaper; query e.g. '?hour=0' */
@@ -40,7 +38,7 @@ class Wallpaper {
       await this.page.addInitScript({ path: INPAGE });
       this.installed = true;
     }
-    await this.page.goto('/index.html' + withIntensity(query));
+    await this.page.goto('/index.html' + query);
     await this.waitReady();
     await this.page.evaluate((splash) => { __t.setup(); const sp = document.getElementById('splash'); if (!splash && sp) sp.style.display = 'none'; }, splash);
     return this;
@@ -54,7 +52,7 @@ class Wallpaper {
   }
   /* load another URL in the same page (e.g. another seed) */
   async goto(query) {
-    await this.page.goto('/index.html' + withIntensity(query));
+    await this.page.goto('/index.html' + query);
     await this.waitReady();
     await this.page.evaluate(() => { __t.setup(); const sp = document.getElementById('splash'); if (sp) sp.style.display = 'none'; });
   }
