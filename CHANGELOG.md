@@ -556,3 +556,7 @@ mechanism or the numbers it was measured at.
   from `VARIANT_RNG` (a stream of its own) and takes `w: 0` as never; `fire: null` is no gun, and `BATTLE.think` lets such a
   vehicle still find the enemy within `NO_GUN.range` and dismount. The roles (the Shilka and the ZU-23s as the only AA, the
   mortar's arc, the BMP-2's missile) are still to come: for now each fights as its kind.
+- Battle tests after the smoke screens: `BATTLE.spread` starts its `placed` from the spots other columns are on their way to or hold
+  (`spotQ`, as in the allied vehicles' branch). `VARIANT_RNG` starts at 1 under the tests (was 0x7a51): with that draw seed 11's traffic
+  test had a pile-up of both sides met out of sight come into the frame (92 overlaps in sight, limit 60); six other draws gave 1, 0,
+  5, 0, 53, 0. The roof machine gun test builds a BTR by name (a drawn APC may be one with no `mg`).

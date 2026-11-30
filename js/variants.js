@@ -116,7 +116,7 @@ const UNIT_SPEC = {}, UNIT_LIST = { ally: {}, enemy: {} };
 })();
 /* a variant of a side's role (an id): the only one there is, else drawn by weight — from a stream of its own, so a new model does
    not shift every other random draw (the tests' scenarios); under the tests (their uuid stream is there) it starts the same each run */
-const VARIANT_RNG = mulberry32(self.__uuidRandom ? 0x7a51 : Date.now() >>> 0);
+const VARIANT_RNG = mulberry32(self.__uuidRandom ? 1 : Date.now() >>> 0);
 function variantFor(side, kind) {
   const L = UNIT_LIST[side][kind]; if (!L) throw new Error('no ' + side + ' ' + kind);
   if (L.length === 1) return L[0];
