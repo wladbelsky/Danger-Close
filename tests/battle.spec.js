@@ -611,6 +611,32 @@ for (const seed of [5, 71]) test(`the enemy armour comes into the frame, not kil
   expect(r.unseen, 'enemy vehicles killed without ever being in the frame').toBeLessThan(Math.max(15, r.seen * 0.4));
 });
 
+/* a place far from the roads: seed 5 starts over a lake whose middle is 700 m from the nearest road. Its columns were sent to that
+   road (500–700 m off, BATTLE.toPlace had no way across the field from there) and stood there, out of sight; the first enemy vehicle
+   came into the frame at 135 s, once the camera had drifted 480 m towards them. Now the way is from whichever road node reaches the
+   spot nearest the place (farPlace: the shore), and a column comes in along it (columnOnTail) */
+test('the enemy comes to a camera far from the roads (seed 5: over a lake), across the field to its shore', async ({ wp }) => {
+  test.setTimeout(180000);
+  await wp.boot({ query: '?hour=12&seed=5' });
+  const r = await wp.run(() => {
+    const L0 = { x: GUNSHIP.look.x, z: GUNSHIP.look.z }, N = ROADNET, P = BATTLE.toPlace(L0.x, L0.z), e = P.tail && P.tail[P.tail.length - 1];
+    const road = (() => { let d = 1e9; for (let k = 0; k < N.n; k++) d = Math.min(d, Math.hypot(N.X[k] - L0.x, N.Z[k] - L0.z)); return d; })();
+    let first = -1, drift = -1;
+    for (let i = 0; i < 2400 && first < 0; i++) {   // 120 s
+      __t.sim(0.05, { audio: true });
+      for (const u of UNITS) if (u.side === 'enemy' && u.alive && u instanceof Vehicle && !BATTLE.cols.some(E => E.hold && E.col === u.col) && BATTLE.inFrame(u.pos)) { first = T; drift = Math.hypot(GUNSHIP.look.x - L0.x, GUNSHIP.look.z - L0.z); break; }
+    }
+    return { road, node: P.node, end: e ? Math.hypot(e.x - L0.x, e.z - L0.z) : null, first, drift, far: BATTLE.stat.farPlace, farTail: BATTLE.stat.farTail };
+  });
+  console.log(JSON.stringify(r));
+  expect(r.road, 'the start is far from any road (the case this is about)').toBeGreaterThan(500);
+  expect(r.node).toBeGreaterThanOrEqual(0);
+  expect(r.end, 'the way ends by the place, not on the road 500 m off').toBeLessThan(260);
+  expect(r.first, 'an enemy vehicle in the frame within 80 s of the music (was 135 s)').toBeGreaterThan(0);
+  expect(r.first).toBeLessThan(80);
+  expect(r.drift, 'the camera stayed in its zone: they came to it').toBeLessThan(320);
+});
+
 /* the Hellfire is laser-guided (semi-active): the sensor's designator puts its spot on a vehicle, the seeker locks on it before
    the launch (LOCK_T.hf), SHOOT, the launch on a strong beat; in flight it goes for the spot, wherever the laser holds it, and the
    sensor stays on the target until the hit (BATTLE.lase), LASE and the time of flight on the HUD */

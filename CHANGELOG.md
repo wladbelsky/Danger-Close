@@ -623,3 +623,11 @@ mechanism or the numbers it was measured at.
   soot, more on the deck and up high; the wreck's heat by stage, `WRECK_HEAT`; program `'livery-burnt'` warmed under the splash).
   Glass, lamps and other parts outside the livery still go to `WRECK_MATS`, as do all wrecks with `?livery=0`. Asked for because the M88
   seemed to tow a lump of coal. v=146.
+- The enemy comes to a camera far from the roads: seed 5 starts over a lake whose middle is 700 m from the nearest road; `toPlace`
+  found no way across the field from that road node and sent the columns to the road alone, 500–700 m off, where they stood out of
+  sight (and fought the allies there) until the camera drifted 480 m towards them: the first enemy vehicle in the frame at 135 s.
+  Now, with no way from the nearest node, `BATTLE.farPlace` (numbers: `PLACE`) tries the 4 nearest nodes within 1 km to the spot
+  nearest the place each can reach (25–240 m short of it on the line from the node: the shore, a forest's edge; 8 field routes at
+  most, cached 20 s per 60 m square), and a column sent there comes in along that way across the field, 150–250 m before its end
+  (`columnOnTail`, `columnPath`), not from the road. Seed 5: first enemy vehicle in the frame at 34 s, the camera 195 m off its start
+  (`stat.farPlace`, `farTail`). Test: battle.spec "the enemy comes to a camera far from the roads". v=147.
