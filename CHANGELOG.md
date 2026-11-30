@@ -509,6 +509,13 @@ mechanism or the numbers it was measured at.
   kind in the frame (`BATTLE.prefOf`). The showroom lists the registry's models. No change in behaviour: three seeded fights
   (seeds 11 / 3 / 7, 200–240 s with music and its pauses, at night, all weapons) give the same units, positions, hit points,
   stats, mission cost and random stream, bit for bit.
+- The railgun in the frame is no longer grey boxes lit flat: rebuilt of rounded bars (`GUNS.bar`: a superellipse section with smooth
+  normals, so it shades round instead of one flat tone a face): the composite barrel, copper rails either side of a dark slot along
+  its top, bolted clamps, cooling lines, a flared muzzle shroud, a ribbed capacitor bank and feed cables. The two barrels stand
+  `GUN_ALONG` 0.75 m apart whatever the frame's shape (it was 0.3 of the frame's width: in a tall frame they nearly touched, in a
+  wide one metres apart); the outer muzzle at 0.64 of the half width, the pair pushed out so the inner one keeps `GUN_IN` 0.2 off
+  the middle; a frame taller than wide keeps the lens's width, not its height (`t / min(1, a)`), so both fit. Pulling them further
+  off and holding their size was tried and taken out (it looked worse, on a phone most).
 - **Smoke screens.** The tanks' and APCs' smoke grenade launchers fire (js/smoke.js, `SCREEN`, `SMOKE`): a missile or a bomb
   launched at one, a helicopter's rocket salvo or an RPG (`SCREEN.threat`), or a hit (`SMOKE.hitK` as likely), and on the next
   beat its grenades arc out over the turret's front (`smokers` keeps each tube in the turret's `userData.smokers`) and burst into
