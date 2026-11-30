@@ -618,3 +618,8 @@ mechanism or the numbers it was measured at.
   (one shared mesh) along its own trail, the towed reeled in to a few metres behind it; at the outpost, out of sight, both are taken
   away. One at a time, 20 s apart; its M88 lost, what it came for is left (a wreck sinks after all). The M88 has `fire: null`: its
   machine gun only (`think` runs `mgThink` for a vehicle with no gun that has `mg`). v=146.
+- A wreck is no longer an all-black hulk: a vehicle knocked out keeps its shape and its livery under heavy soot (`toWreck` →
+  `LIVERY.burnt`: a clone of the livery's material with `LIV_BURNT`, the paint ×0.62 and browned in places, soft black patches of
+  soot, more on the deck and up high; the wreck's heat by stage, `WRECK_HEAT`; program `'livery-burnt'` warmed under the splash).
+  Glass, lamps and other parts outside the livery still go to `WRECK_MATS`, as do all wrecks with `?livery=0`. Asked for because the M88
+  seemed to tow a lump of coal. v=146.
