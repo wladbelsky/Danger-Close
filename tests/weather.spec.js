@@ -25,20 +25,26 @@ test('anti-aircraft fire and flares only in a fight, and not with the setting of
     // (over the enemy's base, where its guns are: only vehicles and those guns fire up at the aircraft, and a fight the sensor
     // follows may have none near it for minutes)
     const B = BATTLE.base; if (B) { GUNSHIP.look.set(B.x, groundH(B.x, B.z), B.z); GUNSHIP.aim.copy(GUNSHIP.look); GUNSHIP.aimS.copy(GUNSHIP.look); GUNSHIP.ctr.copy(GUNSHIP.look); GUNSHIP.vel.set(0, 0, 0); }
-    AA.nextSam = 0; let flares = 0;
+    AA.nextSam = 0; let flares = 0; const from = { gun: {}, sam: {} }, seenB = new Set();
+    const launch0 = AA.launch; AA.launch = function (u) { const k = u.kind === 'inf' ? (u.sam ? 'manpads' : 'rifle') : u.type; from.sam[k] = (from.sam[k] || 0) + 1; return launch0.call(this, u); };
     let guns = 0, aimed = 0;
     for (let i = 0; i < 2400; i++) {
       __t.sim(0.05, { audio: true }); flares = Math.max(flares, AA.flares.length);
+      for (const b of AA.bursts) if (!seenB.has(b)) { seenB.add(b); const k = b.u.type === 'aa' ? 'base' : b.u.spec.aa ? b.u.spec.id : 'other:' + (b.u.spec.id || b.u.kind); from.gun[k] = (from.gun[k] || 0) + 1; }
       for (const u of UNITS) {   // the base's guns: turned to the aircraft a few seconds after they appear
         if (u.type !== 'aa' || !u.alive) continue; u.__t0 = u.__t0 || T; if (T - u.__t0 < 4) continue;
         u.obj.updateWorldMatrix(true, false); const e = u.obj.matrixWorld.elements, dx = camera.position.x - u.pos.x, dz = camera.position.z - u.pos.z, d = Math.hypot(dx, dz);
         guns++; if ((e[0] * dx + e[2] * dz) / d / Math.hypot(e[0], e[2]) > 0.95) aimed++;   // (not every moment: the aircraft may pass right over a gun)
       }
     }
-    return { base: !!B, shots: AA.shots, launched: AA.launched, flares, guns, aimed: aimed / Math.max(1, guns) };
+    AA.launch = launch0;
+    return { base: !!B, shots: AA.shots, launched: AA.launched, flares, guns, aimed: aimed / Math.max(1, guns), from };
   });
   console.log('AA ' + JSON.stringify(r));
   expect(r.base, 'the enemy has a base').toBe(true); expect(r.shots).toBeGreaterThan(20); expect(r.launched).toBeGreaterThan(0); expect(r.flares).toBeGreaterThan(0);
+  // only the air defence fires up: the base's guns, a Shilka, a ZU-23-2 (a spec's aa); missiles only from a soldier with a launcher
+  for (const k in r.from.gun) expect(k, 'a burst from').not.toMatch(/^other/);
+  expect(Object.keys(r.from.sam)).toEqual(['manpads']);
   expect(r.guns, 'guns seen').toBeGreaterThan(0); expect(r.aimed, 'the guns point at the aircraft').toBeGreaterThan(0.9);
   await wp.run(() => { CFG.aa = false; const a = AA.shots; __t.sim(60, { audio: true }); window.__d = AA.shots - a; });
   expect(await wp.run(() => window.__d), 'with the setting off').toBeLessThan(20);

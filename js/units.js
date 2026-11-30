@@ -141,7 +141,7 @@ class Vehicle {
   constructor(type, side) {   // (type: a role, its variant drawn for the side, or a variant's id)
     const id = UNIT_VARIANTS[type] ? type : variantFor(side, type); this.spec = UNIT_SPEC[id]; type = this.spec.kind;
     this.type = type; this.obj = unitModel(id); this.obj.scale.setScalar(ARMOR_SCALE); scene.add(this.obj);
-    this.turret = this.obj.getObjectByName('turret'); this.mg = this.obj.getObjectByName('mg'); this.aaUntil = 0; this.mgOff = 9; this.mgAimT = -9; this.mgTgt = null; this.mgCool = rand(1, 4); this.mgThink = rand(0, 1); this.mgReady = 0; this.mgUntil = 0; this.ph = Math.random() * TAU;   // (mg: the machine gun on the roof, raised at the aircraft while it fires up: AA in js/weather.js)
+    this.turret = this.obj.getObjectByName('turret'); this.mg = this.obj.getObjectByName('mg'); this.radar = this.obj.getObjectByName('radar'); this.aaUntil = 0; this.mgOff = 9; this.mgAimT = -9; this.mgTgt = null; this.mgCool = rand(1, 4); this.mgThink = rand(0, 1); this.mgReady = 0; this.mgUntil = 0; this.ph = Math.random() * TAU;   // (mg: the machine gun on the roof, raised at the aircraft while it fires up: AA in js/weather.js)
     this.path = null; this.s = 0; this.v = 0; this.yaw = 0; this.laneK = 1; this.lv = 0; this.vmax = this.spec.speed; this.col = null; this.troops = this.spec.troops ? randi(...this.spec.troops) : 0;   // (troops: the infantry it carries)
     this.hull = hullOf(id); this.obj.userData.veh = this; this.po = 0; this.pov = 0; this.tk = Math.random() * TRAFFIC.every; this.blk = null; this.blkT = 0; this.byp = null; this.ghosts = null;   // (po: aside of its track, m; blk: what is in its way)
     enlist(this, side, type, this.obj.position, this.spec.ah);
@@ -310,21 +310,25 @@ class Vehicle {
     const pitch = _vc.y > groundH(_vc.x, _vc.z) + 0.3 ? 0 : Math.atan2(f - b, 5);   // (on a bridge deck: level)
     this.obj.rotation.set(0, -this.yaw, pitch, 'YZX');
     if (this.dead) return;
-    if (this.turret && this.tgt) this.turret.rotation.y = approachAngle(this.turret.rotation.y, this.yaw - Math.atan2(this.tgt.pos.z - _vc.z, this.tgt.pos.x - _vc.x), dt * 1.6 * (this.turK || 1));   // (onto its target)
+    if (this.radar) this.radar.rotation.y += dt * 2.4;   // (a radar dish: always turning)
+    if (this.turret && T < this.aaUntil && this.mg && this.mg.userData.elev) this.turret.rotation.y = approachAngle(this.turret.rotation.y, this.yaw - Math.atan2(camera.position.z - _vc.z, camera.position.x - _vc.x), dt * 1.6);   // (the whole turret round at the aircraft, its guns only elevate)
+    else if (this.turret && this.tgt) this.turret.rotation.y = approachAngle(this.turret.rotation.y, this.yaw - Math.atan2(this.tgt.pos.z - _vc.z, this.tgt.pos.x - _vc.x), dt * 1.6 * (this.turK || 1));   // (onto its target)
     else if (this.turret && T < (this.tgtGoneT || -99) + TURRET_PICK.hold) { }   // (its target just gone: it holds there a while, not swung back and round again)
     else if (this.turret) this.turret.rotation.y = this.v > 1 ? this.turret.rotation.y * (1 - Math.min(1, dt)) : lerp(this.turret.rotation.y, Math.sin(T * 0.15 + this.ph) * 0.8, Math.min(1, dt));
     if (this.mg) this.aimMG(dt);
   }
   /* the roof machine gun: turned and raised at the aircraft while its crew fires up at it, else onto the soldier it fires at (MG), else back level */
   aimMG(dt) {
-    const m = this.mg; let yaw = 0, pitch = 0, k = dt * 1.2;
-    const t = T < this.aaUntil ? _va.copy(camera.position) : this.mgTgt && T < this.mgUntil ? _va.set(this.mgTgt.pos.x, this.mgTgt.pos.y + 1, this.mgTgt.pos.z) : null;   // (up at the aircraft before a soldier: BATTLE.mgFire)
+    const m = this.mg, elev = m.userData.elev; let yaw = 0, pitch = 0, k = dt * 1.2;
+    const air = elev && this.tgt && this.tgt.kind === 'heli' && this.tgt.alive ? this.tgt : null;   // (guns that only elevate, a Shilka's: raised at a helicopter it fires at too)
+    const t = T < this.aaUntil ? _va.copy(camera.position) : this.mgTgt && T < this.mgUntil ? _va.set(this.mgTgt.pos.x, this.mgTgt.pos.y + 1, this.mgTgt.pos.z) : air ? _va.copy(air.pos) : null;   // (up at the aircraft before a soldier: BATTLE.mgFire)
     if (t) { m.parent.updateWorldMatrix(true, false); m.parent.worldToLocal(t).sub(m.position); yaw = Math.atan2(-_va.z, _va.x); pitch = Math.atan2(_va.y, Math.hypot(_va.x, _va.z)); k = dt * 3.5; }
+    if (elev) { this.mgOff = Math.abs(angleWrap(yaw)) + Math.abs(pitch - m.rotation.z); this.mgAimT = T; m.rotation.z += clamp(Math.max(0, pitch) - m.rotation.z, -k * 0.6, k * 0.6); return; }   // (the turret turns it: update)
     this.mgOff = Math.abs(angleWrap(yaw - m.rotation.y)) + Math.abs(pitch - m.rotation.z); this.mgAimT = T;
     m.rotation.y = approachAngle(m.rotation.y, yaw, k); m.rotation.z += clamp(pitch - m.rotation.z, -k, k);
   }
   /* the muzzle of the roof machine gun in the world (out) */
-  mgMuzzle(out) { const m = this.mg; m.updateWorldMatrix(true, false); return m.localToWorld(out.set(m.userData.muzzle, 0.008, 0)); }
+  mgMuzzle(out, i) { const m = this.mg, B = m.userData.barrels; m.updateWorldMatrix(true, false); return m.localToWorld(B && i != null ? out.set(m.userData.muzzle, B[i % B.length][0], B[i % B.length][1]) : out.set(m.userData.muzzle, 0.008, 0)); }   // (i: barrel by barrel, where it has several: userData.barrels [y, z])
   /* knocked out: a burning wreck where it stood */
   die() {
     this.gone(); blast(this.pos, 1.7); if (this.troops) BATTLE.bail(this); if (this.turret) this.turret.rotation.set(rand(-0.12, 0.12), rand(0, TAU), rand(-0.1, 0.1));
@@ -586,7 +590,7 @@ class Squad {
     this.trail = [[x, z, 0]]; this.D = 0;
     for (const s of this.m) s.position.set(x, groundH(x, z), z);
   }
-  join(x, z) { const s = INF.add(this.side, x, z); if (!s) return; enlist(s, this.side, 'inf', s.position, 1.1); s.at = Math.random() < RPG.share; s.rpgT = T + rand(...RPG.reload) * 0.5; /* (s.at: he carries a rocket launcher, BATTLE.rpg) */ s.die = () => { puffDust(s.position); this.lose(s); }; s.remove = () => this.lose(s); this.m.push(s); }
+  join(x, z) { const s = INF.add(this.side, x, z); if (!s) return; enlist(s, this.side, 'inf', s.position, 1.1); s.at = Math.random() < RPG.share; s.sam = this.side === 'enemy' && !s.at && AA_RNG() < AA_SRC.manpads; /* (s.sam: a launcher at the aircraft, AA) */ s.rpgT = T + rand(...RPG.reload) * 0.5; /* (s.at: he carries a rocket launcher, BATTLE.rpg) */ s.die = () => { puffDust(s.position); this.lose(s); }; s.remove = () => this.lose(s); this.m.push(s); }
   /* one more, out of sight: where he would be in the file (not at the gate, walking straight to it through the wall), or, the squad
      gone, at the start of its loop */
   refill(x, z) {

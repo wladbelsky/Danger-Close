@@ -23,7 +23,11 @@
    stuck     the chance it is immobilised badly damaged: a track lost, the wheels shot through (× DAMAGE.stuck, js/damage.js)
    smoke     the chance it fires its smoke grenades at a threat (js/smoke.js; only a model whose turret has smokers)
    lamp      its headlights: ahead of the centre, to each side, up, m (js/lights.js)
-   w         a variant's weight when its side's role is drawn (variantFor; 1 unless listed, 0: never drawn)
+   w         a variant's weight when its side's role is drawn (variantFor; 1 unless listed, 0: never drawn);  max: at most that many alive at once
+   aa        it fires up at the aircraft (AA in js/weather.js; nothing else does but the base's guns): n [min, max] rounds a burst,
+             w how much more it is picked than another such source; the gunship's sensor goes for it first (BATTLE.target, AA_SRC.prio)
+   air       its picks favour a helicopter that much (pickTarget: the distance to one divided by it)
+   sam       missiles at the other side's helicopters (BATTLE.sam): range m, reload [s], dmg, acc (the chance it beats the flares), v m/s
    A null overrides with none: `fire: null` a vehicle with no gun (it still lets its troops out), `troops: null` one with no room.                                       */
 const UNIT_KINDS = {
   inf: {
@@ -76,7 +80,8 @@ const UNIT_VARIANTS = {
   matv:      { side: 'ally',  kind: 'car',  build: buildMATV, w: 0.8, hp: 5, speed: 10, ah: 1.6, trackH: 2.3, troops: [3, 4], lamp: [3.1, 0.85, 1.3], fire: { mh: 3.0 } },
   hemtt:     { side: 'ally',  kind: 'car',  build: buildHEMTT, w: 0.5, hp: 4, speed: 9, ah: 1.6, trackH: 2.6, coast: 3, lamp: [5.1, 0.95, 1.5], fire: { mh: 3.2 } },   // (a gun truck: the .50 over its cab)
   m88:       { side: 'ally',  kind: 'tank', build: buildM88, w: 0, lamp: [4.0, 1.2, 1.4] },   // (model only: the recovery role is to come)
-  mshorad:   { side: 'ally',  kind: 'apc',  build: buildMSHORAD, w: 0, hp: 6, speed: 11, lamp: [3.4, 0.9, 1.2] },   // (model only: the air defence role is to come)
+  mshorad:   { side: 'ally',  kind: 'apc',  build: buildMSHORAD, w: 0.4, max: 1, hp: 6, speed: 11, troops: null, lamp: [3.4, 0.9, 1.2], air: 20,   // air defence: its 30 mm and Stingers at the enemy's helicopters
+               fire: { range: 260, n: 3, dmg: 1.2 }, vs: { heli: 1.8 }, sam: { range: 900, reload: [18, 28], dmg: 4.5, acc: 0.6, v: 230 } },
   ah64:      { side: 'ally',  kind: 'heli', build: buildAH64 },
   uh60:      { side: 'ally',  kind: 'heli', build: buildUH60 },
   ah1z:      { side: 'ally',  kind: 'heli', build: buildAH1Z },
@@ -86,13 +91,13 @@ const UNIT_VARIANTS = {
                fire: { range: 260, reload: [7, 10], dmg: 9, blast: 1.6, flash: 2.8 }, vs: { inf: 0.5 } },
   btr:       { side: 'enemy', kind: 'apc',  build: buildBTR, w: 2 },
   bmp2:      { side: 'enemy', kind: 'apc',  build: buildBMP2, w: 2, speed: 9, troops: [5, 7], lamp: [3.1, 1.1, 1.4] },
-  mtlb:      { side: 'enemy', kind: 'apc',  build: buildMTLB, hp: 5, speed: 8, troops: [0, 4], lamp: [3.1, 1.1, 1.4],   // twin 23 mm on the roof
+  mtlb:      { side: 'enemy', kind: 'apc',  build: buildMTLB, hp: 5, speed: 8, troops: [0, 4], lamp: [3.1, 1.1, 1.4], aa: { n: [8, 13], w: 4 }, air: 2,   // twin 23 mm on the roof: up at the aircraft too
                fire: { n: 4, reload: [1.8, 3.4], dmg: 1.1, len: 5, w: 0.22 }, vs: { heli: 1.3 } },
-  shilka:    { side: 'enemy', kind: 'apc',  build: buildShilka, w: 0.5, hp: 6, troops: null, lamp: [3.1, 1.2, 1.35],          // four 23 mm guns: the sensor goes for it first
+  shilka:    { side: 'enemy', kind: 'apc',  build: buildShilka, w: 0.5, max: 2, hp: 6, troops: null, mg: false, lamp: [3.1, 1.2, 1.35], aa: { n: [14, 20], w: 8 }, air: 8,   // four 23 mm guns: the sensor goes for it first
                fire: { n: 6, reload: [1.6, 3], dmg: 1.0, range: 220, len: 5, w: 0.22 }, vs: { heli: 1.5 },
                pref: { g25: 0.5, g30: 3, h105: 3.5, b40: 3, hf: 3.5, apk: 3, gbu: 3, cbu: 4, las: 2.5, rail: 3 } },
   technical: { side: 'enemy', kind: 'car',  build: buildTechnical, w: 2 },   // a heavy machine gun
-  techzu:    { side: 'enemy', kind: 'car',  build: buildTechZU, fire: { n: 4, dmg: 0.7, band: 'mid' }, vs: { heli: 1 } },   // a ZU-23-2
+  techzu:    { side: 'enemy', kind: 'car',  build: buildTechZU, aa: { n: [8, 12], w: 3 }, air: 2, fire: { n: 4, dmg: 0.7, band: 'mid' }, vs: { heli: 1 } },   // a ZU-23-2: up at the aircraft too
   techspg:   { side: 'enemy', kind: 'car',  build: buildTechSPG, w: 0.7, vs: { apc: 1, tank: 0.5 },                       // an SPG-9: a slow round at armour
                fire: { range: 200, reload: [8, 12], n: 1, v: 250, len: 3, w: 0.35, dmg: 4, mh: 2.1, band: 'low', blast: 0.6, flash: 1.6 } },
   techmortar: { side: 'enemy', kind: 'car', build: buildTechMortar, w: 0.5, vs: { apc: 0.5, tank: 0.2, heli: 0, struct: 0.5 },   // a mortar: slow rounds from afar
@@ -128,7 +133,8 @@ const UNIT_SPEC = {}, UNIT_LIST = { ally: {}, enemy: {} };
 const VARIANT_RNG = mulberry32(self.__uuidRandom ? 1 : Date.now() >>> 0);
 const ALLY_VARIANT_RNG = mulberry32(self.__uuidRandom ? 2 : (Date.now() ^ 0x9e3779b9) >>> 0);   // (the allies' draws a stream of their own: a new allied model shifts none of the enemy's)
 function variantFor(side, kind) {
-  const L = UNIT_LIST[side][kind]; if (!L) throw new Error('no ' + side + ' ' + kind);
+  const L0 = UNIT_LIST[side][kind]; if (!L0) throw new Error('no ' + side + ' ' + kind);
+  const L = L0.filter(id => !UNIT_SPEC[id].max || UNITS.reduce((n, u) => n + (u.alive && u.spec.id === id ? 1 : 0), 0) < UNIT_SPEC[id].max);   // (max: that many alive at once)
   if (L.length === 1) return L[0];
   let s = 0; for (const id of L) s += UNIT_SPEC[id].w ?? 1;
   let r = (side === 'ally' ? ALLY_VARIANT_RNG : VARIANT_RNG)() * s; for (const id of L) if ((r -= UNIT_SPEC[id].w ?? 1) < 0) return id;

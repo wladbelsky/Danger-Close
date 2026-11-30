@@ -584,3 +584,12 @@ mechanism or the numbers it was measured at.
 - A vehicle at speed with one standing ahead of it is not `boxed` in yet (`SCAT_BREAK.boxV` 3 m/s): it broke off from where it was, as one
   standing would, at 9 m/s (a 72° turn in a step, the weave test's 224 m/s² sideways); it breaks off from where it can turn
   (`ahead`), and once braked behind the other it breaks off again (`rescat`). v=141.
+- Air defence from real sources only: the gunship is fired at only by the base's guns, the vehicles whose spec has `aa` (Shilka, MT-LB
+  and technical with a ZU-23-2: `aa.n` rounds a burst, `aa.w` how often picked) out of their muzzles barrel by barrel
+  (`userData.barrels`, `mgMuzzle(out, i)`), and missiles only from soldiers with a launcher (`s.sam`, `AA_SRC.manpads` 12 % of the
+  enemy's soldiers, one in the base's garrison: `B.manpads`); no rifle, roof machine gun or random vehicle fires up any more. The
+  Shilka's four guns are an elevating node (`userData.elev`) and its turret turns to the aircraft; radar dishes turn. The gunship's
+  pick favours the air defence (`AA.prio`, ×0.4, ×0.4 again for 6 s after it fired). AA has its own random stream (`AA_RNG`, 3 under
+  the tests). The M-SHORAD joins the allies' APCs (`w` 0.4, `max` 1: `variantFor` keeps a variant to `max` alive) with Stingers on a
+  kick or a strong beat at an enemy helicopter within 900 m (`spec.sam`, `BATTLE.sam`, homing, the helicopter's flares in reply);
+  `air` makes a gun go for a helicopter first (M-SHORAD 20, Shilka 8, the ZU-23-2s 2). Shilka `max` 2. v=142.

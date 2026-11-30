@@ -351,7 +351,7 @@ const BATTLE = {
     // the garrison: a tank and a technical on the drive, two squads walking round the wire
     const drive = [site.at(0, 6), site.gate].map(p => ({ x: p[0], z: p[1], y: NaN, hw: 0 })), col = new Column([new Vehicle('tank', 'enemy'), new Vehicle('car', 'enemy')]);
     col.place(new Path(drive)); this.cols.push({ col, hold: true, retreat: false });
-    for (const st of [[site.gate[0] + (site.gate[0] - site.x) * 0.3, site.gate[1] + (site.gate[1] - site.z) * 0.3], site.at(44, 4)]) if (walkable(st[0], st[1], st[0], st[1])) this.squads.push(new Squad('enemy', 5, st[0], st[1], patrolLoop(site.x, site.z, 46, 85, st)));
+    for (const st of [[site.gate[0] + (site.gate[0] - site.x) * 0.3, site.gate[1] + (site.gate[1] - site.z) * 0.3], site.at(44, 4)]) if (walkable(st[0], st[1], st[0], st[1])) { const q = new Squad('enemy', 5, st[0], st[1], patrolLoop(site.x, site.z, 46, 85, st)); this.squads.push(q); if (!B.manpads && q.m.length) { B.manpads = q.m[q.m.length - 1]; B.manpads.sam = true; } }   // (one of them with a launcher on his shoulder: AA)
     return B;
   },
   baseSeen(B) { for (const [u, v] of [[0, 0], [-34, -29], [34, -29], [34, 29], [-34, 29]]) { const p = B.site.at(u, v); if (VIEW.onScreen(_bp.set(p[0], B.y, p[1]), 0.25)) return true; } return false; },
@@ -800,7 +800,8 @@ const BATTLE = {
   unitsOnBeat(band, st, volley) {
     const all = volley || st > 1.6; let n = 0;
     for (const u of UNITS) if (u.mgReady && u.mgTgt && (band === MG.band || all || T - u.mgReady > 1.2)) this.mgFire(u);   // (its band, a volley, or waited long enough: any beat)
-    for (const h of UNITS) if (h.kind === 'heli' && h.arm && (band !== 'high' || st > 1.4) && this.salvo(h, h.arm.tgt)) this.stat.salvoBeat++;   // (a helicopter lined up on a target dead ahead: the salvo on this beat)
+    for (const h of UNITS) if (h.kind === 'heli' && h.arm && (band !== 'high' || st > 1.4) && this.salvo(h, h.arm.tgt)) this.stat.salvoBeat++;
+    if (band === 'low' || st > 1.5) for (const u of UNITS) if (u.spec.sam && u.alive && !u.dead && T > (u.samT || 0)) this.sam(u);   // (air defence missiles on a kick or a strong beat)   // (a helicopter lined up on a target dead ahead: the salvo on this beat)
     for (let i = 0; i < UNITS.length && n < UNIT_BEAT_MAX; i++) {
       const u = UNITS[i]; if (!u.ready || !u.tgt || !u.tgt.alive) continue;
       const mine = u.spec.fire.band === band;
@@ -814,8 +815,8 @@ const BATTLE = {
     const V = u.spec.vs, tr = u.turret, b = tr ? u.yaw - tr.rotation.y : 0;   // (b: where its gun points now)
     const score = (o, d) => tr ? d * (1 + TURRET_PICK.turn * Math.abs(angleWrap(Math.atan2(o.pos.z - u.pos.z, o.pos.x - u.pos.x) - b)) / Math.PI) : d;
     let best = null, bs = Infinity;
-    for (const o of UNITS) { if (o.side === u.side || !V[o.kind]) continue; const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z); if (d >= F.range) continue; const s = score(o, d); if (s < bs) { bs = s; best = o; } }
-    const c = u.tgt; if (tr && c && c !== best && c.alive && V[c.kind]) { const d = Math.hypot(c.pos.x - u.pos.x, c.pos.z - u.pos.z); if (d < F.range && score(c, d) * TURRET_PICK.keep <= bs) return c; }   // (the one it has, unless another is much the better)
+    for (const o of UNITS) { if (o.side === u.side || !V[o.kind]) continue; const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z); if (d >= F.range) continue; const s = score(o, d) / (o.kind === 'heli' && u.spec.air ? u.spec.air : 1); if (s < bs) { bs = s; best = o; } }   // (air: an air defence gun goes for a helicopter first)
+    const c = u.tgt; if (tr && c && c !== best && c.alive && V[c.kind]) { const d = Math.hypot(c.pos.x - u.pos.x, c.pos.z - u.pos.z); if (d < F.range && score(c, d) / (c.kind === 'heli' && u.spec.air ? u.spec.air : 1) * TURRET_PICK.keep <= bs) return c; }   // (the one it has, unless another is much the better)
     return best;
   },
   /* a helicopter's gun: only within HELI_ATK.cone of its nose; the target it goes for first, else the nearest there */
@@ -826,7 +827,7 @@ const BATTLE = {
     return best;
   },
   unitFire(u, t, F, pace) {
-    _bm.set(u.pos.x, u.pos.y + F.mh, u.pos.z);
+    if (u.spec.aa && u.mg) u.mgMuzzle(_bm, this.stat.uShots); else _bm.set(u.pos.x, u.pos.y + F.mh, u.pos.z);   // (an air defence gun's: from its muzzles)
     const hit = Math.random() < F.acc * (t.screened ? SMOKE.acc : 1), off = hit ? 0.5 : rand(3, 7), a = rand(0, TAU), air = t.kind === 'heli', x = t.pos.x + Math.cos(a) * off, z = t.pos.z + Math.sin(a) * off, y = air ? t.pos.y + rand(-3, 3) : groundH(x, z) + (hit ? t.ah * 0.6 : 0);
     _bd.set(x - _bm.x, y - _bm.y, z - _bm.z); const d = _bd.length() || 1, fl = d / F.v, col = u.side === 'ally' ? 0xffb060 : 0xa8ff8a;
     _bd.multiplyScalar(F.v / d);
@@ -853,7 +854,7 @@ const BATTLE = {
   target(w) {
     const f = this.focus; if (f && f.alive && w.hitSet.has(f.kind) && this.inFrame(f.pos) && this.reach(f) && !SCREEN.hides(f) && !this.doomed(f)) return f;
     let best = null, bs = 1e9;
-    for (const u of UNITS) { if (!this.canHit(w, u) || this.doomed(u)) continue; const d = Math.hypot(u.pos.x - CAM_TGT.x, u.pos.z - CAM_TGT.z) * (u.kind === 'struct' ? 1.6 : 1); if (d < bs) { bs = d; best = u; } }
+    for (const u of UNITS) { if (!this.canHit(w, u) || this.doomed(u)) continue; const d = Math.hypot(u.pos.x - CAM_TGT.x, u.pos.z - CAM_TGT.z) * (u.kind === 'struct' && u.type !== 'aa' ? 1.6 : 1) * AA.prio(u); if (d < bs) { bs = d; best = u; } }   // (the air defence first: AA.prio)
     if (best) { this.offT = 0; this.focus = best; } return best;
   },
   /* the damage the gunship's missiles in flight will do to u, as strike() deals it: a homing one's in full, the rest by where they land */
@@ -1158,6 +1159,20 @@ const BATTLE = {
     });
     return true;
   },
+  /* an air defence missile (a spec's `sam`: the M-SHORAD's Stingers) at the nearest of the other side's helicopters in the air in its
+     reach: it homes on it, the helicopter throws out its flares (HELI_FLARES), a hit or a miss decided as it leaves */
+  sam(u) {
+    const S = u.spec.sam; let t = null, td = S.range;
+    for (const o of UNITS) { if (o.kind !== 'heli' || o.side === u.side || !o.alive || o.pos.y < groundH(o.pos.x, o.pos.z) + 8) continue; const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z); if (d < td) { td = d; t = o; } }
+    if (!t) return false;
+    if (!VIEW.near(u.pos, FIRE_NEAR) && !VIEW.near(t.pos, FIRE_NEAR)) { u.samT = T + 4; return false; }   // (out of sight: later)
+    u.samT = T + rand(...S.reload); this.stat.sams = (this.stat.sams || 0) + 1; HELI_FLARES.dump(t);
+    const from = new V3(u.pos.x, u.pos.y + 2.6, u.pos.z); if (u.turret) { u.turret.updateWorldMatrix(true, false); u.turret.localToWorld(from.set(0.18, 0.2, -0.3)); }   // (out of the pod on its turret's left)
+    const hit = Math.random() < S.acc, to = t.pos.clone(), len = from.distanceTo(to);
+    this.rockets.push({ from, to, t: 0, dur: len / S.v, len, side: u.side, sam: true, tgt: t, hit, dmg: S.dmg * (u.side === 'ally' ? ALLY_DPS : 1), off: new V3(rand(-1, 1), rand(-0.3, 1), rand(-1, 1)).normalize().multiplyScalar(hit ? 0 : rand(12, 25)) });
+    FX.flash.spawn(from, { s0: 1.5, s1: 3.5, life: 0.1 }); FX.smoke.spawn(from, { s0: 1.5, s1: 5, life: 1.6, a0: 0.4, color: 0xd8d8d0 });
+    return true;
+  },
   /* a soldier's rocket at a vehicle (RPG): led at where it will be, a hit or a miss decided as it leaves */
   rpg(u, t) {
     u.rpgT = T + rand(...RPG.reload); this.stat.rpg = (this.stat.rpg || 0) + 1; SCREEN.threat(t);
@@ -1170,6 +1185,12 @@ const BATTLE = {
   flyRockets(dt) {
     for (let i = this.rockets.length - 1; i >= 0; i--) {
       const m = this.rockets[i]; m.t += dt; const q = m.t / m.dur;
+      if (m.sam) {   // (homing on its helicopter; a miss passes wide of it, drawn off by the flares, and bursts)
+        if (m.tgt.alive) { m.to.copy(m.tgt.pos).add(m.off); m.len = m.from.distanceTo(m.to); }
+        if (q >= 1) { this.rockets.splice(i, 1); hitFx(m.to.x, m.to.y, m.to.z, 1.2, true); if (m.hit && m.tgt.alive) { hurt(m.tgt, m.dmg); this.stat.samHits = (this.stat.samHits || 0) + 1; } continue; }
+        const e = q * q * (3 - 2 * q) * 0.6 + q * 0.4; _bp.lerpVectors(m.from, m.to, e); _bp.y += Math.sin(q * Math.PI) * m.len * 0.08;   // (a loft, then down on it)
+        missileFx(m, _bp, _bd.subVectors(m.to, _bp).normalize(), { s: 0.6 }); continue;
+      }
       if (m.rpg) {
         if (m.tgt && m.tgt.alive) { m.to.set(m.tgt.pos.x, m.tgt.pos.y + m.tgt.ah * 0.5, m.tgt.pos.z); m.len = m.from.distanceTo(m.to); }   // (a hit: it lands on it, wherever it has got to)
         if (q >= 1) { this.rockets.splice(i, 1); hitFx(m.to.x, m.to.y, m.to.z, RPG.fx);

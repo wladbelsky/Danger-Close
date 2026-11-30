@@ -74,21 +74,29 @@ const WEATHER = {
 const _wcol = new THREE.Color();
 
 /* ===== Anti-aircraft fire and flares =====
-   In a fight the enemies near the sensor's point fire up at the aircraft: bursts of tracers (the base's gun most of all) and now
-   and then a missile on a smoke trail. They all pass the lens: the tracers wide of it, the missile drawn off by the flares the
-   aircraft drops (bright, falling away below it).                                                                    */
+   In a fight the enemy's air defence near the sensor's point fires up at the aircraft: bursts of tracers from the guns that are made
+   for it (the base's guns, a Shilka, a ZU-23-2 on an MT-LB or a technical: a spec's `aa`, js/variants.js) and now and then a missile on a
+   smoke trail from a soldier with a launcher on his shoulder (`s.sam`, AA_SRC.manpads of the enemy's soldiers; one in the base's
+   garrison). Nothing else fires up: no rifle, no roof machine gun. They all pass the lens: the tracers wide of it, the missile drawn off
+   by the flares the aircraft drops (bright, falling away below it). Its own random stream (AA_RNG): a new source shifts no other draw.  */
+const AA_SRC = { r: 230, manpads: 0.12, prio: 0.4, hot: 6 };   // reach round the sensor's point, m; the share of the enemy's soldiers with a launcher; the gunship's pick: an air defence unit's distance × prio, × prio again for `hot` s after it fired up
+const AA_RNG = mulberry32(self.__uuidRandom ? 3 : (Date.now() ^ 0x5bd1e995) >>> 0);
+const aar = (a, b) => a + AA_RNG() * (b - a), aai = (a, b) => Math.floor(aar(a, b + 1));
 const AA = {
-  nextGun: 0, nextSam: 0, bursts: [], sams: [], flares: [], shots: 0, launched: 0, gunDue: 0, samDue: 0, nextFlare: 0, onBeatN: 0, late: 0,
+  nextGun: 0, nextSam: 0, bursts: [], sams: [], flares: [], shots: 0, launched: 0, gunDue: 0, samDue: 0, nextFlare: 0, onBeatN: 0, late: 0, none: 0,
   basis() { const e = camera.matrixWorld.elements; _wr.set(e[0], e[1], e[2]); _wu.set(e[4], e[5], e[6]); _wf.set(-e[8], -e[9], -e[10]); },
-  /* an enemy near the sensor's point that could be shooting up: the base's gun before the vehicles, those before the rest */
+  /* a gun of the air defence (sam: a soldier with a launcher) near the sensor's point: the base's guns and a Shilka before the rest */
   source(sam) {
     let best = null, bs = 0;
     for (const u of UNITS) {
-      if (u.side !== 'enemy' || u.kind === 'heli' || u.retreat || Math.hypot(u.pos.x - CAM_TGT.x, u.pos.z - CAM_TGT.z) > 230) continue;
-      const s = (sam ? (u.kind === 'inf' ? 3 : u.kind === 'struct' ? 0 : 1) : (u.type === 'aa' ? 8 : u.kind === 'apc' || u.kind === 'car' ? 2 : u.kind === 'tank' ? 1 : 0)) * rand(0.5, 1); if (s > bs) { bs = s; best = u; }
+      if (u.side !== 'enemy' || !u.alive || u.retreat || Math.hypot(u.pos.x - CAM_TGT.x, u.pos.z - CAM_TGT.z) > AA_SRC.r) continue;
+      const w = sam ? (u.sam ? 1 : 0) : u.type === 'aa' ? 8 : u.spec.aa && !u.dead ? u.spec.aa.w : 0; if (!w) continue;
+      const s = w * aar(0.5, 1); if (s > bs) { bs = s; best = u; }
     }
     return best;
   },
+  /* is u one the gunship's sensor goes for first: a gun or a launcher of the air defence, more so while it fires (BATTLE.target) */
+  prio(u) { return u.type === 'aa' || u.spec.aa || u.sam ? AA_SRC.prio * (T < (u.aaShotT || -99) + AA_SRC.hot ? AA_SRC.prio : 1) : 1; },
   update(dt) {
     /* the base's guns turn after the aircraft (the model's barrels point along its +x) */
     for (const u of UNITS) {
@@ -99,19 +107,19 @@ const AA = {
     }
     // (the timers only make a burst or a missile due: it goes on the next beat, or 1.5 s later in music with no beats; none in a quiet part)
     if (CFG.aa && AUD.fighting && GUNSHIP.state === 'orbit') {
-      if (T > this.nextGun && !this.gunDue && !AUD.calm) { this.nextGun = T + rand(2.5, 6) / (0.6 + AUD.heavy) / INT().aa; this.gunDue = T; }
-      if (T > this.nextSam && !this.samDue && !AUD.calm) { this.nextSam = T + rand(18, 36) / INT().aa; this.samDue = T; }
+      if (T > this.nextGun && !this.gunDue && !AUD.calm) { this.nextGun = T + aar(2.5, 6) / (0.6 + AUD.heavy) / INT().aa; this.gunDue = T; }
+      if (T > this.nextSam && !this.samDue && !AUD.calm) { this.nextSam = T + aar(18, 36) / INT().aa; this.samDue = T; }
       if (this.gunDue && T - this.gunDue > 1.5) { this.late++; this.burst(); }
       if (this.samDue && T - this.samDue > 1.5) this.sam();
     } else this.gunDue = this.samDue = 0;
     for (let i = this.bursts.length - 1; i >= 0; i--) {
-      const b = this.bursts[i]; if (!b.u.alive || b.n <= 0) { if (b.u.mg) b.u.aaUntil = T + 1.5; this.bursts.splice(i, 1); continue; }   // (the machine gun stays up a moment, then comes down)
-      if ((b.tick -= dt) > 0) continue; b.tick = 0.07; b.n--; this.shots++;
+      const b = this.bursts[i]; if (!b.u.alive || b.u.dead || b.n <= 0) { if (b.u.mg) b.u.aaUntil = T + 1.5; this.bursts.splice(i, 1); continue; }   // (the machine gun stays up a moment, then comes down)
+      if ((b.tick -= dt) > 0) continue; b.tick = b.u.spec.aa ? 0.06 : 0.07; b.n--; this.shots++; b.u.aaShotT = T;
       if (((b.u.type === 'aa' && b.u.aimOff > 0.25) || (b.u.mg && b.u.mgOff > 0.2)) && (b.wait += 0.07) < 2.5) { b.tick = 0; b.n++; this.shots--; continue; }   // (the gun is still turning up at the aircraft: the burst waits)
       this.basis(); _wp.set(b.u.pos.x, b.u.pos.y + 2.2, b.u.pos.z);
-      if (b.u.mg) b.u.mgMuzzle(_wp);   // (a vehicle's: from its roof machine gun)
+      if (b.u.mg) b.u.mgMuzzle(_wp, b.n);   // (a vehicle's: from its guns' muzzles, barrel by barrel)
       else if (b.u.type === 'aa') { const k = 2.2 / (Math.hypot(camera.position.x - _wp.x, camera.position.z - _wp.z) || 1); _wp.x += (camera.position.x - _wp.x) * k; _wp.z += (camera.position.z - _wp.z) * k; _wp.y += 1; }   // (from the muzzles)
-      _wq.copy(camera.position).addScaledVector(_wr, b.ox + rand(-3, 3)).addScaledVector(_wu, b.oy + rand(-3, 3)).sub(_wp); const d = _wq.length();
+      _wq.copy(camera.position).addScaledVector(_wr, b.ox + aar(-3, 3)).addScaledVector(_wu, b.oy + aar(-3, 3)).sub(_wp); const d = _wq.length();
       FX.tracers.spawn(_wp, _wq.multiplyScalar(430 / d), { life: d / 430, len: 7, w: 0.34, color: b.col });
       if (b.n % 3 === 0) FX.flash.spawn(_wp, b.u.mg ? { s0: 1.1, s1: 2.2, life: 0.06 } : { s0: 2, s1: 4, life: 0.08 });
     }
@@ -133,31 +141,35 @@ const AA = {
     if (!CFG.aa) return;
     if (this.gunDue) { this.onBeatN++; this.burst(); }
     if (this.samDue && (band === 'low' || st > 1.5)) this.sam();
-    if (st > 1.7 && T > this.nextFlare && GUNSHIP.state === 'orbit' && Math.random() < 0.3) { this.nextFlare = T + 5; this.drop(3); }
+    if (st > 1.7 && T > this.nextFlare && GUNSHIP.state === 'orbit' && AA_RNG() < 0.3) { this.nextFlare = T + 5; this.drop(3); }
   },
-  /* a burst of tracers from an enemy near the sensor's point (big: a longer one) */
+  /* a burst of tracers from a gun of the air defence near the sensor's point (big: a longer one); none there, none fired */
   burst(big) {
-    this.gunDue = 0; const u = this.source(false); if (!u) return;
-    if (u.mg) u.aaUntil = T + 99;   // (its machine gun turns up at the aircraft first)
-    this.basis(); this.bursts.push({ u, wait: 0, n: (u.type === 'aa' ? randi(10, 16) : randi(4, 8)) + (big ? 6 : 0), tick: 0, col: Math.random() < 0.6 ? 0xa8ff8a : 0xff8850, ox: rand(9, 24) * (Math.random() < 0.5 ? -1 : 1), oy: rand(-12, 14) });
-    if (Math.random() < 0.15) this.drop(3);
+    this.gunDue = 0; const u = this.source(false); if (!u) { this.none++; return; }
+    if (this.bursts.some(b => b.u === u)) return;   // (still firing its last)
+    if (u.mg) u.aaUntil = T + 99;   // (its guns turn up at the aircraft first)
+    const N = u.spec.aa ? u.spec.aa.n : [10, 16];
+    this.basis(); this.bursts.push({ u, wait: 0, n: aai(N[0], N[1]) + (big ? 6 : 0), tick: 0, col: AA_RNG() < 0.6 ? 0xa8ff8a : 0xff8850, ox: aar(9, 24) * (AA_RNG() < 0.5 ? -1 : 1), oy: aar(-12, 14) });
+    if (AA_RNG() < 0.15) this.drop(3);
   },
-  sam() { this.samDue = 0; const u = this.source(true); if (u) this.launch(u); },
+  sam() { this.samDue = 0; const u = this.source(true); if (u) { u.aaShotT = T; this.launch(u); } },
   /* a missile from u: up towards the aircraft, then off to one side after the flares; some burst in the air on the way */
   launch(u) {
     this.basis(); this.launched++;
-    const a = new V3(u.pos.x, u.pos.y + 2, u.pos.z), side = Math.random() < 0.5 ? -1 : 1, b = camera.position.clone().addScaledVector(_wr, side * rand(28, 46)).addScaledVector(_wu, rand(-12, 18));
-    const c = a.clone().lerp(camera.position, 0.55).addScaledVector(_wr, -side * rand(4, 10));
-    this.sams.push({ a, b, c, p: 0, dur: rand(2.6, 3.4), end: Math.random() < 0.4 ? rand(0.7, 0.85) : 1, flared: false, puff: 0 });
-    FX.flash.spawn(a, { s0: 3, s1: 7, life: 0.2 }); for (let i = 0; i < 4; i++) FX.smoke.spawn(a, { s0: 2, s1: 8, life: rand(1.5, 2.5), a0: 0.45, color: 0xd0d0d0, v: _wq.set(rand(-3, 3), rand(0.5, 2), rand(-3, 3)), drag: 1.5 });
+    const a = new V3(u.pos.x, u.pos.y + 1.6, u.pos.z), side = AA_RNG() < 0.5 ? -1 : 1, b = camera.position.clone().addScaledVector(_wr, side * aar(28, 46)).addScaledVector(_wu, aar(-12, 18));
+    const c = a.clone().lerp(camera.position, 0.55).addScaledVector(_wr, -side * aar(4, 10));
+    if (u.kind === 'inf') u.a = Math.atan2(camera.position.z - a.z, camera.position.x - a.x);   // (he turns to it)
+    this.sams.push({ a, b, c, p: 0, dur: aar(2.6, 3.4), end: AA_RNG() < 0.4 ? aar(0.7, 0.85) : 1, flared: false, puff: 0 });
+    FX.flash.spawn(a, { s0: 3, s1: 7, life: 0.2 }); for (let i = 0; i < 4; i++) FX.smoke.spawn(a, { s0: 2, s1: 8, life: aar(1.5, 2.5), a0: 0.45, color: 0xd0d0d0, v: _wq.set(aar(-3, 3), aar(0.5, 2), aar(-3, 3)), drag: 1.5 });
+    _wq.subVectors(a, camera.position).setY(0).normalize(); FX.smoke.spawn(a, { s0: 1.5, s1: 6, life: 1.6, a0: 0.4, color: 0xd8d8d0, v: _wq.multiplyScalar(6), drag: 1.5 });   // (the backblast, away from the aircraft)
   },
   /* flares: thrown out to both sides just ahead of the lens, falling away towards the ground */
   drop(n) {
     this.basis();
     for (let i = 0; i < n; i++) {
-      const side = i % 2 ? 1 : -1, p = camera.position.clone().addScaledVector(_wf, rand(34, 42)).addScaledVector(_wr, side * rand(1.5, 4)).addScaledVector(_wu, rand(-3.5, -1.5));
-      const v = new V3().addScaledVector(_wf, rand(38, 52)).addScaledVector(_wr, side * rand(5, 12)).addScaledVector(_wu, rand(-5, 2));
-      this.flares.push({ p, v, life: rand(2.6, 3.4), wait: i * 0.14, puff: 0 });
+      const side = i % 2 ? 1 : -1, p = camera.position.clone().addScaledVector(_wf, aar(34, 42)).addScaledVector(_wr, side * aar(1.5, 4)).addScaledVector(_wu, aar(-3.5, -1.5));
+      const v = new V3().addScaledVector(_wf, aar(38, 52)).addScaledVector(_wr, side * aar(5, 12)).addScaledVector(_wu, aar(-5, 2));
+      this.flares.push({ p, v, life: aar(2.6, 3.4), wait: i * 0.14, puff: 0 });
     }
   }
 };
