@@ -633,3 +633,5 @@ mechanism or the numbers it was measured at.
   (8 m) aside, off the road if it must; with no way past its column turns off another way (`BATTLE.unjam`). `Vehicle.clear` now
   samples every 1.5 m and its middle too (a wall one cell thick slipped between). Road markings drawn at renderOrder 2.5, the craters
   at 2.8. Test: tests/craters.spec.js; sheet: `road-craters.png` (tools/preview.spec.js). v=147.
+- The vision property's labels shortened so they fit Wallpaper Engine's combo box and the two autos differ at a glance: **TV camera**,
+  **Thermal: white hot / black hot**, **Night vision**, **Auto: thermal at night**, **Auto: NVG at night** (values unchanged).
