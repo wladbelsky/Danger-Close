@@ -689,7 +689,7 @@ const BATTLE = {
   /* ---- units shooting at each other ---- */
   think(u, dt, fight) {
     if (u.spec.mlrs) this.mlrsThink(u, fight);
-    const gun = u.spec.fire, F = gun || NO_GUN; if (!gun && !u.troops) return;   // (no gun: a lorry only looks for the enemy to let its troops out near)
+    const gun = u.spec.fire, F = gun || NO_GUN; if (!gun && !u.troops) { if (u.spec.mg && !u.dead && fight && !u.retreat) this.mgThink(u, dt); return; }   // (no gun: a lorry only looks for the enemy to let its troops out near)
     if (!fight || u.retreat || u.state === 'pad' || u.state === 'crash') { u.tgt = u.mgTgt = null; return; }
     if (u.tgt && !u.tgt.alive) { u.tgt = null; u.tgtGoneT = T; }   // (its turret holds where it was a while: Vehicle.pose)
     if (u.troops && T > (u.dropT || 0)) this.dismount(u);

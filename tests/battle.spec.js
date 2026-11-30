@@ -974,6 +974,38 @@ test('the Grad halts, lays its pack on the allies and fires a ripple on the beat
   expect(r.more, 'one on the map at a time').toBe(0);
 });
 
+/* recovery (js/recovery.js): an allied wreck by a road: an M88 out of an outpost out of sight, to it along the roads, hooks on,
+   tows it home along its trail at a walking pace, the wreck not sinking meanwhile; at home, out of sight, both taken away */
+test('an M88 comes for an allied wreck, tows it home on a cable along its trail, and both are taken away there', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11&transit=0' });
+  const r = await wp.run(() => {
+    const N = ROADNET, k = N.nearest(CAM_TGT.x, CAM_TGT.z, 300), x = N.X[k], z = N.Z[k];
+    const v = new Vehicle('abrams', 'ally'); v.path = new Path([{ x: x - 15, z, y: NaN, hw: 0 }, { x: x + 15, z, y: NaN, hw: 0 }]); v.s = 15; v.pose(0.05, true); v.die();
+    const w = WRECKS.list.find(w => w.obj === v.obj), p0 = v.obj.position.clone(), y0 = v.obj.position.y;
+    const seen = new Set(); let maxGap = 0, cable = 0, moved = 0, sank = 0, towSpeed = 0, t0 = T, hookAt = null, homeAt = null, m88 = null;
+    for (let i = 0; i < 12000 && !homeAt; i++) {
+      __t.sim(0.05);
+      const J = RECOVERY.jobs[0]; if (J) { seen.add(J.state); m88 = J.v; }
+      if (J && J.state === 'tow') {
+        if (hookAt == null) hookAt = T;
+        const d = Math.hypot(J.v.pos.x - v.obj.position.x, J.v.pos.z - v.obj.position.z); if (T - hookAt > 8) maxGap = Math.max(maxGap, d - J.want);
+        if (RECOVERY.cable.visible) cable++; towSpeed = Math.max(towSpeed, J.v.v);
+        moved = Math.max(moved, Math.hypot(v.obj.position.x - p0.x, v.obj.position.z - p0.z)); sank = Math.max(sank, groundH(v.obj.position.x, v.obj.position.z) - v.obj.position.y);
+      }
+      if (RECOVERY.stat.home) homeAt = T;
+    }
+    return { stat: RECOVERY.stat, states: [...seen], hook: hookAt && hookAt - t0, home: homeAt && homeAt - t0, maxGap, cable, moved, sank, towSpeed,
+      gone: !v.obj.parent && !WRECKS.list.includes(w), m88gone: !!m88 && !m88.alive && !m88.obj.parent, jobs: RECOVERY.jobs.length, cableAfter: RECOVERY.cable.visible };
+  });
+  console.log('recovery ' + JSON.stringify(r));
+  expect(r.stat.sent).toBe(1); expect(r.stat.hooked).toBe(1); expect(r.stat.home).toBe(1); expect(r.stat.lost).toBe(0);
+  expect(r.states).toEqual(['go', 'hook', 'tow']);
+  expect(r.hook, 'hooked on within a few minutes').toBeLessThan(300);
+  expect(r.moved, 'towed away').toBeGreaterThan(50); expect(r.sank, 'not sinking on the cable').toBeLessThan(0.05);
+  expect(r.maxGap, 'kept on the cable behind it').toBeLessThan(3); expect(r.cable).toBeGreaterThan(0); expect(r.towSpeed).toBeLessThan(6);
+  expect(r.gone, 'the wreck taken away at home').toBe(true); expect(r.m88gone, 'and the M88').toBe(true); expect(r.jobs).toBe(0); expect(r.cableAfter).toBe(false);
+});
+
 /* a tank's and an APC's machine guns at infantry (MG): bursts out of the roof gun (the Bradley's coaxial), the roof gun turned onto
    the soldier, few of them hitting */
 test('tanks and APCs fire their machine guns at infantry, loosely', async ({ wp }) => {

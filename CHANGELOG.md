@@ -612,3 +612,9 @@ mechanism or the numbers it was measured at.
   20–30 rockets one a sixteenth (`BATTLE.ripple`, an eighth of a second with no tempo); they climb on an arc (`apex`) and come down
   within 28 m of the aim point, each a blast (`splashAt`, r 7 m); then the pack comes down, the column goes on, it reloads in 60–90 s.
   The gunship's sensor goes for it first (`AA.prio`). v=145.
+- Recovery (js/recovery.js, `RECOVERY`, `RECOV`): the allies' M88 tows their own home. An allied wreck by a road (6–110 s old,
+  claimed so it does not sink) or an ally standing with a lost track, within 500 m of the sensor's point: an M88 leaves the nearest
+  outpost the camera is not on, drives along the roads to 12 m short of it, hooks on in 5 s, and tows it home at 5.5 m/s on a cable
+  (one shared mesh) along its own trail, the towed reeled in to a few metres behind it; at the outpost, out of sight, both are taken
+  away. One at a time, 20 s apart; its M88 lost, what it came for is left (a wreck sinks after all). The M88 has `fire: null`: its
+  machine gun only (`think` runs `mgThink` for a vehicle with no gun that has `mg`). v=146.
