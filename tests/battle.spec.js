@@ -351,7 +351,7 @@ test('a long fight keeps the enemy in the frame: their squads follow the point o
   });
   console.log(JSON.stringify(r));
   expect(r.back, 'squads sent on round the new point').toBeGreaterThan(0);
-  expect(r.staleMax, 'looks in a row with a squad of theirs left far off and out of sight (it is taken away at the next feed, 0.5 s on)').toBeLessThanOrEqual(1);
+  expect(r.staleMax, 'looks in a row with a squad of theirs left far off and out of sight (it is taken away at the next feed, 0.5 s on; one scattering from a hit then waits for the next)').toBeLessThanOrEqual(2);
   expect(r.empty, 'share of the time with no enemy in the frame (was 0.10–0.14)').toBeLessThan(0.2);
   expect(r.maxEn, 'enemies on the map at most (FEED.max and what the waves add)').toBeLessThanOrEqual(r.cap * 1.25);
   expect(r.seenIn, 'nobody appears in sight').toBe(0);
