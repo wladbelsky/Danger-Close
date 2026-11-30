@@ -7,22 +7,15 @@
    into rubble. When the music stops everybody holds fire; after the hold the enemies leave the frame and are taken away out of
    sight, the base too.                                                                                              */
 
-/* ---- how each kind of unit shoots: range, reload, tracers per shot and their look, accuracy, damage, where the muzzle is, and the
-   beat it fires on (reloaded, it waits for a beat of its band: rifles and technicals the hats, APCs and helicopters the snare, tanks
-   the kick; after 1.2 s any beat will do, after 3 s with none it fires anyway) ---- */
-const FIRE = {
-  inf:  { range: 90,  reload: [1.5, 3.5], n: 1, v: 320, len: 3.5, w: 0.13, acc: 0.3,  dmg: 0.5, mh: 1.3, band: 'high' },
-  car:  { range: 150, reload: [1.6, 3],   n: 3, v: 340, len: 5,   w: 0.2,  acc: 0.35, dmg: 0.6, mh: 2,   band: 'high', flash: 0.5 },
-  apc:  { range: 180, reload: [2, 4],     n: 3, v: 380, len: 6,   w: 0.26, acc: 0.4,  dmg: 1.4, mh: 2.6, band: 'mid', blast: 0.35, flash: 0.8 },
-  tank: { range: 230, reload: [5, 8],     n: 1, v: 520, len: 7,   w: 0.4,  acc: 0.45, dmg: 7,   mh: 2.2, band: 'low', blast: 1.2, flash: 2.2 },
-  heli: { range: 260, reload: [1.4, 2.8], n: 2, v: 260, len: 6,   w: 0.3,  acc: 0.4,  dmg: 2.5, mh: 0,   band: 'mid', blast: 0.8 }
-};
-/* a tank's or an APC's machine gun (the one on its roof; the Bradley's coaxial, only at a soldier within `coax` rad of where its turret
+/* ---- how each unit shoots is its spec's `fire` (js/variants.js): range, reload, tracers per shot and their look, accuracy, damage,
+   where the muzzle is, and the beat it fires on (reloaded, it waits for a beat of its band: rifles and technicals the hats, APCs and
+   helicopters the snare, tanks the kick; after 1.2 s any beat will do, after 3 s with none it fires anyway) ---- */
+/* a vehicle's machine gun (its spec's `mg`: the tanks' and the APCs'; the one on its roof; the Bradley's coaxial, only at a soldier within `coax` rad of where its turret
    points) at the other side's infantry within `range` m, as well as its gun at its own target: `reload` s, then a burst of `n` rounds
    `tick` s apart on a beat of its `band` (as the units' guns: any beat after 1.2 s, none after 3 s). Loosely aimed: only `acc` of the
    bursts hit (one round of it, `dmg` scaled for the sides as the units' fire), the rest kick up dust `spread` m round him. The roof gun
    turns onto him first (`wait` s at most); the gunship's AA fire has it before the infantry (AA.burst) */
-const MG = { kinds: { tank: 1, apc: 1 }, range: 120, reload: [2.5, 5], n: [4, 7], tick: 0.08, acc: 0.2, dmg: 3, spread: [1.5, 5], band: 'high', v: 600, wait: 1, coax: 0.35 };
+const MG = { range: 120, reload: [2.5, 5], n: [4, 7], tick: 0.08, acc: 0.2, dmg: 3, spread: [1.5, 5], band: 'high', v: 600, wait: 1, coax: 0.35 };
 /* tracers brighter than white, so that they bloom (SENSOR's over(): what is over 1.9 at the exposure); a unit's / the gunship's */
 const TRACER_GLOW = { unit: 6, gun: 3 };
 const UNIT_BEAT_MAX = 24;   // unit shots on one beat at most (a volley)
@@ -67,11 +60,11 @@ const HELI_FLARES = {
 };
 /* a soldier's rocket at a vehicle (an RPG / an AT launcher; rifles do nothing to armour): `share` of the soldiers carry one (s.at), fired
    at the other side's nearest vehicle within `range` m once its `reload` is done, on the soldier's beat; `acc` of them hit, doing `dmg`
-   (an APC at two, a tank at three); a flying body with a flame and a trail (missileFx at `s`), a blast where it lands */
-const RPG = { share: 0.2, range: 160, min: 12, v: 140, reload: [25, 45], acc: 0.55, dmg: { car: 3, apc: 4, tank: 5 }, fx: 1.2, s: 0.5 };
-/* the allies fire this many times as often (their helicopters most of all), each round doing less: their damage a second is only
-   ALLY_DPS × the enemy's, so the fight looks busier without the allies clearing it before the gunship gets a word in */
-const ALLY_RATE = { inf: 1.6, car: 1.6, apc: 1.6, tank: 1.3, heli: 2.8 }, ALLY_DPS = 1.2;
+   (its target's spec's `rpg`: an APC at two, a tank at three); a flying body with a flame and a trail (missileFx at `s`), a blast where it lands */
+const RPG = { share: 0.2, range: 160, min: 12, v: 140, reload: [25, 45], acc: 0.55, fx: 1.2, s: 0.5 };
+/* the allies fire their spec's `allyRate` times as often (their helicopters most of all), each round doing less: their damage a second
+   is only ALLY_DPS × the enemy's, so the fight looks busier without the allies clearing it before the gunship gets a word in */
+const ALLY_DPS = 1.2;
 const COST_RESET = 60;   // seconds of silence (no music) after which the mission cost on the HUD starts again from 0: a new mission
 /* the enemy's fire does this much to the allies (from cover, outnumbered as they are): they live to be seen in the fight */
 const ALLY_TOUGH = 0.25, ALLY_TOUGH_K = u => u.side === 'ally' ? ALLY_TOUGH : 1;
@@ -91,14 +84,7 @@ const OFFROAD = { near: 100, tgtNear: 40, reach: [60, 250], short: 40, assaults:
    The column's vehicles break every other one to the other side (a herringbone), one with the hit `side` m or more to one side of
    it away from it; `scatter` m off (OFFROAD), `near` m once the first 8 tries have failed */
 const SCAT_BREAK = { turn: [[0.6, 1.1], [0.5, 1.6], [0.15, 1.9]], across: [[1.1, 1.6], [0.6, 1.8], [0.2, 1.9]], boxed: [[1, 1.8], [0.8, 2.5], [0.5, 3.14]], at: [6, 12], side: 4, clear: 25, box: 12, near: [20, 32] };
-/* damage factor shooter → target (0: not a target for it) */
-const VS = {
-  inf:  { inf: 1,   car: 0.3, apc: 0,   tank: 0,    heli: 0.06, struct: 0 },
-  car:  { inf: 1,   car: 1,   apc: 0.3, tank: 0,    heli: 0.6,  struct: 0 },
-  apc:  { inf: 1,   car: 1.4, apc: 1,   tank: 0.25, heli: 1,    struct: 0.3 },
-  tank: { inf: 0.3, car: 1,   apc: 1,   tank: 1,    heli: 0,    struct: 0.5 },
-  heli: { inf: 1,   car: 1,   apc: 1,   tank: 0.8,  heli: 0.6,  struct: 0.6 }
-};
+/* (the damage factor shooter → target is the shooter's spec's `vs`, by the target's kind: 0, not a target for it) */
 /* ---- the gunship's weapons' ballistics: n rounds a trigger (step apart, spread in metres), damage and its radius, the blast's
    size, the tracer; missile: seconds of flight (it lands on the next beat once past halfway, or at its deadline) ---- */
 /* rounds a trigger by the beat's strength (from a weak beat to the strongest), and the light guns that fire on any beat in dense music */
@@ -118,22 +104,15 @@ const GUN = {
   las:  { dps: 7, gap: 0 },
   rail: { dmg: 30, r: 5, len: 64, gap: 0.5 }
 };
-/* what each weapon is best at (the auto-switching): 1 unless listed */
-const PREF = {
-  g25: { inf: 3, car: 1.5, apc: 0.3 }, g30: { inf: 1.5, car: 2.5, apc: 2, struct: 0.8 }, h105: { inf: 0.8, car: 1.5, apc: 2.5, tank: 4, struct: 2.5 },
-  b40: { inf: 1.5, car: 2.5, apc: 2.2 }, hf: { car: 1.5, apc: 2.5, tank: 5, struct: 1.5 }, apk: { inf: 2, car: 2.5, apc: 2, struct: 1.5 },
-  gbu: { inf: 0.8, car: 1.2, apc: 2, tank: 4, struct: 4 }, cbu: { inf: 1, car: 2, apc: 3, tank: 3.5 }, aim: { heli: 8 }, las: { inf: 1.5, car: 1.5, apc: 1.5, tank: 1.5, heli: 3 }, rail: { inf: 1.2, car: 1.5, apc: 2, tank: 3, heli: 2 }
-};
-/* armour against the light guns: a factor on their damage to a vehicle (a 25 mm burst stops a car, an APC takes a long hammering) */
-const ARMOR = { g25: { car: 0.6, apc: 0.2 }, g30: { car: 0.8, apc: 0.4 }, gbu: { struct: 3 } };   // (the GBU-39 brings a building down: the HQ's 60 at one bomb)
+/* (what each weapon is best at, for the auto-switching, is the target's spec's `pref`, by weapon: 1 unless listed) */
+/* (armour against the light guns, a factor on their damage to a vehicle (a 25 mm burst stops a car, an APC takes a long hammering), is
+   the target's spec's `armor`, by weapon; so is the GBU-39's on a building) */
 /* the missiles' and the bomb's bodies in flight, a scale on a 1.7 m missile (js/effects.js: missileFx) */
 const MISSILE_S = { hf: 1, apk: 1.1, gbu: 1.2, cbu: 1.3, aim: 1.6 };
 const CUT = [0.55, 0.93];   // the share of its way past which a missile waits for a beat, at most and at least (BATTLE.cut; was 0.55 for the beat, 0.8 for the wait)
 /* the auto-switching changes weapon while the one in hand reloads longer than this (or two beats), seconds */
 const RELOAD_HOP = 1.5;
 const HEAVY_ARMS = new Set(['h105', 'hf', 'gbu', 'cbu', 'rail', 'apk']);
-const QRF_TYPES = [['tank', 'apc'], ['apc', 'car'], ['tank', 'car', 'car'], ['apc', 'apc']];
-const WAVES = [['car', 'car'], ['apc', 'car'], ['tank', 'apc'], ['tank', 'tank', 'apc'], ['car', 'apc', 'apc'], ['tank', 'car', 'car']];
 
 /* ---- wrecks: burnt, smoking, cooling in four stages on the thermal sensor, then sinking into the ground (keep: base rubble stays
    until the base goes) ---- */
@@ -223,8 +202,8 @@ const LOCK_T = { aim: LOCK.t, hf: 0.8 };   // the reticle is "on" a target withi
 const RET_NEAR = 0.4, NEAR_ARMS = new Set(['g25', 'g30', 'b40', 'h105']);
 /* a trigger on target that lands off it anyway: [chance, metres off from, to] (the 25 mm sprays as it is) */
 const MISS = { g30: [0.25, 3, 7], b40: [0.2, 3, 8], h105: [0.2, 5, 12] };
-/* a light gun's round glancing off armour: the chance of a ricochet per hit by kind; at most RICO_MAX of them a step */
-const RICO = { g25: { car: 0.3, apc: 1 }, g30: { car: 0.4, apc: 1 }, b40: { apc: 0.7 } }, RICO_MAX = 8;
+/* a light gun's round glancing off armour: the chance of a ricochet per hit is the target's spec's `rico`; at most RICO_MAX of them a step */
+const RICO_MAX = 8;
 /* fewer enemies on the ground than this (× the enemies' share) within ZONE.r of the camera's point: the next arrivals are called at once */
 const ZONE_FILL = 12;
 /* the feed: the next group already coming in from just off the frame as the last one dies. Enemies on the ground within r of the
@@ -255,8 +234,8 @@ const ALLY_FEED = { gap: 3, every: 4, col: 25, near: 6, k: 0.8, inf: 45, move: 4
 /* infantry under fire: soldiers within max(r0, k × the blast's radius) of a hit run 8–16 m away from it for 2.5–4 s, not firing;
    their squad keeps twice its spacing for `spread` s. Once he has run, a soldier stands his ground for `rest` s (and fires) */
 const SCATTER = { r0: 10, k: 3, d: [8, 16], t: [2.5, 4], v: 3.6, spread: 10, rest: 4 };
-/* a knocked-out vehicle cooks off: pops by kind, the first not before COOK.first s, each on a strong beat (or COOK.late s on), COOK.gap s apart */
-const COOK = { tank: 3, apc: 2, car: 1, first: 0.6, gap: 0.5, late: 1.6, toss: 0.35 };
+/* a knocked-out vehicle cooks off: its spec's `cook` pops, the first not before COOK.first s, each on a strong beat (or COOK.late s on), COOK.gap s apart */
+const COOK = { first: 0.6, gap: 0.5, late: 1.6, toss: 0.35 };
 const _bm = new V3(), _bla = new V3(), _bt = new V3(), _bd = new V3(), _bp = new V3(), _bx = new V3(1, 0, 0), _br = new V3(), _bd2 = new V3(), _wobs = [];
 const BATTLE = {
   base: null, spent: 0, silent: 0, silentRT: 0, ruins: [], cols: [], squads: [], helis: [], focus: null, chase: null, log: [], stat: { in: 0, out: 0, seenIn: 0, seenOut: 0, shots: 0, uShots: 0, uBeat: 0, uBand: 0, uLate: 0, volleys: 0, drops: 0, uDmg: 0, splash: 0, salvos: 0, salvoBeat: 0, salvoLate: 0, subShots: 0, subOff: 0, rush: 0, hops: 0, near: 0, miss: 0, feed: 0, breaks: 0, cooks: 0, tosses: 0, ricochet: 0, dismounts: 0, outOf: 0, bailed: 0, doorMax: 0, allyFeed: 0, scatter: 0, refocus: 0, yield: 0, bypass: 0, ghost: 0, bump: 0, locks: 0, lockShots: 0, spared: 0, steer: 0, shove: 0, quiet: 0, unjam: 0, assaults: 0, deploys: 0, scatterV: 0, rescat: 0, lased: 0, clusters: 0, skeets: 0, skeetHits: 0, cluSalvo: [] }, surgeUntil: 0, rockets: [], forceUntil: 0,
@@ -267,7 +246,7 @@ const BATTLE = {
     this.beam.frustumCulled = false; this.beam.renderOrder = 8; this.beam.visible = false; scene.add(this.beam);
     this.beamGlow = new THREE.Mesh(geo, sensorMat(new THREE.MeshBasicMaterial({ color: 0xff1808, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 0.8));   // and a wide red haze round it
     this.beamGlow.frustumCulled = false; this.beamGlow.renderOrder = 8; this.beamGlow.visible = false; scene.add(this.beamGlow); this.lasHit = new V3();
-    for (const side in UNIT_TYPES) for (const type in UNIT_TYPES[side]) for (let v = 0; v < [].concat(UNIT_TYPES[side][type]).length; v++) unitModel(side, type, v);   // (every model built now, under the splash)
+    for (const id in UNIT_VARIANTS) unitModel(id);   // (every model built now, under the splash)
     for (const type in BASE_MODELS) baseModel(type);
   },
   after(d, fn) { this.pend.push({ t: T + d, fn }); },
@@ -337,8 +316,8 @@ const BATTLE = {
   /* the first arrivals: a column on a road into the camera's zone from just out of sight (150–250 m), the allies to meet it */
   firstWave() {
     const node = this.toPlace(GUNSHIP.look.x, GUNSHIP.look.z); if (node.node < 0) return;
-    if (this.columnTo('enemy', node, pick(WAVES), true)) this.stat.first = T; else this.columnTo('enemy', node, pick(WAVES));
-    this.columnTo('ally', node, pick(QRF_TYPES));
+    if (this.columnTo('enemy', node, pick(UNIT_MIX.wave), true)) this.stat.first = T; else this.columnTo('enemy', node, pick(UNIT_MIX.wave));
+    this.columnTo('ally', node, pick(UNIT_MIX.qrf));
   },
   standDown() {
     this.downT = T; this.focus = this.chase = null;
@@ -390,7 +369,7 @@ const BATTLE = {
         const loop = patrolLoop(C.x, C.z, ...ALLY_LOOP, [L0.position.x, L0.position.z]); if (loop.length < 3) continue;
         const on = loopOn(loop); if (on) { q.wps = on; q.wi = 0; } else { q.wps = loop; q.wi = 1; } q.wait = 0; q.go = T + 10; q.reT = T + 4; q.feed = true; q.loopC = [C.x, C.z]; this.stat.regroup = (this.stat.regroup || 0) + 1;   // (round the point only, not back out to where they were)
       }
-      if (!av && T > this.nextAllyCol) { this.nextAllyCol = T + ALLY_FEED.col; if (this.columnTo('ally', this.toPlace(C.x, C.z, 200), pick(QRF_TYPES), true)) this.stat.allyFeed++; }
+      if (!av && T > this.nextAllyCol) { this.nextAllyCol = T + ALLY_FEED.col; if (this.columnTo('ally', this.toPlace(C.x, C.z, 200), pick(UNIT_MIX.qrf), true)) this.stat.allyFeed++; }
     }
     if (this.slow()) {   // group by group: the ground round the point cleared, a break, then the next group
       const clear = n <= 2 && !UNITS.some(u => u.side === 'enemy' && u.alive && u.kind !== 'struct' && this.inFrame(u.pos));   // (the group gone: a straggler or two out of the frame do not count)
@@ -400,7 +379,7 @@ const BATTLE = {
       if (!clear) return false;
     } else this.breakUntil = 0;
     const p = this.pace(); if (nf >= Math.round(lerp(F.want[0], F.want[1], p) * k * INT().feed) || T < this.nextFeed || all >= F.cap * k || allG >= F.max * k) return false;   // (nf: by the frame, not the 220 m round it)
-    if (ev && Math.random() < F.sq ? this.edgeSquad() :   /* (no armour of theirs round the point: a column) */ this.columnTo('enemy', this.toPlace(C.x, C.z, 200), pick(WAVES), true) || this.edgeSquad()) { this.nextFeed = T + lerp(F.every[0], F.every[1], p); this.stat.feed++; }
+    if (ev && Math.random() < F.sq ? this.edgeSquad() :   /* (no armour of theirs round the point: a column) */ this.columnTo('enemy', this.toPlace(C.x, C.z, 200), pick(UNIT_MIX.wave), true) || this.edgeSquad()) { this.nextFeed = T + lerp(F.every[0], F.every[1], p); this.stat.feed++; }
     return false;
   },
   /* the enemy's squads sent in to the fight (`roam`: edgeSquad, squadAt near the zone) as the allies' fireteams: the sensor's point
@@ -454,22 +433,22 @@ const BATTLE = {
     if (T > this.nextHeli) { this.nextHeli = T + rand(40, 70) / (k * I.heli); if (this.helis.filter(h => h.alive && !h.retreat).length < Math.round(2 * k * I.heli)) this.spawnHeli(); }   // (with a base or without, whatever the allies' share)
     // the allies' quick reaction force: a column and fireteams into the camera's zone (where the fight is), so there are always some of them in it
     const ka = CFG.allies / 100; if (ka <= 0) return;   // (the allies' share: how many and how often)
-    if (T > this.nextQrf) { this.nextQrf = T + rand(20, 35) / ka; let n = 0; for (const u of UNITS) if (u.side === 'ally' && u.col && Math.hypot(u.pos.x - L.x, u.pos.z - L.z) < ZONE.r) n++; if (n < Math.round(4 * ka)) this.columnTo('ally', this.toPlace(L.x, L.z), pick(QRF_TYPES), true); }
+    if (T > this.nextQrf) { this.nextQrf = T + rand(20, 35) / ka; let n = 0; for (const u of UNITS) if (u.side === 'ally' && u.col && Math.hypot(u.pos.x - L.x, u.pos.z - L.z) < ZONE.r) n++; if (n < Math.round(4 * ka)) this.columnTo('ally', this.toPlace(L.x, L.z), pick(UNIT_MIX.qrf), true); }
     if (T > this.nextAsq) { this.nextAsq = T + rand(15, 30) / ka; if (this.squads.filter(s => !s.flee && s.side === 'ally').length < Math.max(1, Math.round(2 * ka))) this.squadAt('ally', L.x, L.z, 150, 240, 25, 70, true); }
   },
   spawnColumn() {
     const N = ROADNET, h = this.toPlace(GUNSHIP.look.x, GUNSHIP.look.z); let k = -1;
-    if (h.node >= 0 && Math.random() < 0.6 && this.columnTo('enemy', h, pick(WAVES))) { this.columnTo('ally', h, pick(QRF_TYPES)); return; }   // (mostly from 180–420 m down a road into the camera's zone, the allies meeting it there)
+    if (h.node >= 0 && Math.random() < 0.6 && this.columnTo('enemy', h, pick(UNIT_MIX.wave))) { this.columnTo('ally', h, pick(UNIT_MIX.qrf)); return; }   // (mostly from 180–420 m down a road into the camera's zone, the allies meeting it there)
     for (let t = 0; t < 40 && k < 0; t++) { const c = randi(0, N.n - 1), x = N.X[c], z = N.Z[c]; if (!N.BR[c] && this.hidden(x, z, 0.8) && !UNITS.some(u => u.side === 'ally' && Math.hypot(u.pos.x - x, u.pos.z - z) < 160)) k = c; }
     if (k < 0) return;
     const opts = this.dests(); if (!opts.length) return;
     const dest = pick(opts), nodes = N.route(k, dest.node); if (!nodes || nodes.length < 30) return;
     const path = Path.fromNodes(nodes, null, dest.tail); if (!this.hidden(path.p[Math.min(path.p.length - 1, 14)].x, path.p[Math.min(path.p.length - 1, 14)].z, 0.8) || !this.roadFree(path, 3)) return;
-    const col = new Column(pick(WAVES).map(t => new Vehicle(t, 'enemy'))); col.place(path);
+    const col = new Column(pick(UNIT_MIX.wave).map(t => new Vehicle(t, 'enemy'))); col.place(path);
     for (const v of col.u) this.seen('in', v.pos);
     this.cols.push({ col, hold: false, retreat: false });
     // the allies meet it: a column of theirs some 350 m down its road, driving towards it (the fight starts within seconds, wherever that is)
-    if (!(nodes.length > 110 && this.allyRoom() && this.columnOn('ally', nodes.slice(50, 90).reverse(), pick(QRF_TYPES)))) this.columnTo('ally', dest, pick(QRF_TYPES));
+    if (!(nodes.length > 110 && this.allyRoom() && this.columnOn('ally', nodes.slice(50, 90).reverse(), pick(UNIT_MIX.qrf)))) this.columnTo('ally', dest, pick(UNIT_MIX.qrf));
   },
   /* a column of a side driving to a road node from 180–420 m away (out of sight, not next to the other side) */
   columnTo(side, dest, types, near) {
@@ -636,7 +615,7 @@ const BATTLE = {
     const d = pick(c), node = ROADNET.nearest(d.x, d.z, 160); this.spots.push({ x: d.x, z: d.z });
     const [r0, r1] = zone ? [150, 240] : [10, 60];
     this.squadAt('enemy', d.x, d.z, r0, r1, 25, 70, zone); if (Math.random() < 0.6) this.squadAt('enemy', d.x, d.z, r0, r1, 25, 70, zone);
-    this.columnTo('enemy', node, pick(WAVES)); this.columnTo('ally', node, pick(QRF_TYPES));
+    this.columnTo('enemy', node, pick(UNIT_MIX.wave)); this.columnTo('ally', node, pick(UNIT_MIX.qrf));
     if (CFG.allies > 0) this.squadAt('ally', d.x, d.z, zone ? 150 : 70, zone ? 240 : 130, 50, 110, zone);
   },
   /* are there allied vehicles within 200 m of p? */
@@ -649,18 +628,18 @@ const BATTLE = {
     const L = GUNSHIP.look; let p = null;   // (in from some 700 m off the fight, out of sight: it is over the frame within half a minute)
     for (let t = 0; t < 12 && !p; t++) { const a = rand(0, TAU), x = clamp(L.x + Math.cos(a) * 700, -MAP_HALF + 60, MAP_HALF - 60), z = clamp(L.z + Math.sin(a) * 700, -MAP_HALF + 60, MAP_HALF - 60); if (this.hidden(x, z, 0.3)) p = new V3(x, groundH(x, z) + 140, z); }
     if (!p) { const a = rand(0, TAU); p = new V3(Math.cos(a) * 1500, 140, Math.sin(a) * 1500); }
-    const h = new Heli(randi(0, UNIT_TYPES.enemy.heli.length - 1), 'enemy', null, p); this.helis.push(h); this.seen('in', p);
+    const h = new Heli(randi(0, UNIT_LIST.enemy.heli.length - 1), 'enemy', null, p); this.helis.push(h); this.seen('in', p);
   },
 
   /* ---- units shooting at each other ---- */
   think(u, dt, fight) {
-    const F = FIRE[u.kind]; if (!F) return;
+    const F = u.spec.fire; if (!F) return;
     if (!fight || u.retreat || u.state === 'pad' || u.state === 'crash') { u.tgt = u.mgTgt = null; return; }
     if (u.tgt && !u.tgt.alive) { u.tgt = null; u.tgtGoneT = T; }   // (its turret holds where it was a while: Vehicle.pose)
     if (u.troops && T > (u.dropT || 0)) this.dismount(u);
     if ((u.think -= dt) <= 0) { u.think = rand(0.7, 1.3); const had = u.tgt; u.tgt = this.pickTarget(u, F); if (!u.tgt && had) u.tgtGoneT = T; }
     if (u.tgt && (u.cool -= dt) <= 0) { if (!u.ready) u.ready = T; else if (T - u.ready > 3) { this.stat.uLate++; this.unitShot(u); } }   // (reloaded: it waits for a beat; with none, it fires anyway)
-    if (MG.kinds[u.kind] && !u.dead) this.mgThink(u, dt);
+    if (u.spec.mg && !u.dead) this.mgThink(u, dt);
   },
   /* ---- a vehicle's machine gun at infantry (MG) ---- */
   mgThink(u, dt) {
@@ -679,17 +658,17 @@ const BATTLE = {
   },
   /* reloaded, on its beat: a burst at its soldier; hit or miss decided now, the round that hits (if one does) picked */
   mgFire(u) {
-    const t = u.mgTgt, r = this.pace(); u.mgReady = 0; u.mgCool = rand(MG.reload[0], MG.reload[1]) / (u.side === 'ally' ? ALLY_RATE[u.kind] : 1) / r;
+    const t = u.mgTgt, r = this.pace(); u.mgReady = 0; u.mgCool = rand(MG.reload[0], MG.reload[1]) / (u.side === 'ally' ? u.spec.allyRate : 1) / r;
     if (!t || !t.alive || T < u.aaUntil) return;
     if (!VIEW.near(u.pos, FIRE_NEAR) && !VIEW.near(t.pos, FIRE_NEAR)) { this.stat.quiet++; return; }
-    const n = randi(MG.n[0], MG.n[1]), dmg = MG.dmg * (u.side === 'ally' ? ALLY_DPS / ALLY_RATE[u.kind] : ALLY_TOUGH_K(t)) / r;
+    const n = randi(MG.n[0], MG.n[1]), dmg = MG.dmg * (u.side === 'ally' ? ALLY_DPS / u.spec.allyRate : ALLY_TOUGH_K(t)) / r;
     this.mgBursts.push({ u, t, p: t.pos.clone(), n, k: randi(1, n), hit: Math.random() < MG.acc, dmg, tick: 0, wait: 0 }); u.mgUntil = T + 1.5 + n * MG.tick + MG.wait;
     this.stat.mgBursts = (this.stat.mgBursts || 0) + 1;
   },
   /* where its rounds leave: the roof gun's muzzle, else the coaxial's beside the turret's gun */
   mgMuzzle(u, out) {
     if (u.mg) return u.mgMuzzle(out);
-    const b = u.turret ? u.yaw - u.turret.rotation.y : u.yaw; return out.set(u.pos.x + Math.cos(b) * 2.5, u.pos.y + FIRE[u.kind].mh, u.pos.z + Math.sin(b) * 2.5);
+    const b = u.turret ? u.yaw - u.turret.rotation.y : u.yaw; return out.set(u.pos.x + Math.cos(b) * 2.5, u.pos.y + u.spec.fire.mh, u.pos.z + Math.sin(b) * 2.5);
   },
   mgUpdate(dt) {
     for (let i = this.mgBursts.length - 1; i >= 0; i--) {
@@ -754,11 +733,11 @@ const BATTLE = {
   pace() { let r = (0.75 + 1.25 * AUD.drive) * (1 + 0.4 * AUD.tempo); if (AUD.calm) r /= 1.5; if (T < this.surgeUntil) r *= 2; return r; },
   unitShot(u) {
     if (u.kind === 'heli' && u.off(u.tgt) > HELI_ATK.cone) { u.think = 0; this.stat.heliHeld = (this.stat.heliHeld || 0) + 1; return false; }   // (turned off it since: holds fire, still loaded, and picks again)
-    const F = FIRE[u.kind], r = this.pace(); u.ready = 0;
-    u.cool = rand(F.reload[0], F.reload[1]) / (u.side === 'ally' ? ALLY_RATE[u.kind] : 1) / r;
+    const F = u.spec.fire, r = this.pace(); u.ready = 0;
+    u.cool = rand(F.reload[0], F.reload[1]) / (u.side === 'ally' ? u.spec.allyRate : 1) / r;
     if (!VIEW.near(u.pos, FIRE_NEAR) && !VIEW.near(u.tgt.pos, FIRE_NEAR)) { this.stat.quiet++; return; }   // (FIRE_NEAR: it holds fire, reloaded again)
-    if (u.kind === 'inf' && RPG.dmg[u.tgt.kind] && u.at && T > (u.rpgT || 0)) { this.rpg(u, u.tgt); return; }   // (a vehicle and a rocket ready: the rocket)
-    if (!VS[u.kind][u.tgt.kind]) return;   // (rifles at armour: no harm, no shot)
+    if (u.kind === 'inf' && u.tgt.spec.rpg && u.at && T > (u.rpgT || 0)) { this.rpg(u, u.tgt); return; }   // (a vehicle and a rocket ready: the rocket)
+    if (!u.spec.vs[u.tgt.kind]) return;   // (rifles at armour: no harm, no shot)
     this.stat.uShots++; this.unitFire(u, u.tgt, F, r);
   },
   /* a beat: the units that have reloaded and whose band it is fire (any that waited 1.2 s too); a strong one (or a drop) is a volley of
@@ -769,15 +748,15 @@ const BATTLE = {
     for (const h of UNITS) if (h.kind === 'heli' && h.arm && (band !== 'high' || st > 1.4) && this.salvo(h, h.arm.tgt)) this.stat.salvoBeat++;   // (a helicopter lined up on a target dead ahead: the salvo on this beat)
     for (let i = 0; i < UNITS.length && n < UNIT_BEAT_MAX; i++) {
       const u = UNITS[i]; if (!u.ready || !u.tgt || !u.tgt.alive) continue;
-      const mine = FIRE[u.kind].band === band;
+      const mine = u.spec.fire.band === band;
       if ((mine || T - u.ready > 1.2 || (all && this.inFrame(u.pos))) && this.unitShot(u) !== false) { this.stat.uBeat++; if (mine) this.stat.uBand++; n++; }   // (false: held, a helicopter turned off its target: no shot, no place in the volley)
     }
     if (all && n > 2) this.stat.volleys++;
   },
   pickTarget(u, F) {
     if (u.kind === 'heli') return this.heliTarget(u, F);
-    if (u.at && T > (u.rpgT || 0)) { let a = null, ad = RPG.range; for (const o of UNITS) { if (o.side === u.side || !o.alive || !RPG.dmg[o.kind]) continue; const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z); if (d > RPG.min && d < ad) { ad = d; a = o; } } if (a) return a; }   // (a rocket ready: at the nearest vehicle in reach first)
-    const V = VS[u.kind], tr = u.turret, b = tr ? u.yaw - tr.rotation.y : 0;   // (b: where its gun points now)
+    if (u.at && T > (u.rpgT || 0)) { let a = null, ad = RPG.range; for (const o of UNITS) { if (o.side === u.side || !o.alive || !o.spec.rpg) continue; const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z); if (d > RPG.min && d < ad) { ad = d; a = o; } } if (a) return a; }   // (a rocket ready: at the nearest vehicle in reach first)
+    const V = u.spec.vs, tr = u.turret, b = tr ? u.yaw - tr.rotation.y : 0;   // (b: where its gun points now)
     const score = (o, d) => tr ? d * (1 + TURRET_PICK.turn * Math.abs(angleWrap(Math.atan2(o.pos.z - u.pos.z, o.pos.x - u.pos.x) - b)) / Math.PI) : d;
     let best = null, bs = Infinity;
     for (const o of UNITS) { if (o.side === u.side || !V[o.kind]) continue; const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z); if (d >= F.range) continue; const s = score(o, d); if (s < bs) { bs = s; best = o; } }
@@ -786,7 +765,7 @@ const BATTLE = {
   },
   /* a helicopter's gun: only within HELI_ATK.cone of its nose; the target it goes for first, else the nearest there */
   heliTarget(u, F) {
-    const V = VS.heli, c = HELI_ATK.cone, a = u.atk && u.atk.tgt, ok = (o, d) => o.alive && o.side !== u.side && V[o.kind] && d < F.range && u.off(o) < c;
+    const V = u.spec.vs, c = HELI_ATK.cone, a = u.atk && u.atk.tgt, ok = (o, d) => o.alive && o.side !== u.side && V[o.kind] && d < F.range && u.off(o) < c;
     if (a && ok(a, Math.hypot(a.pos.x - u.pos.x, a.pos.z - u.pos.z))) return a;
     let best = null, bd = F.range; for (const o of UNITS) { const d = Math.hypot(o.pos.x - u.pos.x, o.pos.z - u.pos.z); if (d < bd && ok(o, d)) { bd = d; best = o; } }   // (the distance first: the angle only for what is in range)
     return best;
@@ -798,7 +777,7 @@ const BATTLE = {
     _bd.multiplyScalar(F.v / d);
     for (let i = 0; i < F.n; i++) { _bt.copy(_bd); if (i) { _bt.x += rand(-6, 6); _bt.y += rand(-4, 4); _bt.z += rand(-6, 6); _bt.multiplyScalar(1 - i * 0.07); } FX.tracers.spawn(_bm, _bt, { life: fl, len: F.len, w: F.w, color: col, glow: TRACER_GLOW.unit }); }
     if (F.flash) FX.flash.spawn(_bm, { s0: F.flash * 2, s1: F.flash * 4, life: 0.12 });
-    const dmg = F.dmg * VS[u.kind][t.kind] * (u.side === 'ally' ? ALLY_DPS / ALLY_RATE[u.kind] : ALLY_TOUGH_K(t)) / (pace || 1), side = u.side;
+    const dmg = F.dmg * u.spec.vs[t.kind] * (u.side === 'ally' ? ALLY_DPS / u.spec.allyRate : ALLY_TOUGH_K(t)) / (pace || 1), side = u.side;
     this.after(fl, () => {
       if (F.blast) hitFx(x, y, z, F.blast, air);
       if (hit && side === 'ally' && t instanceof Vehicle && !this.inPlay(t.pos)) this.stat.spared++;   // (COL_ZONE: no harm out there)
@@ -828,7 +807,7 @@ const BATTLE = {
     for (const m of this.missiles) {
       const G = m.G, w = m.w, S = G.air ? 0 : SPLASH[w.id] || 0, r = Math.max(G.r, S); if (G.cluster || (!w.hitSet.has(u.kind) && !S) || fly !== !!G.air) continue;
       const on = m.tgt === u || (m.laser && S0 && S0.m === m && S0.tgt === u), d = on ? 0 : Math.max(0, Math.hypot(u.pos.x - m.to.x, u.pos.z - m.to.z) - (u.kind === 'struct' ? 3 : u.kind === 'inf' ? 0 : 1.5)); if (d >= (u.kind === 'struct' ? structReach(w, r) : r)) continue;
-      const A = ARMOR[w.id]; s += m.dmg * (1 - d / r) * (u.kind === 'inf' ? 3 : 1) * (A && A[u.kind] || 1);
+      s += m.dmg * (1 - d / r) * (u.kind === 'inf' ? 3 : 1) * (u.spec.armor[w.id] || 1);
     }
     return s;
   },
@@ -913,7 +892,7 @@ const BATTLE = {
       let best = null, bs = 0;
       for (const w of ARMS.enabled()) {
         if (!HEAVY_ARMS.has(w.id) || !ARMS.ready(w)) continue;
-        let s = 0; for (const u of UNITS) if (this.canHit(w, u)) s += (PREF[w.id] && PREF[w.id][u.kind]) || 1;
+        let s = 0; for (const u of UNITS) if (this.canHit(w, u)) s += u.spec.pref[w.id] || 1;
         if (s > bs) { bs = s; best = w; }
       }
       if (best && best.id !== ARMS.cur) { ARMS.select(best.id); this.focus = null; HUD.markArms(); this.nextSwitch = T + rand(7, 12); }
@@ -1038,8 +1017,8 @@ const BATTLE = {
       const fly = u.kind === 'heli' && u.pos.y > groundH(u.pos.x, u.pos.z) + 8; if (fly !== !!air) continue;
       const d = Math.max(0, Math.hypot(u.pos.x - p.x, u.pos.z - p.z, air ? u.pos.y - p.y : 0) - (u.kind === 'struct' ? 3 : u.kind === 'inf' ? 0 : 1.5)); if (d >= (u.kind === 'struct' ? structReach(w, r) : r)) continue;   // (a structure: only what lands on it, STRUCT_REACH)
       if (aimed) this.note(w, u); else this.stat.splash++;   // (the weapon's log keeps to its table: what it was fired at)
-      const A = ARMOR[w.id]; hurt(u, dmg * (1 - d / r) * (u.kind === 'inf' ? 3 : 1) * (A && A[u.kind] || 1));
-      const ri = aimed && u.alive && RICO[w.id] && RICO[w.id][u.kind]; if (ri && Math.random() < ri) this.ricochet(u);
+      hurt(u, dmg * (1 - d / r) * (u.kind === 'inf' ? 3 : 1) * (u.spec.armor[w.id] || 1));
+      const ri = aimed && u.alive && u.spec.rico[w.id]; if (ri && Math.random() < ri) this.ricochet(u);
     }
     if (!air) { this.scare(p, r, 'enemy'); this.scatterNear(p); }
   },
@@ -1072,7 +1051,7 @@ const BATTLE = {
   },
   /* ---- a knocked-out vehicle cooking off: its pops wait for strong beats ---- */
   cookOff(v) {
-    const n = v.kind === 'car' ? (Math.random() < 0.5 ? COOK.car : 0) : COOK[v.kind] || 0; if (!n || !AUD.fighting) return;
+    const c = v.spec.cook, n = !c ? 0 : c.p != null ? (Math.random() < c.p ? c.n : 0) : c.n; if (!n || !AUD.fighting) return;
     this.cooks.push({ v, pos: v.pos, n, next: T + COOK.first, late: T + COOK.first + COOK.late });
   },
   cookBeat(band, st) { if (AUD.calm || !(st > 1.45 || band === 'low')) return; for (let i = this.cooks.length - 1; i >= 0; i--) if (T >= this.cooks[i].next) { this.stat.cookBeat = (this.stat.cookBeat || 0) + 1; this.pop(i); } },
@@ -1129,7 +1108,7 @@ const BATTLE = {
     const from = new V3(u.pos.x, u.pos.y + 1.5, u.pos.z), dur0 = Math.hypot(t.pos.x - from.x, t.pos.z - from.z) / RPG.v; this.velOf(t, _bd);
     const hit = Math.random() < RPG.acc, a = rand(0, TAU), off = hit ? 0 : rand(3, 7), to = new V3(t.pos.x + _bd.x * dur0 + Math.cos(a) * off, 0, t.pos.z + _bd.z * dur0 + Math.sin(a) * off);
     to.y = hit ? t.pos.y + t.ah * 0.5 : groundH(to.x, to.z); u.a = Math.atan2(to.z - from.z, to.x - from.x);   // (he turns to it)
-    const len = from.distanceTo(to); this.rockets.push({ from, to, t: 0, dur: len / RPG.v, len, side: u.side, rpg: true, tgt: hit ? t : null, dmg: RPG.dmg[t.kind] * (u.side === 'ally' ? 1 : ALLY_TOUGH_K(t)) });
+    const len = from.distanceTo(to); this.rockets.push({ from, to, t: 0, dur: len / RPG.v, len, side: u.side, rpg: true, tgt: hit ? t : null, dmg: t.spec.rpg * (u.side === 'ally' ? 1 : ALLY_TOUGH_K(t)) });
     FX.flash.spawn(from, { s0: 1.2, s1: 2.6, life: 0.08 }); FX.smoke.spawn(from, { s0: 1, s1: 4, life: 1.4, a0: 0.4, color: 0xd8d8d0, v: _bp.set(-Math.cos(u.a) * 4, 0.5, -Math.sin(u.a) * 4) });   // (the backblast)
   },
   flyRockets(dt) {
@@ -1195,28 +1174,30 @@ const BATTLE = {
     this.chase = null;
     if (here && !man) {   // enemies here that no enabled weapon may hit: the sensor stays on them and the allies are called in to finish them
       this.lookAt(here);
-      if (!this.waitT) { this.waitT = T + 40; if (!this.backed(here.pos)) this.columnTo('ally', this.toPlace(here.pos.x, here.pos.z), pick(QRF_TYPES)); }
+      if (!this.waitT) { this.waitT = T + 40; if (!this.backed(here.pos)) this.columnTo('ally', this.toPlace(here.pos.x, here.pos.z), pick(UNIT_MIX.qrf)); }
       if (T < this.waitT) return;
     } else this.waitT = 0;
     const en = man && w ? [w] : ARMS.enabled(); let best = null, bd = 1e9;   // (a weapon chosen by hand: to what it can hit)
     for (const u of UNITS) { if (u.side !== 'enemy' || !en.some(q => q.hitSet.has(u.kind)) || !this.reach(u) || this.doomed(u)) continue; let d = Math.hypot(u.pos.x - GUNSHIP.look.x, u.pos.z - GUNSHIP.look.z); const ad = this.allyD(u.pos); if (ad < MIXED.r) d *= MIXED.k; else if (ad < 80) d *= 0.25; else if (d * 0.4 < bd && this.backed(u.pos)) d *= 0.4; if (d < bd) { bd = d; best = u; } }   // (rather where the allies are in the frame with them (MIXED), then where they are near; backed() only for one that could win)
     if (best) bd = Math.hypot(best.pos.x - GUNSHIP.look.x, best.pos.z - GUNSHIP.look.z);
-    if (best && !this.backed(best.pos) && T > this.nextCall) { this.nextCall = T + 25; this.columnTo('ally', this.toPlace(best.pos.x, best.pos.z), pick(QRF_TYPES)); }   // (nobody of ours there: a column is called in)
+    if (best && !this.backed(best.pos) && T > this.nextCall) { this.nextCall = T + 25; this.columnTo('ally', this.toPlace(best.pos.x, best.pos.z), pick(UNIT_MIX.qrf)); }   // (nobody of ours there: a column is called in)
     if (!best) { if (man) this.manualUntil = 0; return; }   // (nothing anywhere for the chosen weapon: the auto-switching takes over)
     this.seekT = T + (man ? 2.5 : 5);
     if (bd < ZONE.r) { this.lookAt(best); this.chase = best; } else if (!GUNSHIP.mayLeave(this.dry())) this.rush(); else GUNSHIP.goTo(VIEW.clampIn({ n: 'tgt', x: best.pos.x, z: best.pos.z }));
   },
+  /* how much the auto-switching wants weapon `id` for these units of a kind: their specs' `pref`, averaged (1 unless listed) */
+  prefOf(L, id) { const p0 = L[0].spec.pref[id] || 1; let s = 0, same = true; for (const u of L) { const p = u.spec.pref[id] || 1; s += p; if (p !== p0) same = false; } return same ? p0 : s / L.length; },
   /* the auto-switching: the enabled weapon that suits what is in the frame and how heavy the music is */
   autoArm() {
     if (!CFG.autoArms || T < this.manualUntil || T < this.autoTick || this.lock || this.lase) return;   // (never in the middle of a lock, nor with a Hellfire on its way)
     const P = this.pod; if (P && P.id === ARMS.cur && P.n < P.of) return;   // (nor mid-salvo: its rockets ripple off for up to 1.25 s, the pod's marks with them; pending ones are not yet `incoming`)
     this.autoTick = T + 1;
     const w0 = ARMS.w, s0 = w0 && ARMS.st[w0.id], hop = w0 && w0.mag && s0.reload > Math.max(RELOAD_HOP, 2 * (AUD.beatP || 0.5));   // (the weapon in hand reloads for a while: one that is ready fires meanwhile)
-    const cnt = {}; let any = false; for (const u of UNITS) if (u.side === 'enemy' && this.inFrame(u.pos) && this.reach(u) && !this.doomed(u)) { cnt[u.kind] = (cnt[u.kind] || 0) + 1; any = true; }
+    const cnt = {}, by = this._byKind || (this._byKind = {}); for (const k in by) by[k].length = 0; let any = false; for (const u of UNITS) if (u.side === 'enemy' && this.inFrame(u.pos) && this.reach(u) && !this.doomed(u)) { cnt[u.kind] = (cnt[u.kind] || 0) + 1; (by[u.kind] || (by[u.kind] = [])).push(u); any = true; }
     if (!any) return;
     let best = null, bs = 0, cur = 0, alt = null, as = 0;   // (switching at once if the one in hand has nothing to do here, else after its dwell)
     for (const w of ARMS.enabled()) {
-      let s = 0; for (const k of w.hitSet) if (cnt[k]) s += Math.min(4, cnt[k]) * ((PREF[w.id] && PREF[w.id][k]) || 1);
+      let s = 0; for (const k of w.hitSet) if (cnt[k]) s += Math.min(4, cnt[k]) * this.prefOf(by[k], w.id);
       s *= (HEAVY_ARMS.has(w.id) ? 0.6 + 0.8 * AUD.heavy : 1.2 - 0.4 * AUD.heavy) * (ARMS.ready(w) ? 1 : 0.5);
       if (w.id === ARMS.cur) cur = s; if (s > bs) { bs = s; best = w; }
       if (w.id !== ARMS.cur && ARMS.ready(w) && s > as) { as = s; alt = w; }

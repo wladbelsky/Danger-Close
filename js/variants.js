@@ -1,0 +1,106 @@
+'use strict';
+/* ===== Every combatant's numbers in one place: the role (UNIT_KINDS) and the model (UNIT_VARIANTS) =====
+   A unit's `kind` is its role (inf, car, apc, tank, heli, struct): what the weapons' tables (WEAPONS.hits), the HUD and the fight's
+   rules go by. A variant is a model of a role on a side: it takes its role's numbers and overrides what differs (a nested table such
+   as `fire` or `pref` is merged key by key). Each unit carries the merged numbers as `u.spec` (enlist). A new vehicle is one entry in
+   UNIT_VARIANTS (and its builder in js/armor.js or js/helis.js); a role it may take in a column is UNIT_MIX's.
+
+   Fields (a missing one: none / not):
+   hp        hit points
+   ah        where to aim above its position, m;  trackH: the HUD bracket's height, m
+   speed     m/s on a road;  coast: m/s per second a wreck rolling on slows at (Vehicle.coast);  troops: [min, max] soldiers it carries
+   standoff  m the other side's infantry keeps off it (armourNear, STANDOFF_IN)
+   fire      how it shoots: range, reload [s], n tracers a shot, v m/s, len / w the tracer's look, acc, dmg, mh (the muzzle's height),
+             band (the beat it fires on), blast (a hit's size), flash (the muzzle's)
+   vs        damage factor of its fire on each kind (0: not a target for it)
+   allyRate  the allies' fire: that much more often (and each round that much less: ALLY_DPS)
+   mg        a machine gun at the other side's infantry (MG: the roof gun, or the coaxial where it has none)
+   rpg       the damage a rocket from an infantry launcher does to it (RPG; none: not a target for one)
+   armor     a factor on the gunship's weapons' damage to it, by weapon id (the light guns on armour, the GBU-39 on a building)
+   rico      by weapon id: the chance a round glances off it (RICO)
+   pref      by weapon id: how much the auto-switching wants that weapon for it (1 unless listed)
+   cook      a wreck cooking off: n pops (p: the chance it cooks off at all)
+   lamp      its headlights: ahead of the centre, to each side, up, m (js/lights.js)
+   w         a variant's weight when its side's role is drawn (variantFor; 1 unless listed)                                       */
+const UNIT_KINDS = {
+  inf: {
+    hp: 1, ah: 1.1, allyRate: 1.6,
+    fire: { range: 90, reload: [1.5, 3.5], n: 1, v: 320, len: 3.5, w: 0.13, acc: 0.3, dmg: 0.5, mh: 1.3, band: 'high' },
+    vs: { inf: 1, car: 0.3, apc: 0, tank: 0, heli: 0.06, struct: 0 },
+    pref: { g25: 3, g30: 1.5, h105: 0.8, b40: 1.5, apk: 2, gbu: 0.8, cbu: 1, las: 1.5, rail: 1.2 }
+  },
+  car: {
+    hp: 3, ah: 1.3, trackH: 1.5, speed: 12, coast: 2.5, standoff: 16, allyRate: 1.6, rpg: 3,
+    fire: { range: 150, reload: [1.6, 3], n: 3, v: 340, len: 5, w: 0.2, acc: 0.35, dmg: 0.6, mh: 2, band: 'high', flash: 0.5 },
+    vs: { inf: 1, car: 1, apc: 0.3, tank: 0, heli: 0.6, struct: 0 },
+    armor: { g25: 0.6, g30: 0.8 }, rico: { g25: 0.3, g30: 0.4 }, cook: { n: 1, p: 0.5 }, lamp: [2.3, 0.7, 1.0],
+    pref: { g25: 1.5, g30: 2.5, h105: 1.5, b40: 2.5, hf: 1.5, apk: 2.5, gbu: 1.2, cbu: 2, las: 1.5, rail: 1.5 }
+  },
+  apc: {
+    hp: 7, ah: 1.9, trackH: 2.2, speed: 9.5, coast: 3, standoff: 32, troops: [4, 6], allyRate: 1.6, mg: true, rpg: 4,
+    fire: { range: 180, reload: [2, 4], n: 3, v: 380, len: 6, w: 0.26, acc: 0.4, dmg: 1.4, mh: 2.6, band: 'mid', blast: 0.35, flash: 0.8 },
+    vs: { inf: 1, car: 1.4, apc: 1, tank: 0.25, heli: 1, struct: 0.3 },
+    armor: { g25: 0.2, g30: 0.4 }, rico: { g25: 1, g30: 1, b40: 0.7 }, cook: { n: 2 }, lamp: [3.3, 0.95, 1.4],
+    pref: { g25: 0.3, g30: 2, h105: 2.5, b40: 2.2, hf: 2.5, apk: 2, gbu: 2, cbu: 3, las: 1.5, rail: 2 }
+  },
+  tank: {
+    hp: 14, ah: 1.9, trackH: 2.2, speed: 8, coast: 4, standoff: 45, allyRate: 1.3, mg: true, rpg: 5,
+    fire: { range: 230, reload: [5, 8], n: 1, v: 520, len: 7, w: 0.4, acc: 0.45, dmg: 7, mh: 2.2, band: 'low', blast: 1.2, flash: 2.2 },
+    vs: { inf: 0.3, car: 1, apc: 1, tank: 1, heli: 0, struct: 0.5 },
+    cook: { n: 3 }, lamp: [3.4, 1.15, 1.5],
+    pref: { h105: 4, hf: 5, gbu: 4, cbu: 3.5, las: 1.5, rail: 3 }
+  },
+  heli: {
+    hp: 6, ah: 1.5, trackH: 2.5, allyRate: 2.8,
+    fire: { range: 260, reload: [1.4, 2.8], n: 2, v: 260, len: 6, w: 0.3, acc: 0.4, dmg: 2.5, mh: 0, band: 'mid', blast: 0.8 },
+    vs: { inf: 1, car: 1, apc: 1, tank: 0.8, heli: 0.6, struct: 0.6 },
+    pref: { aim: 8, las: 3, rail: 2 }
+  },
+  struct: {   // (the enemy base's structures: their hit points by type, STRUCT_HP)
+    hp: 8, ah: 1.5, armor: { gbu: 3 },   // (the GBU-39 brings a building down: the HQ's 60 at one bomb)
+    pref: { g30: 0.8, h105: 2.5, hf: 1.5, apk: 1.5, gbu: 4 }
+  }
+};
+/* the models, by id; the order is the order they are built in under the splash, and a side's helicopters' order is ALLIES.fly's */
+const UNIT_VARIANTS = {
+  abrams:    { side: 'ally',  kind: 'tank', build: buildAbrams },
+  bradley:   { side: 'ally',  kind: 'apc',  build: buildBradley },   // (no roof gun: its coaxial, MG.coax)
+  humvee:    { side: 'ally',  kind: 'car',  build: buildHumvee },
+  ah64:      { side: 'ally',  kind: 'heli', build: buildAH64 },
+  uh60:      { side: 'ally',  kind: 'heli', build: buildUH60 },
+  ah1z:      { side: 'ally',  kind: 'heli', build: buildAH1Z },
+  t90:       { side: 'enemy', kind: 'tank', build: buildT90 },
+  btr:       { side: 'enemy', kind: 'apc',  build: buildBTR },
+  technical: { side: 'enemy', kind: 'car',  build: buildTechnical },
+  mi24:      { side: 'enemy', kind: 'heli', build: buildMi24 },
+  ka52:      { side: 'enemy', kind: 'heli', build: buildKa52 },
+  mi8:       { side: 'enemy', kind: 'heli', build: buildMi8 }
+};
+/* the roles a group is made of: an enemy wave's column, the allies' quick reaction force, an outpost's garrison (by its index) */
+const UNIT_MIX = {
+  wave: [['car', 'car'], ['apc', 'car'], ['tank', 'apc'], ['tank', 'tank', 'apc'], ['car', 'apc', 'apc'], ['tank', 'car', 'car']],
+  qrf:  [['tank', 'apc'], ['apc', 'car'], ['tank', 'car', 'car'], ['apc', 'apc']],
+  post: [['tank', 'apc'], ['apc', 'car', 'car'], ['tank', 'car']]
+};
+
+/* the merged numbers: UNIT_SPEC[kind] for a unit with no variant (infantry, structures), UNIT_SPEC[id] for a model's;
+   UNIT_LIST[side][kind]: its variants' ids in order */
+const UNIT_SPEC = {}, UNIT_LIST = { ally: {}, enemy: {} };
+(() => {
+  const NEST = ['fire', 'vs', 'armor', 'rico', 'pref', 'cook'];
+  const merge = (base, o) => { const s = Object.assign({}, base, o); for (const k of NEST) if (base[k] || o[k]) s[k] = Object.assign({}, base[k], o[k]); s.armor = s.armor || {}; s.rico = s.rico || {}; s.pref = s.pref || {}; return s; };
+  for (const k in UNIT_KINDS) UNIT_SPEC[k] = merge(UNIT_KINDS[k], { kind: k });
+  for (const id in UNIT_VARIANTS) {
+    const v = UNIT_VARIANTS[id], K = UNIT_KINDS[v.kind]; if (!K) throw new Error('variant ' + id + ': no kind ' + v.kind);
+    if (UNIT_SPEC[id]) throw new Error('variant ' + id + ': the name of a kind');
+    UNIT_SPEC[id] = merge(K, Object.assign({ id }, v)); (UNIT_LIST[v.side][v.kind] || (UNIT_LIST[v.side][v.kind] = [])).push(id);
+  }
+})();
+/* a variant of a side's role (an id): the only one there is, else drawn by weight */
+function variantFor(side, kind) {
+  const L = UNIT_LIST[side][kind]; if (!L) throw new Error('no ' + side + ' ' + kind);
+  if (L.length === 1) return L[0];
+  let s = 0; for (const id of L) s += UNIT_SPEC[id].w || 1;
+  let r = Math.random() * s; for (const id of L) if ((r -= UNIT_SPEC[id].w || 1) < 0) return id;
+  return L[L.length - 1];
+}
