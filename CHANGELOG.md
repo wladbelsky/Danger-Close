@@ -590,6 +590,13 @@ mechanism or the numbers it was measured at.
   none of theirs within 55 m): in fast, slowing over the last 140 m, down onto its wheels with dust under the rotor, its soldiers
   out by both side doors one every 0.45 s into a squad that patrols round, 1.5 s, then up and on its round empty (`Heli.lz`,
   `INSERT.step` from `Heli.update`). An ally's fills up on its pad. Draws on `INS_RNG`. Test: tests/insert.spec.js. v=142.
+- Liveries (js/livery.js, `LIVERY`): no two vehicles of a side alike and none clean. A shader on the paint, no geometry: each model a pool
+  of 8 liveries (clones of its plain materials, one program `'livery'`) drawn from `LIVERY_RNG`: the paint's tint and fading; camouflage
+  blotches in model space (`aMp` baked into the prototype: they stick to the hull and turn with the turret) — the enemy olive plain,
+  with black, three-tone with sand, or brown and black; the allies tan, tan with brown, or woodland; the technicals in civilian paints;
+  mud up the running gear and the lower hull, dust on what faces up (snow in winter), grime streaks down the sides, by season
+  (`LIV_SEASON`). Helicopters: tint only. Dark steel, rubber and glass keep their colours. `?livery=0` without; the showroom's `livery`
+  button. Sheet: `liveries.png` (tools/preview.spec.js). v=143.
 - Air defence from real sources only: the gunship is fired at only by the base's guns, the vehicles whose spec has `aa` (Shilka, MT-LB
   and technical with a ZU-23-2: `aa.n` rounds a burst, `aa.w` how often picked) out of their muzzles barrel by barrel
   (`userData.barrels`, `mgMuzzle(out, i)`), and missiles only from soldiers with a launcher (`s.sam`, `AA_SRC.manpads` 12 % of the
@@ -598,4 +605,4 @@ mechanism or the numbers it was measured at.
   pick favours the air defence (`AA.prio`, ×0.4, ×0.4 again for 6 s after it fired). AA has its own random stream (`AA_RNG`, 3 under
   the tests). The M-SHORAD joins the allies' APCs (`w` 0.4, `max` 1: `variantFor` keeps a variant to `max` alive) with Stingers on a
   kick or a strong beat at an enemy helicopter within 900 m (`spec.sam`, `BATTLE.sam`, homing, the helicopter's flares in reply);
-  `air` makes a gun go for a helicopter first (M-SHORAD 20, Shilka 8, the ZU-23-2s 2). Shilka `max` 2. v=143.
+  `air` makes a gun go for a helicopter first (M-SHORAD 20, Shilka 8, the ZU-23-2s 2). Shilka `max` 2. v=144.

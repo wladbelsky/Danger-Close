@@ -13,7 +13,7 @@ function untrack(obj) { const k = TRACKS.findIndex(t => t.obj === obj); if (k >=
 function hurt(u, d) { if (!u.alive || d <= 0) return; u.hp -= d; if (u.hp <= 0) u.die(); else if (u.onHit) u.onHit(); else if (u.kind === 'inf') hitPuff(u.position); else { DAMAGED.hit(u); if (u.spec.smoke && d >= SMOKE.heavy) SCREEN.threat(u, SMOKE.hitK); } }   // (a vehicle or a helicopter: its damage shows, js/damage.js)   // (a soldier hit: dust where it struck; killed: puffDust)
 /* a variant's model (UNIT_VARIANTS): built once, cloned after that (clones share the geometry and the materials: nothing to dispose) */
 const PROTO = {};
-function unitModel(id) { return (PROTO[id] || (PROTO[id] = UNIT_VARIANTS[id].build())).clone(); }
+function unitModel(id, liv) { return LIVERY.dress((PROTO[id] || (PROTO[id] = LIVERY.bake(UNIT_VARIANTS[id].build()))).clone(), id, liv); }   // (each in a livery of its own, liv: which one; js/livery.js)
 
 /* ---- the road graph: a node per road sample (4 m), edges along each road and where a road's end meets another road ---- */
 const ROADNET = {
