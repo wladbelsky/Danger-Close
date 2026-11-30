@@ -449,6 +449,7 @@ class Heli {
     this.rotors = []; this.obj.traverse(o => { if (o.name === 'rotor' || o.name === 'rotor2' || o.name === 'trotor') this.rotors.push(o); });
     this.pos = pad ? new V3(pad.x, pad.y, pad.z) : start.clone(); this.yaw = pad ? pad.a : Math.atan2(-start.z, -start.x); this.v = pad ? 0 : 30; this.bank = 0; this.spin = pad ? 0 : 26; this.state = pad ? 'pad' : 'fly'; this.timer = rand(15, 60);
     this.out = false;   // (crashed or flown away: its owner drops it)
+    this.cargo = this.spec.cargo ? Math.round(inRand(...this.spec.cargo)) : 0; this.lz = null;   // (cargo: the soldiers aboard a transport, lz: where it lands them: js/insert.js)
     this.atk = null; this.atkNext = T + rand(3, 10); this.arm = null; this.rkT = T + rand(2, 6); this.rkLook = 0;   // (atk: the target it goes for, fightStep; arm: a salvo lined up, rockets)
     this.cv = this.yaw;   // (its course: where it flies; the nose (yaw) may point elsewhere when slow)
     enlist(this, side, 'heli', this.pos, this.spec.ah); this.wps = pad ? [] : this.round();
@@ -464,11 +465,12 @@ class Heli {
       if (p.y <= groundH(p.x, p.z) + 0.8) { p.y = groundH(p.x, p.z) + 0.3; this.obj.position.copy(p); this.obj.rotation.set(rand(-0.3, 0.3), -this.yaw, rand(-0.25, 0.25), 'YZX'); blast(p, 2.4); if (waterAt(p.x, p.z)) scene.remove(this.obj); else WRECKS.add(this.obj, 1.8); this.out = true; return; }
       this.pose(dt); return;
     }
+    if (this.lz && this.state === 'fly' && INSERT.step(this, dt)) { if (this.lz && this.lz.phase !== 'unload') this.spin = Math.min(26, this.spin + dt * 6); this.pose(dt); return; }   // (on its way to land its soldiers, on the ground, lifting off)
     if (this.state === 'leave') {                                      // flying off the map: taken away once out of sight
       if (!this.wps.length) { const d = Math.hypot(p.x - CAM_TGT.x, p.z - CAM_TGT.z) || 1; this.wps = [[p.x + (p.x - CAM_TGT.x) / d * 3000, p.z + (p.z - CAM_TGT.z) / d * 3000]]; }
       if (!VIEW.onScreen(p, 0.3)) { BATTLE.seen('out', p); this.remove(); return; }
     }
-    if (this.state === 'pad') { this.spin = Math.max(0, this.spin - dt * 4); if ((this.timer -= dt) <= 0) this.state = 'up'; }
+    if (this.state === 'pad') { this.spin = Math.max(0, this.spin - dt * 4); if (this.spec.cargo && !this.cargo) this.cargo = Math.round(inRand(...this.spec.cargo)); if ((this.timer -= dt) <= 0) this.state = 'up'; }
     else if (this.state === 'up') {
       this.spin = Math.min(26, this.spin + dt * 6);
       if (this.spin > 20) p.y += Math.min(4, 1 + (p.y - this.pad.y)) * dt;

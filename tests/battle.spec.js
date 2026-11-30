@@ -162,7 +162,7 @@ test('helicopters fire forward only (the gun in a cone off the nose, rockets dea
       for (const h of UNITS) {
         if (h.kind !== 'heli' || h.state !== 'fly') continue; const a = h.atk;
         if (a && a.slow) { if (!slowAt.has(a)) slowAt.set(a, T); if (T - slowAt.get(a) < 3) continue; slow++; if (h.off(a.tgt) < 0.3) nose++; vMin = Math.min(vMin, h.v); }
-        else if (AUD.fighting && !a) { fast++; vFast += h.v; }
+        else if (AUD.fighting && !a && !h.lz) { fast++; vFast += h.v; }   // (not a transport on its way down to a landing zone: js/insert.js)
       }
     }
     BATTLE.unitFire = f0; BATTLE.salvo = s0;

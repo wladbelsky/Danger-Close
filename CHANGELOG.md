@@ -584,6 +584,12 @@ mechanism or the numbers it was measured at.
 - A vehicle at speed with one standing ahead of it is not `boxed` in yet (`SCAT_BREAK.boxV` 3 m/s): it broke off from where it was, as one
   standing would, at 9 m/s (a 72° turn in a step, the weave test's 224 m/s² sideways); it breaks off from where it can turn
   (`ahead`), and once braked behind the other it breaks off again (`rescat`). v=141.
+- **Troops in by helicopter** (js/insert.js, `INSERT`, `INSERT_CFG`). The UH-60 and the Mi-8 carry 6–8 soldiers (`spec.cargo`,
+  `Heli.cargo`). In a fight, not in a quiet part, once in 30–50 s a side (12–25 s after arming at first) a transport on its round is
+  sent to a landing zone (`INSERT.pick`: open, level ground off the roads 70–130 m from one of the other side's units by the frame,
+  none of theirs within 55 m): in fast, slowing over the last 140 m, down onto its wheels with dust under the rotor, its soldiers
+  out by both side doors one every 0.45 s into a squad that patrols round, 1.5 s, then up and on its round empty (`Heli.lz`,
+  `INSERT.step` from `Heli.update`). An ally's fills up on its pad. Draws on `INS_RNG`. Test: tests/insert.spec.js. v=142.
 - Air defence from real sources only: the gunship is fired at only by the base's guns, the vehicles whose spec has `aa` (Shilka, MT-LB
   and technical with a ZU-23-2: `aa.n` rounds a burst, `aa.w` how often picked) out of their muzzles barrel by barrel
   (`userData.barrels`, `mgMuzzle(out, i)`), and missiles only from soldiers with a launcher (`s.sam`, `AA_SRC.manpads` 12 % of the
@@ -592,4 +598,4 @@ mechanism or the numbers it was measured at.
   pick favours the air defence (`AA.prio`, ×0.4, ×0.4 again for 6 s after it fired). AA has its own random stream (`AA_RNG`, 3 under
   the tests). The M-SHORAD joins the allies' APCs (`w` 0.4, `max` 1: `variantFor` keeps a variant to `max` alive) with Stingers on a
   kick or a strong beat at an enemy helicopter within 900 m (`spec.sam`, `BATTLE.sam`, homing, the helicopter's flares in reply);
-  `air` makes a gun go for a helicopter first (M-SHORAD 20, Shilka 8, the ZU-23-2s 2). Shilka `max` 2. v=142.
+  `air` makes a gun go for a helicopter first (M-SHORAD 20, Shilka 8, the ZU-23-2s 2). Shilka `max` 2. v=143.
