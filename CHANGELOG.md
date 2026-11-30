@@ -509,3 +509,10 @@ mechanism or the numbers it was measured at.
   kind in the frame (`BATTLE.prefOf`). The showroom lists the registry's models. No change in behaviour: three seeded fights
   (seeds 11 / 3 / 7, 200–240 s with music and its pauses, at night, all weapons) give the same units, positions, hit points,
   stats, mission cost and random stream, bit for bit.
+- **The enemy base in thermal**: the base's ground was one flat 58×48 m box of one colour with no heat of its own, a dark
+  hard-edged rectangle in thermal. Now a decal (`PAD`, `padMat` in battle.js): a worn dirt yard drawn once into a canvas (gravel,
+  dust and earth patches, ruts in from the gate round the drive / trucks / fuel, footpaths, oil, puddles), its edge frayed into the
+  grass over 3 m; its heat follows the ground's (`TERRAIN.uHeat`) plus a heat map of its own (warm where the vehicles stand, the
+  generator's exhaust, round the tents and the HQ; cold puddles and the fuel spill). Structures got heat: heated tents with a stove
+  pipe, the HQ and a heater on its roof, sun-warmed tarps and sandbag roofs, cargo covers; the fuel tanks cooler than the air.
+  The yard is mirrored with the parts (`scale.z = side`). Sheet: `tools/preview.spec.js` "enemy base" → enemy-base.png.
