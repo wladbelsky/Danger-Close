@@ -785,3 +785,40 @@ test('liveries', async ({ wp }) => {
   }
   await sheet(wp, shots, 2, 'liveries.png');
 });
+
+/* road craters: a 105 mm, a Hellfire and a GBU-39 on a paved road and on a dirt track, fresh (TV, white-hot) and a minute on (the
+   ground's own craters gone, the road's holes stay), at night (TV, night vision); a column driving round them */
+test('road craters', async ({ wp }) => {
+  const shots = [];
+  for (const [hour, mode, wait] of [[11, 'tv', 6], [11, 'wh', 6], [11, 'tv', 70], [11, 'wh', 70], [22, 'tv', 70], [22, 'nv', 70]]) {
+    const q = `?seed=11&hour=${hour}&season=summer&weather=clear&clouds=0&mode=${mode}&transit=0&aa=0&hud=0`;
+    if (!shots.length) await wp.boot({ query: q }); else await wp.goto(q);
+    await wp.run((wait) => {
+      const pick = dirt => { for (const r of LAYOUT.roads) { if (!!ROAD_KINDS[r.kind].dirt !== dirt || r.br.some(Boolean) || r.pts.length < 30) continue; const i = r.pts.length >> 1, [x, z] = r.pts[i], [x2, z2] = r.pts[i + 4]; if (Math.abs(x) < 700 && Math.abs(z) < 700) return { x, z, dx: (x2 - x) / 16, dz: (z2 - z) / 16 }; } };
+      const P = pick(false), D = pick(true), C = new V3(P.x, 0, P.z);
+      blast(new V3(P.x, 0, P.z), 3); blast(new V3(P.x + P.dx * 14, 0, P.z + P.dz * 14), 4.6); blast(new V3(P.x - P.dx * 12 + P.dz * 1.5, 0, P.z - P.dz * 12 - P.dx * 1.5), 2.2);
+      if (D && Math.hypot(D.x - P.x, D.z - P.z) < 60) blast(new V3(D.x, 0, D.z), 3);
+      for (const g of [GUNSHIP]) { g.look.copy(C); g.aim.copy(C); g.aimS.copy(C); g.ctr.copy(C); g.vel.set(0, 0, 0); g.nextWander = 1e9; }
+      CFG.zoom = 400; __t.sim(wait); __t.render();
+    }, wait);
+    shots.push((await wp.page.screenshot()).toString('base64'));
+  }
+  // a column going round a GBU-39's crater in its lane (seed 11's long paved road), three moments
+  await wp.goto('?seed=11&hour=11&season=summer&weather=clear&clouds=0&mode=tv&transit=0&aa=0&hud=0');
+  const det = [];
+  for (let k = 0; k < 3; k++) {
+    await wp.run((k) => {
+      if (!k) {
+        let base = 0, P = null;
+        for (const rd of LAYOUT.roads) { const n = rd.pts.length; if (!P && !ROAD_KINDS[rd.kind].dirt && n > 80 && !rd.br.some(Boolean)) { const p = Path.fromNodes(Array.from({ length: n }, (_, i) => base + i)); if (p.L > 300) P = p; } base += n; }
+        const V = ['tank', 'apc', 'car'].map(t => new Vehicle(t, 'ally')), col = new Column(V); col.place(P); V[0].setPath(P, 120, true); for (let i = 1; i < V.length; i++) V[i].setPath(P, 120 - i * 14, true);
+        const c = new V3(); P.at(170, 1, c); blast(c, 4.6); window.__det = col;
+        for (const g of [GUNSHIP]) { g.look.copy(c); g.aim.copy(c); g.aimS.copy(c); g.ctr.copy(c); g.vel.set(0, 0, 0); g.nextWander = 1e9; } CFG.zoom = 260; __t.sim(4);
+      }
+      for (let i = 0; i < 90; i++) { window.__det.update(0.05, true); __t.sim(0.05); }
+      __t.render();
+    }, k);
+    det.push((await wp.page.screenshot()).toString('base64'));
+  }
+  await sheet(wp, shots.concat(det.slice(1)), 2, 'road-craters.png');
+});

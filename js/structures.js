@@ -152,7 +152,7 @@ const STRUCT = {
         G.tri(c, [x0, roadY(x0, z0) + 0.012, z0], [x1, roadY(x1, z1) + 0.012, z1], col, col, col, UP);
       }
     }
-    add(Sh.mesh(SHOULDER_MAT), 1); add(Rd.mesh(ROAD_MAT), 2); add(Mk.mesh(MARK_MAT), 3);
+    add(Sh.mesh(SHOULDER_MAT), 1); add(Rd.mesh(ROAD_MAT), 2); add(Mk.mesh(MARK_MAT), 2.5);   // (the markings under a hole in the road: js/craters.js, 2.8)
     yield;
     // the railway: ballast with sleepers (a texture along it), two rails, bridges
     const R = LAYOUT.rail;
