@@ -179,6 +179,12 @@ const GUNS = {
   render() {
     const ac = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(this.scene, this.cam); renderer.autoClear = ac;
   },
+  /* drawn once with everything shown and nothing culled (finishInit's whole frame): the barrels' buffers are uploaded under the splash, not at a gun's first selection */
+  first() {
+    const hid = [], cull = []; this.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } });
+    renderer.setRenderTarget(SENSOR.rt); this.render(); renderer.setRenderTarget(null);
+    for (const o of hid) o.visible = false; for (const o of cull) o.frustumCulled = true;
+  },
   /* compile its programs under the splash (everything shown once) */
   warm() {
     const hid = []; this.scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } });

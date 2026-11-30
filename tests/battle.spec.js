@@ -318,19 +318,19 @@ test('a knocked-out tank cooks off on the beats and may throw its turret; light 
 });
 
 test('the feed: the next group comes in as the last one dies, at the music pace; very slow music has breaks', async ({ wp }) => {
-  const run = async (seed, bpm) => {
+  const run = async (seed, bpm, steps = 3600) => {
     await wp.boot({ query: '?hour=12&seed=' + seed });
     await wp.sim(6, { audio: true, bpm });
-    return wp.run((bpm) => {
+    return wp.run(([bpm, steps]) => {
       let n = 0, idle = 0;
-      for (let i = 0; i < 3600; i++) { __t.sim(0.05, { audio: true, bpm }); if (i % 10 || GUNSHIP.state !== 'orbit') continue; n++; if (T - BATTLE.lastShot > 2) idle++; }
+      for (let i = 0; i < steps; i++) { __t.sim(0.05, { audio: true, bpm }); if (i % 10 || GUNSHIP.state !== 'orbit') continue; n++; if (T - BATTLE.lastShot > 2) idle++; }
       return { idle: idle / n, feed: BATTLE.stat.feed, breaks: BATTLE.stat.breaks, seenIn: BATTLE.stat.seenIn };
-    }, bpm);
+    }, [bpm, steps]);
   };
   const fast = await run(11, 140); console.log('fast ' + JSON.stringify(fast));
   expect(fast.feed).toBeGreaterThan(10); expect(fast.breaks).toBe(0); expect(fast.seenIn, 'arrivals in the frame').toBe(0);
   expect(fast.idle, 'the share of the fight with no shot for 2 s').toBeLessThan(0.5);
-  const slow = await run(11, 84); console.log('slow ' + JSON.stringify(slow));
+  const slow = await run(11, 84, 4800);   // (240 s: a group can take 3 min to clear, with the damaged vehicles slower and some of them stuck) console.log('slow ' + JSON.stringify(slow));
   expect(slow.breaks, 'breaks between the groups').toBeGreaterThan(0); expect(slow.seenIn).toBe(0);
 });
 

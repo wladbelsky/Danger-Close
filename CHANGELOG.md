@@ -562,3 +562,11 @@ mechanism or the numbers it was measured at.
   5, 0, 53, 0. The roof machine gun test builds a BTR by name (a drawn APC may be one with no `mg`).
   The fade-out test (music.spec) fades over 30 s, not 15: its second half held one or two shots (0.13 / 0.27 a second against a limit
   of 0.25), now 0.13 a second over 15 s on this branch and on main.
+- **Damage before destruction** (js/damage.js, `DAMAGED`, `DAMAGE`). A vehicle or a helicopter hit and alive goes to stage 1 at
+  70 % of its hit points, stage 2 at 40 % (`DAMAGED.hit` from `hurt`). A vehicle gets 3 then 4 more soot marks (soft, ragged decals laid
+  where a ray meets its hull's deck or side, not the turret: `SOOT_VS` / `SOOT_FS`, one InstancedMesh for all, warm in thermal), grey smoke from its engine deck, then black smoke and flames; its speed ×0.85 / ×0.6 (`vmax`) and its
+  turret's turn ×0.7 / ×0.35 (`turK`). At stage 2 an APC's infantry bails out (`BATTLE.bail`) and it may be immobilised
+  (`spec.stuck`: tank and Bradley 1, BTR 0.5, car 0.4; × `DAMAGE.stuck` 0.45): `stuck`, taken out of its column into a column of
+  its own that holds (`DAMAGED.immobile`; the others drive round it), it fights on. A helicopter trails smoke, then black smoke
+  and fire. Draws on `DMG_RNG`. Test: tests/damage.spec.js.
+- The gun barrels are drawn once under the splash with everything shown (`GUNS.first` from finishInit): their buffers were uploaded at a gun's first selection (a hitch then, and the soak test's geometry count rose by their 19 when the 105 mm came up only after its first snapshot). v=139.
