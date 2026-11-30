@@ -561,6 +561,27 @@ test('helis close', async ({ wp }) => {
   await look(0, 520, 'wh'); await look(2, 520, 'bh');
   await sheet(wp, shots, 4, 'helis-close.png');
 });
+/* every enemy vehicle on the ground (js/armor-enemy.js and the T-90, the BTR): all of them in TV and white-hot, then each one
+   close, two in thermal → enemy-vehicles.png */
+test('enemy vehicles', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 1200, height: 675 });
+  await wp.boot({ query: '?hour=10&seed=11&transit=0&season=summer&hud=0&weather=clear&clouds=0' });
+  await wp.run(() => {
+    ALLIES.update = () => {}; const S = LAYOUT.sites[0], ids = ['tank', 'apc', 'car'].flatMap(k => UNIT_LIST.enemy[k]), n = Math.ceil(ids.length / 3);
+    window.__V = ids.map((id, i) => {
+      const g = unitModel(id); g.scale.setScalar(ARMOR_SCALE);
+      const x = S.x + ((i % n) - (n - 1) / 2) * 11, z = S.z + (Math.floor(i / n) - 1) * 11; g.position.set(x, groundH(x, z), z); g.rotation.y = 0.5; scene.add(g);
+      const t = g.getObjectByName('turret'); if (t) t.rotation.y = -0.5;
+      return g;
+    });
+  });
+  const shots = [];
+  const look = async (i, zoom, mode) => { await wp.run(([i, zoom, mode]) => { const S = LAYOUT.sites[0], p = i < 0 ? { x: S.x, z: S.z } : window.__V[i].position; (SENSOR.manual = true, SENSOR).set(mode); HUD.markModes(); updateEnvironment(); GUNSHIP.look.set(p.x, groundH(p.x, p.z), p.z); GUNSHIP.aim.copy(GUNSHIP.look); GUNSHIP.ctr.copy(GUNSHIP.look); GUNSHIP.aimS.copy(GUNSHIP.look); GUNSHIP.vel.set(0, 0, 0); GUNSHIP.nextWander = 1e9; CFG.zoom = zoom; __t.sim(2.5); __t.render(); }, [i, zoom, mode]); shots.push((await wp.page.screenshot()).toString('base64')); };
+  await look(-1, 130, 'tv'); await look(-1, 130, 'wh');
+  const nV = await wp.run(() => window.__V.length); for (let i = 0; i < nV; i++) await look(i, 650, 'tv');
+  await look(0, 650, 'wh'); await look(nV - 1, 650, 'bh');
+  await sheet(wp, shots, 4, 'enemy-vehicles.png');
+});
 /* the AIM-9X's lock: the corners of the box and of the diamond shrinking onto it, both closed with the dot, SHOOT */
 test('aim lock', async ({ wp }) => {
   await wp.page.setViewportSize({ width: 1200, height: 675 });

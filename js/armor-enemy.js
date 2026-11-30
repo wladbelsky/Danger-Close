@@ -1,0 +1,286 @@
+'use strict';
+/* ===== The enemy's vehicles beyond the T-90 and the BTR (js/armor.js), built from the parts in js/armor-kit.js =====
+   Facing +x, wheels on y = 0, in model units (× ARMOR_SCALE = metres; the real vehicle's size in each header). A turret is a
+   dynamic node 'turret' (turned at its target), a machine gun or a cannon that turns up at the aircraft 'mg', a radar 'radar'. */
+
+/* the static parts merged, the moving ones kept apart (the named nodes) */
+function armorDone(g) { const dyn = []; g.traverse(o => { if (o !== g && o.name) dyn.push(o); }); mergeStatic(g, dyn); return g; }
+
+/* BMP-2 (6.7 × 3.15 m) — a low tracked hull with a long ribbed glacis sharp at the nose, the engine's grille on the right of it,
+   six road wheels and three return rollers; a low cone of a turret with the long 30 mm cannon and the Konkurs launcher on its roof;
+   firing ports along the sides, four roof hatches over the troops, the two rear doors */
+function buildBMP2() {
+  const g = new THREE.Group(), P = armorPal(0x535b3c);
+  tracks(g, 2.1, 0.42, 0.13, P.D, P.W, 6, 0.1);
+  slab(g, P.C, { len: 2.0, h: 0.2, w: 0.7, x: -0.05, y: 0.25 });                                                    // the hull between the tracks
+  slab(g, P.C, { len: 1.66, h: 0.26, w: 1.0, x: -0.23, y: 0.42, top: [1, 0.9] });                                    // over the tracks
+  wedge(g, P.C, { x0: 0.6, x1: 1.1, y0: 0.29, y1: 0.55, w: 1.0, wTop: 0.9 });                                         // the glacis
+  wedge(g, P.C2, { x0: 0.82, x1: 1.1, y0: 0.12, y1: 0.29, w: 0.72, down: true });                                    // the nose's lower plate
+  const slope = Math.atan2(0.26, 0.5);
+  for (let i = 0; i < 4; i++) box(g, 0.035, 0.03, 0.82, P.C3, 0.68 + i * 0.1, 0.52 - i * 0.052, 0).rotation.z = slope;   // the glacis's ribs
+  grilles(g, P, { x: 0.45, y: 0.56, len: 0.28, w: 0.38, z: 0.24, n: 4 });                                            // the engine, front right
+  hatch(g, P.C2, 0.48, 0.565, -0.22, 0.07); box(g, 0.03, 0.03, 0.1, P.G, 0.57, 0.57, -0.22);                          // the driver's hatch, periscope
+  lampPair(g, P.G, { x: 0.86, y: 0.43, z: 0.36 });
+  bothSides(s => {
+    box(g, 2.12, 0.025, 0.15, P.C2, -0.02, 0.3, s * 0.43);                                                          // the fenders
+    for (let i = 0; i < 4; i++) { const c = cyl(g, 0.022, 0.022, 0.02, 6, P.D, -0.05 - i * 0.2, 0.46, s * 0.47); c.rotation.x = Math.PI / 2; }   // firing ports
+    for (const x of [-0.48, -0.76]) box(g, 0.24, 0.02, 0.17, P.C3, x, 0.56, s * 0.2);                               // the troops' roof hatches
+    box(g, 0.025, 0.2, 0.22, P.C2, -1.07, 0.38, s * 0.2); box(g, 0.01, 0.03, 0.04, P.G, -1.085, 0.44, s * 0.2);     // the rear doors (fuel tanks inside), vision blocks
+    stowBox(g, P, -0.88, 0.36, s * 0.43, 0.32, 0.09, 0.12);
+  });
+  box(g, 0.22, 0.05, 0.05, P.X, 0.3, 0.4, 0.5);                                                                      // the exhaust, right side
+  antenna(g, -0.95, 0.55, -0.35, 0.6, P.D);
+  const t = turretGroup(g, -0.02, 0.55);
+  cyl(t, 0.27, 0.31, 0.12, 10, P.C, 0, 0.06, 0); slab(t, P.C, { len: 0.46, h: 0.1, w: 0.44, x: 0.02, y: 0.17, top: [0.72, 0.78] });   // the turret: a low cone
+  box(t, 0.12, 0.12, 0.14, P.C2, 0.27, 0.12, 0);                                                                     // the mantlet
+  barrel(t, P.D, { x0: 0.3, x1: 1.28, r: 0.017, y: 0.13, seg: 6, sleeve: [0.3, 0.7, 0.024], brake: [0.05, 0.022] });   // 2A42 30 mm
+  tube(t, 0.3, 0.42, 0.01, 0.01, P.D, 0.1, 0.08, 5);                                                                 // coaxial
+  atgmTube(t, P, { x: -0.02, y: 0.21, z: 0.0, len: 0.42, r: 0.028 });                                                // the Konkurs on its cradle
+  hatch(t, P.C2, -0.1, 0.225, 0.14, 0.06); hatch(t, P.C2, -0.1, 0.225, -0.14, 0.06);
+  box(t, 0.1, 0.08, 0.08, P.C2, 0.12, 0.25, -0.17); box(t, 0.01, 0.05, 0.06, P.G, 0.17, 0.26, -0.17);              // the gunner's sight
+  smokers(t, -0.16, 0.07, 3, 0.12, 0.27, P.D);
+  return armorDone(g);
+}
+
+/* T-14 (8.7 m hull, 10.8 with the gun, × 3.5 m) — a long high hull on seven road wheels behind full-length skirts, the crew in a
+   capsule in the bow (three hatches abreast), the engine at the back; an unmanned angular turret, a step on its roof, the
+   long 125 mm gun out of a slot, radar panels on its corners, the Afganit's launchers, a remote weapon station on top */
+function buildT14() {
+  const g = new THREE.Group(), P = armorPal(0x4e573a);
+  tracks(g, 2.85, 0.48, 0.17, P.D, P.W, 7, 0.115);
+  slab(g, P.C, { len: 2.75, h: 0.22, w: 0.8, y: 0.27 });
+  slab(g, P.C, { len: 2.48, h: 0.22, w: 1.16, x: -0.14, y: 0.45, top: [0.99, 0.95] });                                // over the tracks
+  wedge(g, P.C, { x0: 1.1, x1: 1.45, y0: 0.34, y1: 0.56, w: 1.14, wTop: 1.08 });                                       // the glacis
+  wedge(g, P.C2, { x0: 1.18, x1: 1.45, y0: 0.14, y1: 0.34, w: 0.8, down: true });
+  bothSides(s => {
+    box(g, 2.75, 0.03, 0.2, P.C2, 0.0, 0.345, s * 0.5);                                                             // the fenders
+    box(g, 2.6, 0.17, 0.035, P.C, -0.05, 0.27, s * 0.6);                                                            // the skirts
+    for (let i = 0; i < 6; i++) box(g, 0.012, 0.17, 0.04, P.D, -1.1 + i * 0.44, 0.27, s * 0.605);                  // their panels' joints
+    for (let i = 0; i < 3; i++) box(g, 0.2, 0.12, 0.03, P.C3, 1.12 - i * 0.22, 0.28, s * 0.625);                    // armour blocks on their front
+    box(g, 0.25, 0.06, 0.05, P.X, -1.2, 0.48, s * 0.56);                                                            // the exhausts
+    stowBox(g, P, -0.75, 0.4, s * 0.47, 0.5, 0.09, 0.16);
+  });
+  grilles(g, P, { x: -1.0, y: 0.57, len: 0.55, w: 0.95, n: 6 });                                                      // the engine deck
+  for (const z of [-0.27, 0, 0.27]) { hatch(g, P.C2, 0.82, 0.57, z, 0.075); box(g, 0.03, 0.03, 0.1, P.G, 0.93, 0.575, z); }   // the crew's capsule
+  lampPair(g, P.G, { x: 1.3, y: 0.5, z: 0.45 });
+  antenna(g, -1.2, 0.57, 0.4, 0.75, P.D);
+  const t = turretGroup(g, -0.18, 0.56);
+  const outline = (f, b, w, wb) => [[f, 0], [f - 0.2, w], [b + 0.18, wb], [b, wb * 0.82], [b, -wb * 0.82], [b + 0.18, -wb], [f - 0.2, -w]];
+  prism(t, outline(0.66, -0.78, 0.38, 0.44), 0, 0.2, P.C);                                                            // the turret: a pointed hull of flat faces
+  prism(t, outline(0.5, -0.68, 0.3, 0.37), 0.2, 0.07, P.C2);                                                          // the step on its roof
+  box(t, 0.16, 0.14, 0.16, P.D, 0.6, 0.12, 0);                                                                          // the gun's slot
+  barrel(t, P.C2, { x0: 0.6, x1: 2.3, r: 0.042, y: 0.13, seg: 10, sleeve: [0.6, 0.95, 0.055], evac: [1.35, 0.24, 0.058] });   // 125 mm
+  bothSides(s => {
+    box(t, 0.012, 0.1, 0.13, P.C3, 0.38, 0.09, s * 0.34).rotation.y = s * 0.55;                                       // the radar panels, front corners
+    box(t, 0.012, 0.1, 0.13, P.C3, -0.66, 0.09, s * 0.4).rotation.y = -s * 0.6;                                      // and back ones
+    for (let i = 0; i < 4; i++) { const c = cyl(t, 0.022, 0.022, 0.1, 6, P.D, 0.18 - i * 0.07, 0.23, s * 0.37); c.rotation.x = s * 0.6; c.rotation.z = -0.35; }   // the Afganit's launchers
+  });
+  box(t, 0.1, 0.09, 0.09, P.C2, 0.25, 0.31, 0.2); box(t, 0.01, 0.05, 0.06, P.G, 0.3, 0.32, 0.2);                      // the gunner's sight
+  cyl(t, 0.025, 0.03, 0.08, 6, P.D, 0.05, 0.31, -0.2); cyl(t, 0.05, 0.05, 0.06, 8, P.C2, 0.05, 0.38, -0.2);           // the commander's panoramic sight on its stalk
+  rws(t, P, { x: -0.32, y: 0.27, z: 0.08 });
+  stowBox(t, P, -0.72, 0.08, 0, 0.14, 0.1, 0.6);                                                                      // the bustle's rack
+  antenna(t, -0.6, 0.27, -0.3, 0.6, P.D);
+  return armorDone(g);
+}
+
+/* 2S1 Gvozdika (7.3 × 2.85 m) — a flat, light hull on seven wide road wheels and no return rollers, the driver and the engine side by
+   side in the bow, a rounded turret at the back with the short 122 mm howitzer, its double-baffle brake and the fume extractor */
+function buildGvozdika() {
+  const g = new THREE.Group(), P = armorPal(0x5a6140);
+  tracks(g, 2.3, 0.4, 0.15, P.D, P.W, 7, 0.1);
+  slab(g, P.C, { len: 2.2, h: 0.2, w: 0.66, y: 0.24 });
+  slab(g, P.C, { len: 2.1, h: 0.24, w: 0.95, x: -0.08, y: 0.43, top: [0.98, 0.94] });
+  wedge(g, P.C, { x0: 0.97, x1: 1.24, y0: 0.31, y1: 0.55, w: 0.95, wTop: 0.89 });
+  wedge(g, P.C2, { x0: 1.02, x1: 1.24, y0: 0.12, y1: 0.31, w: 0.66, down: true });
+  slab(g, P.C, { len: 0.3, h: 0.08, w: 0.32, x: 0.78, y: 0.59, z: -0.24, top: [0.8, 0.9] });                          // the driver's raised cab, front left
+  for (const z of [-0.32, -0.24, -0.16]) box(g, 0.02, 0.03, 0.05, P.G, 0.92, 0.6, z);                                // its vision blocks
+  grilles(g, P, { x: 0.68, y: 0.56, len: 0.36, w: 0.34, z: 0.22, n: 4 });                                             // the engine, front right
+  box(g, 0.2, 0.05, 0.05, P.X, 0.55, 0.5, 0.49);
+  lampPair(g, P.G, { x: 1.12, y: 0.47, z: 0.38 });
+  bothSides(s => {
+    box(g, 2.35, 0.025, 0.16, P.C2, -0.02, 0.3, s * 0.42);
+    stowBox(g, P, 0.15, 0.37, s * 0.42, 0.5, 0.1, 0.12); jerrycan(g, P, -0.35, 0.31, s * 0.43);
+    box(g, 0.025, 0.18, 0.24, P.C2, -1.14, 0.38, s * 0.2);                                                          // the rear doors
+  });
+  antenna(g, 0.5, 0.56, 0.4, 0.5, P.D);
+  const t = turretGroup(g, -0.45, 0.55);
+  cyl(t, 0.38, 0.42, 0.1, 12, P.C, 0, 0.05, 0);
+  slab(t, P.C, { len: 0.78, h: 0.18, w: 0.76, y: 0.19, top: [0.78, 0.82], shift: -0.03 });                             // the turret, its faces sloped all round
+  slab(t, P.C2, { len: 0.2, h: 0.22, w: 0.3, x: 0.38, y: 0.15, top: [0.7, 0.9] });                                     // the mantlet
+  barrel(t, P.C2, { x0: 0.45, x1: 1.58, r: 0.04, y: 0.16, seg: 10, evac: [0.95, 0.22, 0.055], brake: [0.13, 0.064] });   // 122 mm
+  tube(t, 1.49, 1.51, 0.068, 0.068, P.D, 0.16, 0, 10);                                                                // the brake's baffles
+  hatch(t, P.C2, -0.1, 0.29, -0.16, 0.08); hatch(t, P.C2, -0.1, 0.29, 0.17, 0.07);
+  for (const a of [-0.5, 0, 0.5]) box(t, 0.025, 0.03, 0.05, P.G, -0.1 + Math.cos(a) * 0.09, 0.31, -0.16 + Math.sin(a) * 0.09).rotation.y = -a;   // the commander's periscopes
+  box(t, 0.09, 0.08, 0.07, P.C2, 0.22, 0.29, 0.22); box(t, 0.01, 0.05, 0.05, P.G, 0.27, 0.3, 0.22);
+  stowBox(t, P, -0.4, 0.15, 0, 0.1, 0.12, 0.5);
+  antenna(t, -0.3, 0.28, -0.3, 0.6, P.D);
+  return armorDone(g);
+}
+
+/* MT-LB with a ZU-23-2 (6.45 × 2.85 m) — a flat, low tracked tractor on six road wheels, the raised cab in the bow with its two
+   windscreen hatches propped open, the engine behind it; the twin 23 mm gun on the troop compartment's roof behind plates */
+function buildMTLB() {
+  const g = new THREE.Group(), P = armorPal(0x5b6343);
+  tracks(g, 2.05, 0.4, 0.15, P.D, P.W, 6, 0.1);
+  slab(g, P.C, { len: 2.0, h: 0.18, w: 0.65, y: 0.22 });
+  slab(g, P.C, { len: 2.0, h: 0.2, w: 0.95, x: -0.07, y: 0.4 });
+  wedge(g, P.C, { x0: 0.93, x1: 1.08, y0: 0.3, y1: 0.5, w: 0.95 });
+  wedge(g, P.C2, { x0: 0.95, x1: 1.08, y0: 0.12, y1: 0.3, w: 0.65, down: true });
+  slab(g, P.C, { len: 0.5, h: 0.11, w: 0.9, x: 0.7, y: 0.555, top: [0.86, 0.96], shift: -0.03 });                    // the cab
+  bothSides(s => {
+    box(g, 0.012, 0.07, 0.2, P.G, 0.935, 0.56, s * 0.2);                                                            // the windscreens
+    box(g, 0.012, 0.2, 0.22, P.C2, 0.99, 0.64, s * 0.2).rotation.z = -1.2;                                          // their armoured flaps, propped open
+    box(g, 2.1, 0.025, 0.16, P.C2, -0.02, 0.3, s * 0.4);
+    for (const x of [0.0, -0.45]) stowBox(g, P, x, 0.37, s * 0.42, 0.34, 0.1, 0.11);
+    box(g, 0.025, 0.17, 0.25, P.C2, -1.08, 0.38, s * 0.19);                                                         // the rear doors
+    box(g, 0.56, 0.06, 0.012, P.C2, -0.5, 0.53, s * 0.31);                                                          // the gun's side plates
+  });
+  hatch(g, P.C2, 0.62, 0.615, -0.2, 0.06); hatch(g, P.C2, 0.62, 0.615, 0.2, 0.06);
+  grilles(g, P, { x: 0.28, y: 0.51, len: 0.3, w: 0.5, n: 3 });                                                        // the engine, behind the cab
+  box(g, 0.22, 0.05, 0.05, P.X, 0.3, 0.43, 0.49);
+  lampPair(g, P.G, { x: 1.0, y: 0.47, z: 0.37 });
+  box(g, 0.012, 0.06, 0.62, P.C2, -0.23, 0.53, 0); box(g, 0.012, 0.06, 0.62, P.C2, -0.78, 0.53, 0);                 // its front and back plates
+  antenna(g, 0.55, 0.6, 0.38, 0.55, P.D);
+  const t = turretGroup(g, -0.5, 0.5);
+  zu23(t, P, { x: 0, y: 0 });
+  return armorDone(g);
+}
+
+/* ZSU-23-4 Shilka (6.5 × 3.1 m) — a low tracked hull on six road wheels, a big flat-sided box of a turret with the four 23 mm
+   guns in two stacked pairs out of its front, the round radar dish on its mast at the back */
+function buildShilka() {
+  const g = new THREE.Group(), P = armorPal(0x56603e);
+  tracks(g, 2.05, 0.41, 0.13, P.D, P.W, 6, 0.1);
+  slab(g, P.C, { len: 2.0, h: 0.2, w: 0.7, y: 0.24 });
+  slab(g, P.C, { len: 2.0, h: 0.2, w: 1.02, x: -0.07, y: 0.41, top: [0.98, 0.94] });
+  wedge(g, P.C, { x0: 0.9, x1: 1.08, y0: 0.31, y1: 0.51, w: 1.0, wTop: 0.94 });
+  wedge(g, P.C2, { x0: 0.94, x1: 1.08, y0: 0.12, y1: 0.31, w: 0.7, down: true });
+  hatch(g, P.C2, 0.78, 0.525, -0.25, 0.07); box(g, 0.03, 0.03, 0.1, P.G, 0.88, 0.53, -0.25);
+  grilles(g, P, { x: -0.82, y: 0.52, len: 0.36, w: 0.8, n: 4 });                                                      // the engine at the back
+  lampPair(g, P.G, { x: 0.98, y: 0.45, z: 0.4 });
+  bothSides(s => {
+    box(g, 2.1, 0.025, 0.16, P.C2, -0.02, 0.3, s * 0.43);
+    stowBox(g, P, 0.55, 0.37, s * 0.44, 0.4, 0.1, 0.12); stowBox(g, P, -0.75, 0.37, s * 0.44, 0.4, 0.1, 0.12);
+    box(g, 0.22, 0.05, 0.05, P.X, -1.0, 0.45, s * 0.5);
+  });
+  antenna(g, 0.6, 0.52, 0.42, 0.5, P.D);
+  const t = turretGroup(g, -0.1, 0.51);
+  slab(t, P.C, { len: 0.96, h: 0.3, w: 0.98, y: 0.15, top: [0.92, 0.86], shift: -0.02 });                              // the turret
+  box(t, 0.12, 0.24, 0.6, P.D, 0.44, 0.15, 0);                                                                         // the guns' mount
+  for (const z of [-0.2, -0.12, 0.12, 0.2]) {
+    const y = Math.abs(z) > 0.15 ? 0.11 : 0.2;                                                                         // (the inner pair over the outer)
+    barrel(t, P.D, { x0: 0.48, x1: 1.1, r: 0.011, y, z, seg: 6, sleeve: [0.48, 0.74, 0.02], brake: [0.05, 0.018] });
+  }
+  bothSides(s => { for (let i = 0; i < 3; i++) box(t, 0.12, 0.05, 0.012, P.X, -0.25 + i * 0.16, 0.18, s * 0.47); });   // vents on its sides
+  hatch(t, P.C2, 0.05, 0.305, -0.2, 0.07); hatch(t, P.C2, 0.05, 0.305, 0.2, 0.07);
+  box(t, 0.08, 0.06, 0.06, P.C2, 0.25, 0.33, -0.25); box(t, 0.01, 0.04, 0.045, P.G, 0.29, 0.34, -0.25);
+  radarDish(t, P, { x: -0.38, y: 0.3, r: 0.17, mast: 0.1 });
+  return armorDone(g);
+}
+
+/* Ural-4320 (7.4 × 2.5 m) — a 6×6 lorry: the long bonnet with the big separate front wings, the cab, the spare wheel behind it,
+   the cargo bed under a canvas tent on hoops; it carries a squad */
+function buildUral() {
+  const g = new THREE.Group(), P = armorPal(0x55603f, { canvas: 0x5f5b43 });
+  axles(g, P, { xs: [0.83, -0.34, -0.81], r: 0.18, w: 0.12, z: 0.33 });
+  box(g, 2.3, 0.08, 0.4, P.D, -0.05, 0.36, 0);                                                                        // the frame
+  truckCab(g, P, { xHood: 1.2, x0: 0.73, x1: 0.3, w: 0.78, floor: 0.42, hoodTop: 0.64, roof: 0.93, rake: 0.04, hoodTaper: 0.78 });
+  bothSides(s => {
+    slab(g, P.C2, { len: 0.5, h: 0.04, w: 0.17, x: 0.86, y: 0.49, z: s * 0.32 });                                     // the front wings
+    box(g, 0.04, 0.1, 0.17, P.C2, 1.09, 0.43, s * 0.32).rotation.z = 0.6;
+    box(g, 0.12, 0.025, 0.1, P.D, 0.6, 0.3, s * 0.41);                                                               // the cab's step
+    const f = cyl(g, 0.07, 0.07, 0.3, 8, P.C3, 0.48, 0.36, s * 0.3); f.rotation.z = Math.PI / 2;                    // the fuel tanks
+    box(g, 0.62, 0.025, 0.16, P.D, -0.57, 0.39, s * 0.33);                                                           // the rear wheels' mudguards
+  });
+  spareWheel(g, P, 0.23, 0.62, 0, 0.17, 'x');                                                                         // behind the cab
+  slab(g, P.C2, { len: 1.48, h: 0.04, w: 0.82, x: -0.5, y: 0.47 });                                                   // the bed
+  bothSides(s => box(g, 1.48, 0.12, 0.02, P.C, -0.5, 0.55, s * 0.4)); box(g, 0.02, 0.12, 0.82, P.C, -1.24, 0.55, 0);   // its sides and tailgate
+  slab(g, P.N, { len: 1.46, h: 0.22, w: 0.8, x: -0.5, y: 0.7 });                                                      // the tent's walls
+  arch(g, P.N, { x: -0.5, y: 0.81, len: 1.46, w: 0.8, h: 0.13 });                                                     // and its roof
+  for (let i = 0; i < 4; i++) bothSides(s => box(g, 0.015, 0.2, 0.006, P.C2, -1.1 + i * 0.4, 0.7, s * 0.402));       // the hoops under the canvas
+  lampPair(g, HOT(0x5a1a14, 0.12), { x: -1.255, y: 0.45, z: 0.32, s: 0.035 });                                         // the tail lamps
+  antenna(g, 0.35, 0.93, -0.3, 0.5, P.D);
+  return armorDone(g);
+}
+
+/* Tigr (5.7 × 2.4 m) — an armoured 4×4: one tall, slab-sided body with the flat bonnet sloping to the bumper, the split windscreen,
+   small square side windows, flared arches over big tyres, the spare on the back door, a Kord on the roof hatch */
+function buildTigr() {
+  const g = new THREE.Group(), P = armorPal(0x5a6146);
+  axles(g, P, { xs: [0.56, -0.56], r: 0.16, w: 0.12, z: 0.32 });
+  slab(g, P.C2, { len: 1.6, h: 0.2, w: 0.5, y: 0.26 });                                                               // the belly between the wheels
+  slab(g, P.C, { len: 1.86, h: 0.2, w: 0.8, y: 0.43 });                                                               // the body's lower half, over them
+  slab(g, P.E, { len: 0.5, h: 0.08, w: 0.78, x: 0.69, y: 0.57, top: [0.94, 0.96], shift: -0.02 });                    // the bonnet (the engine under it)
+  slab(g, P.C, { len: 1.42, h: 0.27, w: 0.8, x: -0.22, y: 0.665, top: [0.93, 0.88], shift: -0.05 });                  // the cabin
+  const lean = Math.atan2(0.15, 0.27);
+  bothSides(s => {
+    box(g, 0.012, 0.19, 0.3, P.G, 0.425, 0.665, s * 0.17).rotation.z = lean;                                        // the windscreen's halves
+    for (const x of [0.2, -0.14, -0.48]) box(g, 0.22, 0.13, 0.01, P.G, x, 0.675, s * 0.378);                       // the side windows
+    for (const x of [0.56, -0.56]) slab(g, P.C2, { len: 0.46, h: 0.035, w: 0.1, x, y: 0.345, z: s * 0.37, top: [0.8, 1] });   // the arches' flares
+    box(g, 0.4, 0.02, 0.08, P.D, 0.0, 0.3, s * 0.38);                                                                // the step
+    box(g, 0.02, 0.05, 0.04, P.D, 0.38, 0.6, s * 0.44);                                                              // the mirrors
+  });
+  box(g, 0.03, 0.08, 0.5, P.D, 0.94, 0.46, 0); box(g, 0.06, 0.06, 0.82, P.D, 0.96, 0.33, 0); box(g, 0.05, 0.05, 0.1, P.D, 1.0, 0.33, 0);   // the grille, the bumper, the winch
+  lampPair(g, P.G, { x: 0.935, y: 0.5, z: 0.31 });
+  box(g, 0.02, 0.3, 0.32, P.C2, -0.94, 0.6, -0.12); box(g, 0.01, 0.08, 0.16, P.G, -0.955, 0.7, -0.12);              // the back door, its window
+  spareWheel(g, P, -0.99, 0.53, 0.17, 0.15, 'x');
+  lampPair(g, HOT(0x5a1a14, 0.12), { x: -0.935, y: 0.38, z: 0.34, s: 0.03 });
+  antenna(g, -0.85, 0.8, 0.32, 0.55, P.D);
+  const t = turretGroup(g, -0.2, 0.8);
+  cyl(t, 0.12, 0.13, 0.05, 10, P.C2, 0, 0.025, 0);
+  mgGun(t, 0, 0.15, 0, P.D, P.C2, true);
+  return armorDone(g);
+}
+
+/* a technical (a pickup, 5.3 × 1.85 m): the bonnet, the cab with its glass, the bed with its sides and tailgate, a roll bar,
+   and in the bed one of: 'dshk' a heavy machine gun on a low pedestal behind a shield (the default), 'zu23' a ZU-23-2 up on a
+   platform, 'spg9' an SPG-9 recoilless gun on its tripod (a machine gun on the roll bar), 'mortar' a mortar and its rounds (the
+   same machine gun); each in its own faded paint */
+const TECH_PAINT = { dshk: 0x9a9282, zu23: 0xa9a598, spg9: 0x7a8583, mortar: 0x8f8466 };
+function buildTechnical(arm) {
+  arm = arm || 'dshk';
+  const g = new THREE.Group(), P = armorPal(TECH_PAINT[arm], { heat: 0.15, hub: 0x8a877e });
+  axles(g, P, { xs: [0.56, -0.47], r: 0.125, w: 0.085, z: 0.27 });
+  box(g, 1.6, 0.06, 0.36, P.D, -0.02, 0.2, 0);                                                                         // the frame
+  truckCab(g, P, { xHood: 0.88, x0: 0.45, x1: -0.06, w: 0.6, floor: 0.24, hoodTop: 0.42, roof: 0.6, rake: 0.12, hoodTaper: 0.96, civil: true });
+  slab(g, P.C, { len: 0.8, h: 0.08, w: 0.6, x: -0.47, y: 0.28 });                                                     // under the bed
+  box(g, 0.8, 0.02, 0.56, P.C2, -0.47, 0.33, 0);                                                                      // the bed's floor
+  bothSides(s => {
+    box(g, 0.8, 0.14, 0.02, P.C, -0.47, 0.39, s * 0.29); box(g, 0.8, 0.012, 0.035, P.C3, -0.47, 0.465, s * 0.29);   // its sides and their rails
+    for (const x of [0.56, -0.47]) box(g, 0.32, 0.02, 0.05, P.C2, x, 0.3, s * 0.3);                                  // the wheel arches' lips
+    box(g, 0.02, 0.04, 0.05, HOT(0x6a1a14, 0.12), -0.875, 0.4, s * 0.26);                                           // the tail lamps
+  });
+  box(g, 0.02, 0.14, 0.6, P.C, -0.87, 0.39, 0); box(g, 0.02, 0.06, 0.62, P.D, -0.9, 0.22, 0);                        // the tailgate, the rear bumper
+  if (arm !== 'zu23') {   // the roll bar behind the cab (the ZU-23's platform takes its place)
+    bothSides(s => strut(g, new V3(-0.1, 0.46, s * 0.26), new V3(-0.14, 0.66, s * 0.24), 0.012, P.D));
+    strut(g, new V3(-0.14, 0.66, -0.25), new V3(-0.14, 0.66, 0.25), 0.012, P.D);
+  }
+  if (arm === 'dshk') {
+    spareWheel(g, P, -0.72, 0.38, 0.14, 0.12, 'y');
+    for (const z of [-0.2, -0.1]) jerrycan(g, P, -0.78, 0.34, z);
+    box(g, 0.12, 0.07, 0.08, P.J, -0.3, 0.375, 0.18);                                                                // an ammunition box
+    const t = turretGroup(g, -0.48, 0.34);
+    bothSides(s => strut(t, new V3(0, 0.15, 0), new V3(0.06, 0, s * 0.12), 0.01, P.D)); strut(t, new V3(0, 0.15, 0), new V3(-0.1, 0, 0), 0.01, P.D);   // the pedestal's legs
+    cyl(t, 0.018, 0.018, 0.12, 6, P.D, 0, 0.2, 0);
+    mgGun(t, 0, 0.28, 0, P.D, P.C2, true);
+  } else if (arm === 'zu23') {
+    slab(g, P.C2, { len: 0.5, h: 0.12, w: 0.5, x: -0.47, y: 0.4, top: [0.9, 0.9] });                                // the platform
+    for (const z of [-0.22, 0.22]) box(g, 0.14, 0.08, 0.06, P.J, -0.82, 0.38, z);                                   // spare ammunition boxes
+    const t = turretGroup(g, -0.47, 0.46);
+    zu23(t, P, { x: 0, y: 0 });
+  } else if (arm === 'spg9') {
+    for (let i = 0; i < 3; i++) box(g, 0.1, 0.06, 0.14, P.J, -0.76, 0.37 + i * 0.06, -0.15);                         // rounds in their crates
+    const t = turretGroup(g, -0.45, 0.34);
+    spg9(t, P, { x: 0, y: 0.4 });
+    mgGun(g, -0.14, 0.7, 0.22, P.D, P.C2, false);
+  } else {
+    for (let i = 0; i < 2; i++) for (const z of [-0.18, 0.18]) box(g, 0.14, 0.06, 0.1, P.J, -0.78, 0.37 + i * 0.06, z);   // rounds in their crates
+    const t = turretGroup(g, -0.42, 0.34);
+    mortarTube(t, P, { x: 0, y: 0, len: 0.42, tilt: 0.5 });
+    mgGun(g, -0.14, 0.7, 0.22, P.D, P.C2, false);
+  }
+  return armorDone(g);
+}
+function buildTechZU() { return buildTechnical('zu23'); }
+function buildTechSPG() { return buildTechnical('spg9'); }
+function buildTechMortar() { return buildTechnical('mortar'); }

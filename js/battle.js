@@ -72,6 +72,7 @@ const ALLY_TOUGH = 0.25, ALLY_TOUGH_K = u => u.side === 'ally' ? ALLY_TOUGH : 1;
    fires on the move and drives on, and the allies' fire does an enemy vehicle out there no harm, so it comes into the frame. Nobody
    fires at all unless the shooter or its target is within FIRE_NEAR m past the frame: out there nobody sees it */
 const COL_ZONE = 60, FIRE_NEAR = 150;
+const NO_GUN = { range: 200 };   // (a vehicle with no gun, a lorry: how near it looks for the enemy, to let its troops out: dismount)
 /* off the road (BATTLE.assault / deploy / scatterNear): an assault from within `near` m past the frame at allies `reach` m off, to
    `short` m of them, at most `assaults` at once, given up after `assaultT` s, looked for every `every` s; positions `deploy` m off
    the road; a scatter within `scatterR` m of the hit, `scatter` m off (SCAT_BREAK), holding `hold` s */
@@ -633,12 +634,12 @@ const BATTLE = {
 
   /* ---- units shooting at each other ---- */
   think(u, dt, fight) {
-    const F = u.spec.fire; if (!F) return;
+    const gun = u.spec.fire, F = gun || NO_GUN; if (!gun && !u.troops) return;   // (no gun: a lorry only looks for the enemy to let its troops out near)
     if (!fight || u.retreat || u.state === 'pad' || u.state === 'crash') { u.tgt = u.mgTgt = null; return; }
     if (u.tgt && !u.tgt.alive) { u.tgt = null; u.tgtGoneT = T; }   // (its turret holds where it was a while: Vehicle.pose)
     if (u.troops && T > (u.dropT || 0)) this.dismount(u);
     if ((u.think -= dt) <= 0) { u.think = rand(0.7, 1.3); const had = u.tgt; u.tgt = this.pickTarget(u, F); if (!u.tgt && had) u.tgtGoneT = T; }
-    if (u.tgt && (u.cool -= dt) <= 0) { if (!u.ready) u.ready = T; else if (T - u.ready > 3) { this.stat.uLate++; this.unitShot(u); } }   // (reloaded: it waits for a beat; with none, it fires anyway)
+    if (u.tgt && gun && (u.cool -= dt) <= 0) { if (!u.ready) u.ready = T; else if (T - u.ready > 3) { this.stat.uLate++; this.unitShot(u); } }   // (reloaded: it waits for a beat; with none, it fires anyway)
     if (u.spec.mg && !u.dead) this.mgThink(u, dt);
   },
   /* ---- a vehicle's machine gun at infantry (MG) ---- */

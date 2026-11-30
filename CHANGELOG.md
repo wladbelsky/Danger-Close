@@ -509,3 +509,13 @@ mechanism or the numbers it was measured at.
   kind in the frame (`BATTLE.prefOf`). The showroom lists the registry's models. No change in behaviour: three seeded fights
   (seeds 11 / 3 / 7, 200–240 s with music and its pauses, at night, all weapons) give the same units, positions, hit points,
   stats, mission cost and random stream, bit for bit.
+- **The enemy's new vehicles**: eleven enemy models where there were three: T-14 and 2S1 beside the T-90 (tank), BMP-2,
+  MT-LB with a ZU-23-2 and ZSU-23-4 Shilka beside the BTR (apc), the Ural lorry, the Tigr and the technical in four fits (DShK,
+  ZU-23-2, SPG-9, mortar) (car); the technical remodelled (a cab with glass, a bed with sides and tailgate, a roll bar, the gun
+  on a low pedestal; 644 → ~1000 triangles). Built from named parts with their sizes as options (js/armor-kit.js), in a file of
+  their own (js/armor-enemy.js); each one `UNIT_VARIANTS` entry with its weight and what differs (T-14 hp 16, 2S1 hp 8 with a
+  howitzer's slow heavy round, MT-LB hp 5, Shilka hp 6 with six-round bursts and the auto-switching's first pick, Ural hp 3 with
+  no gun and 8–10 soldiers, Tigr hp 4 at 14 m/s, the SPG-9's slow round at armour, the mortar's from 280 m). `variantFor` draws
+  from `VARIANT_RNG` (a stream of its own) and takes `w: 0` as never; `fire: null` is no gun, and `BATTLE.think` lets such a
+  vehicle still find the enemy within `NO_GUN.range` and dismount. The roles (the Shilka and the ZU-23s as the only AA, the
+  mortar's arc, the BMP-2's missile) are still to come: for now each fights as its kind.
