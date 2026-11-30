@@ -630,4 +630,4 @@ mechanism or the numbers it was measured at.
   point; an allied transport on its round drops a patrol in the frame, idles (`lz.peace`, phases `wait` / `board` in js/insert.js,
   the rotor at 9) while the squad walks a loop, takes it back aboard at its doors and lifts off; IR strobes blink on the allies'
   soldiers and vehicles at night, seen only in night vision (a pool's gain 0 in the other modes). Its own random stream
-  (`PC_RNG`, `pcOwn`): the fights' scenarios are unchanged. `?peace=0` without. tests/peace.spec.js. v=147.
+  (`PC_RNG`, `pcOwn`): the fights' scenarios are unchanged; a convoy caught by a fight drives on through it and is taken away once out of sight (one lingering by the enemy's base site had its guns shot up). `?peace=0` without. tests/peace.spec.js. v=147.

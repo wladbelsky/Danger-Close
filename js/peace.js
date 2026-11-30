@@ -4,7 +4,7 @@
    - supply convoys (`convoy`): an escort, one to three trucks (the HEMTT, the fueler), an escort, along the roads from one outpost
      to another or between an outpost and a road out at the map's edge; of a few ways drawn, the one that passes nearest the
      sensor's point. Sent out of sight, taken away out of sight at the end of their way. Only in silence: one under way when a fight
-     starts drives on.
+     starts drives on through it and is taken away as soon as it is out of sight.
    - the pads (`pad`): a fueler parked by every outpost's pad, a ground crew of three by it. Once the helicopter on the pad has
      stopped its rotor the crew walk out to it and work round it (a hose from the fueler's reel to it while one stands at its side),
      and back to the fueler before it lifts off. A prop: no unit, not in the fight; in a fight too.
@@ -46,10 +46,10 @@ const PEACE = {
   quiet() { return !AUD.combat && !UNITS.some(u => u.side === 'enemy' && u.alive); },
   update(dt) {
     const q = this.on && this.quiet();
-    this.convoyStep(dt, q); this.drops(dt, q);
+    pcOwn(() => { this.convoyStep(dt, q); this.drops(dt, q);
     for (const p of this.pads) this.padStep(p, dt);
     this.sweep();
-    for (let i = this.squads.length - 1; i >= 0; i--) { const s = this.squads[i]; if (!s.boarding) s.update(dt); if (!s.m.length) this.squads.splice(i, 1); }
+    for (let i = this.squads.length - 1; i >= 0; i--) { const s = this.squads[i]; if (!s.boarding) s.update(dt); if (!s.m.length) this.squads.splice(i, 1); } });   // (all of it on its own stream: what goes on in silence shifts none of the fights' draws)
   },
 
   /* ---- supply convoys ---- */
@@ -68,13 +68,13 @@ const PEACE = {
     for (let i = this.convoys.length - 1; i >= 0; i--) {
       const J = this.convoys[i], c = J.col;
       if (!c.u.length) { this.convoys.splice(i, 1); continue; }
-      c.update(dt, J.state === 'go' && !c.engaged);
+      const war = AUD.combat || BATTLE.base; c.update(dt, J.state === 'go' && (war || !c.engaged));   // (in a fight it drives on: not a party to it)
       if (J.state === 'go' && c.done) { J.state = 'end'; J.endT = T; this.stat.arrived++; }
       if (J.state === 'end' && T - J.endT > C.linger && T - J.t0 < C.life) {   // (still in sight at its end: on elsewhere, out of the way of the gate)
         const nx = this.endpoints().filter(e => e.node !== J.to.node && this.hidden(e)); const e = nx.length && pcPick(nx);
         if (e && c.reroute(e.node)) { J.state = 'go'; J.to = e; } else J.endT = T;
       }
-      if ((J.state === 'end' || T - J.t0 > C.life) && c.u.every(v => !VIEW.onScreen(v.pos, C.gone))) { for (const v of c.u.slice()) v.remove(); this.convoys.splice(i, 1); }   // (at the end of its way, or lost on it, out of sight: gone)
+      if ((J.state === 'end' || war || T - J.t0 > C.life) && c.u.every(v => !VIEW.onScreen(v.pos, C.gone))) { for (const v of c.u.slice()) v.remove(); this.convoys.splice(i, 1); }   // (at the end of its way, or lost on it, out of sight: gone)
     }
   },
   /* a convoy on its way, from out of sight; of the ways drawn, the one nearest the sensor's point; false: none */

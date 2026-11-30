@@ -7,10 +7,10 @@ test('in silence a supply convoy drives between outposts (or out to the edge) an
   const r = await wp.run(() => {
     PEACE.nextConvoy = 0; __t.sim(0.5);
     const J = PEACE.convoys[0]; if (!J) return { sent: false, ends: PEACE.endpoints().length };
-    const v = J.col.u[0], p0 = v.pos.clone(), ids = J.col.u.map(u => u.spec.id), sides = J.col.u.map(u => u.side), quiet = PEACE.quiet();
+    const v = J.col.u[0], p0 = v.pos.clone(), ids = J.col.u.map(u => u.spec.id), sides = J.col.u.map(u => u.side), quiet = PEACE.quiet(), post = !!(J.from.P || J.to.P);
     let moved = 0; for (let i = 0; i < 600; i++) { __t.sim(0.05); } moved = v.pos.distanceTo(p0);
     let gone = false; for (let i = 0; i < 160 && !gone; i++) { __t.sim(5); gone = !PEACE.convoys.includes(J); }
-    return { sent: true, ids, sides, quiet, moved, gone, n: PEACE.stat.convoys, dist: Math.hypot(ROADNET.X[J.from.node] - ROADNET.X[J.to.node], ROADNET.Z[J.from.node] - ROADNET.Z[J.to.node]), post: !!(J.from.P || J.to.P) };
+    return { sent: true, ids, sides, quiet, moved, gone, n: PEACE.stat.convoys, dist: Math.hypot(ROADNET.X[J.from.node] - ROADNET.X[J.to.node], ROADNET.Z[J.from.node] - ROADNET.Z[J.to.node]), post };
   });
   console.log(JSON.stringify(r));
   expect(r.sent, 'a convoy sent').toBe(true); expect(r.quiet).toBe(true);
