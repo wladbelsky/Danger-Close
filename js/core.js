@@ -40,6 +40,7 @@ const CFG = {
   transitMin: 4,      // minutes between transits to another district (in silence)
   fire: 100,          // how often the gunship fires on a fitting beat, %
   enemies: 100,       // how many enemies come, %
+  intensity: 'normal', // the fight's intensity preset: calm / normal / chaos (INTENSITY)
   weather: 'auto',    // auto (drawn for the season every few minutes) / clear / rain / snow / fog
   clouds: 35,         // cloud cover under the aircraft, %
   sensorFx: true,     // the sensor's own character: a zoom's refocus, the thermal calibration (NUC), blooming, the tube's brightness control (js/sensor.js)
@@ -49,6 +50,17 @@ const CFG = {
   quality: 'high',    // high (antialiasing, pixel ratio up to 1.5) / medium (antialiasing, 1) / low (none, 0.75)
   autoArms: true      // switch the weapon to suit the targets and the music (a click on one holds it for 30 s)
 };
+
+/* the intensity preset (property `intensity`, ?intensity=): one setting over several: `foes` × the enemy's share (how many come and
+   how often: columns, squads, field fights, the feed's caps), `feed` × how many the feed keeps by the frame (FEED.want), `heli` × the
+   enemy's helicopters (how many and how often), `aa` × how often the anti-aircraft fire comes up. normal is all 1 (as before it) and the default.
+   calm also spares the CPU: fewer units, a cheaper step. */
+const INTENSITY = {
+  calm:   { foes: 0.6, feed: 0.55, heli: 0.5, aa: 0.5 },
+  normal: { foes: 1, feed: 1, heli: 1, aa: 1 },
+  chaos:  { foes: 1.35, feed: 1.4, heli: 1.75, aa: 1.6 }
+};
+function INT() { return INTENSITY[CFG.intensity] || INTENSITY.normal; }
 
 /* ===== Ground & wind =====
    groundH / groundN are in js/mapgen.js; WIND is the drift of smoke and dust. 1 unit = 1 m. */
