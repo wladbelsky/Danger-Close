@@ -641,6 +641,8 @@ mechanism or the numbers it was measured at.
   most, cached 20 s per 60 m square), and a column sent there comes in along that way across the field, 150–250 m before its end
   (`columnOnTail`, `columnPath`), not from the road. Seed 5: first enemy vehicle in the frame at 34 s, the camera 195 m off its start
   (`stat.farPlace`, `farTail`). Test: battle.spec "the enemy comes to a camera far from the roads". v=148.
+- The vision property's labels shortened so they fit Wallpaper Engine's combo box and the two autos differ at a glance: **TV camera**,
+  **Thermal: white hot / black hot**, **Night vision**, **Auto: thermal at night**, **Auto: NVG at night** (values unchanged).
 - **Models as trees of nodes**: every vehicle and helicopter is built as a root with its parts hung on it as named nodes
   (`node(parent, name, x, y, z, dyn)` in js/models.js): `hull`, `running`, `engine`, `cab`, `bed`, `turret` → `gun`, `kit`, `cage`,
   `boom` on the vehicles, `body`, `engines`, `wings`, `tail`, `gear` on the helicopters. A static node is only a place to build in:
@@ -654,4 +656,4 @@ mechanism or the numbers it was measured at.
   change: each model marks its engine (`mark`, `engineNode`: `userData.engine`) and a damaged vehicle's smoke and flames rise from
   there (js/damage.js), not from a point 0.6 of the way back along the hull: the BMP-2's, the 2S1's, the MT-LB's, the Stryker's and
   the M-SHORAD's engines are at the front, the Bradley's front right. Test: tests/units.spec.js (only moving nodes left, the engine
-  marked on the model). v=149.
+  marked on the model). v=150.
