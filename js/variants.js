@@ -104,11 +104,13 @@ const UNIT_SPEC = {}, UNIT_LIST = { ally: {}, enemy: {} };
     UNIT_SPEC[id] = merge(K, Object.assign({ id }, v)); (UNIT_LIST[v.side][v.kind] || (UNIT_LIST[v.side][v.kind] = [])).push(id);
   }
 })();
-/* a variant of a side's role (an id): the only one there is, else drawn by weight */
+/* a variant of a side's role (an id): the only one there is, else drawn by weight — from a stream of its own, so a new model does
+   not shift every other random draw (the tests' scenarios); under the tests (their uuid stream is there) it starts the same each run */
+const VARIANT_RNG = mulberry32(self.__uuidRandom ? 0x7a51 : Date.now() >>> 0);
 function variantFor(side, kind) {
   const L = UNIT_LIST[side][kind]; if (!L) throw new Error('no ' + side + ' ' + kind);
   if (L.length === 1) return L[0];
   let s = 0; for (const id of L) s += UNIT_SPEC[id].w ?? 1;
-  let r = Math.random() * s; for (const id of L) if ((r -= UNIT_SPEC[id].w ?? 1) < 0) return id;
+  let r = VARIANT_RNG() * s; for (const id of L) if ((r -= UNIT_SPEC[id].w ?? 1) < 0) return id;
   return L[L.length - 1];
 }

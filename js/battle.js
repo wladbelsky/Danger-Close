@@ -511,11 +511,11 @@ const BATTLE = {
      opt.clear: the way kept off other vehicles and wrecks for the first tries, wayClear; a spot's `from`: where its way starts, else
      where it can turn off at its speed) */
   spread(E, spot, max, after, opt) {
-    const gone = new Set(), parts = [E.col].concat(E.col.split()), placed = []; let n = 0;   // (gone: the column's ones already off on their own way, out of the next one's: one left on the road is not)
+    const gone = new Set(), parts = [E.col].concat(E.col.split()), placed = this.cols.filter(o => o.spotQ && o.col !== E.col && (o.move || T < (o.scat || 0))).map(o => o.spotQ); let n = 0;   // (gone: the column's ones already off on their own way, out of the next one's: one left on the road is not; placed: the spots others are on their way to or hold, spotQ: one sent off again kept its gap to them)
     for (const col of parts) {
       const F = col === E.col ? E : { col, hold: false, retreat: false, ally: E.ally }; if (F !== E) this.cols.push(F);
       const v = col.u[0]; if (!v) continue;
-      for (let t = 0; t < 20; t++) { const q = spot(v, placed, t); if (!q || fieldBlocked(q.x, q.z) || placed.some(p => Math.hypot(p.x - q.x, p.z - q.z) < q.gap)) continue; const A = q.from || v.ahead(),   /* (q.from: where the spot was laid off from, the way's start) */ r = fieldRoute(A.x, A.z, q.x, q.z, max); if (!r || 4 * r.length > 1.5 * Math.hypot(q.x - A.x, q.z - A.z) + 20) continue; if (opt && opt.clear && t < 14 && !this.wayClear(v, A.via.concat(r), gone)) continue; col.goField(r, A.via); /* (no long way round) */ placed.push(q); gone.add(v); F.move = true; after(F, v); n++; break; }
+      for (let t = 0; t < 20; t++) { const q = spot(v, placed, t); if (!q || fieldBlocked(q.x, q.z) || placed.some(p => Math.hypot(p.x - q.x, p.z - q.z) < q.gap)) continue; const A = q.from || v.ahead(),   /* (q.from: where the spot was laid off from, the way's start) */ r = fieldRoute(A.x, A.z, q.x, q.z, max); if (!r || 4 * r.length > 1.5 * Math.hypot(q.x - A.x, q.z - A.z) + 20) continue; if (opt && opt.clear && t < 14 && !this.wayClear(v, A.via.concat(r), gone)) continue; col.goField(r, A.via); /* (no long way round) */ placed.push(q); F.spotQ = q; gone.add(v); F.move = true; after(F, v); n++; break; }
     }
     return n;
   },
