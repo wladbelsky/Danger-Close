@@ -399,7 +399,7 @@ const BATTLE = {
       if (T < this.breakUntil) return true;
       if (!clear) return false;
     } else this.breakUntil = 0;
-    const p = this.pace(); if (nf >= Math.round(lerp(F.want[0], F.want[1], p) * k) || T < this.nextFeed || all >= F.cap * k || allG >= F.max * k) return false;   // (nf: by the frame, not the 220 m round it)
+    const p = this.pace(); if (nf >= Math.round(lerp(F.want[0], F.want[1], p) * k * INT().feed) || T < this.nextFeed || all >= F.cap * k || allG >= F.max * k) return false;   // (nf: by the frame, not the 220 m round it)
     if (ev && Math.random() < F.sq ? this.edgeSquad() :   /* (no armour of theirs round the point: a column) */ this.columnTo('enemy', this.toPlace(C.x, C.z, 200), pick(WAVES), true) || this.edgeSquad()) { this.nextFeed = T + lerp(F.every[0], F.every[1], p); this.stat.feed++; }
     return false;
   },
@@ -436,7 +436,7 @@ const BATTLE = {
   /* the next arrivals now (at most every 12 s; the caps still hold) */
   rush() { if (T <= this.rushT) return; this.rushT = T + 12; this.stat.rush++; this.nextWave = this.nextSquad = this.nextField = 0; this.nextBase = Math.min(this.nextBase, T + 2); },
   waves() {
-    const k = CFG.enemies / 100; if (k <= 0 || GUNSHIP.state === 'transit') return;
+    const I = INT(), k = CFG.enemies / 100 * I.foes; if (k <= 0 || GUNSHIP.state === 'transit') return;   // (the intensity preset: INTENSITY)
     // nothing of the enemy's in the frame for 6 s: the next arrivals (and a new base, if there is none) are called now (at most every 12 s; the caps still hold)
     let seen = false; for (const u of UNITS) if (u.side === 'enemy' && u.kind !== 'struct' && this.inFrame(u.pos)) { seen = true; break; }
     if (this.feed(k)) return;   // (a break between the groups in slow music: no arrivals at all)
@@ -451,7 +451,7 @@ const BATTLE = {
       if (sqN < Math.round(9 * k) && sq.length < Math.round(WAVE.squads * k) && !(inZ < Math.round(4 * k) && this.squadAt('enemy', L.x, L.z, 150, 240, 25, 70, true)) && this.base) this.squadAt('enemy', this.base.x, this.base.z, 95, 170, 60, 150);
     }
     if (T > this.nextField) { this.nextField = T + rand(25, 45) / k; this.spots = this.spots.filter(s => this.hot(s, 200)); if (this.spots.length < 3) this.spawnField(); }
-    if (T > this.nextHeli) { this.nextHeli = T + rand(40, 70) / k; if (this.helis.filter(h => h.alive && !h.retreat).length < Math.round(2 * k)) this.spawnHeli(); }   // (with a base or without, whatever the allies' share)
+    if (T > this.nextHeli) { this.nextHeli = T + rand(40, 70) / (k * I.heli); if (this.helis.filter(h => h.alive && !h.retreat).length < Math.round(2 * k * I.heli)) this.spawnHeli(); }   // (with a base or without, whatever the allies' share)
     // the allies' quick reaction force: a column and fireteams into the camera's zone (where the fight is), so there are always some of them in it
     const ka = CFG.allies / 100; if (ka <= 0) return;   // (the allies' share: how many and how often)
     if (T > this.nextQrf) { this.nextQrf = T + rand(20, 35) / ka; let n = 0; for (const u of UNITS) if (u.side === 'ally' && u.col && Math.hypot(u.pos.x - L.x, u.pos.z - L.z) < ZONE.r) n++; if (n < Math.round(4 * ka)) this.columnTo('ally', this.toPlace(L.x, L.z), pick(QRF_TYPES), true); }
