@@ -30,7 +30,7 @@ function sensorHook(shader) {
 function sensorMat(mat, heat) { mat.onBeforeCompile = sensorHook; if (heat != null) mat.userData.heat = heat; return mat; }
 
 const POST_FS = `
-  uniform sampler2D tMap; uniform float uMode, uTime, uNight, uExp, uFx, uBlur, uNuc, uFpn; uniform vec2 uPx; varying vec2 vUv;
+  uniform sampler2D tMap; uniform float uMode, uTime, uNight, uExp, uFx, uBlur; uniform vec2 uPx; varying vec2 vUv;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   /* linear light → the display: a soft shoulder for what is over 1 (flashes, snow in the sun), then the sRGB curve. Thermal frames hold heat, not light: taken as they are */
   vec3 show(vec3 c) { if (uMode > 0.5 && uMode < 2.5) return c; c *= uExp; c = c / (1.0 + max(c - 0.8, 0.0) * 0.55); return pow(clamp(c, 0.0, 1.0), vec3(0.4545)); }
@@ -59,7 +59,6 @@ const POST_FS = `
       if (uFx > 0.5) {
         float st = 0.0; for (int i = 1; i <= 8; i++) { float dx = float(i) * 0.009, w = 1.0 - float(i) / 9.0; st += (hot(vUv + vec2(dx, 0.0)) + hot(vUv - vec2(dx, 0.0))) * w * w; }
         h += st * 0.4;                                         // blooming: a saturated hot spot leaks along its row of the detector
-        h += (hash(vec2(floor(gl_FragCoord.x * 0.5), 3.7)) - 0.5) * 0.03 * uFpn + (hash(vec2(5.1, floor(gl_FragCoord.y * 0.5))) - 0.5) * 0.012 * uFpn;   // the detector's fixed pattern: stripes creeping back between calibrations (NUC)
       }
       h = smoothstep(0.08, 0.92, h);
       if (uMode > 1.5) h = 1.0 - h;
@@ -72,23 +71,20 @@ const POST_FS = `
       o = l < 0.5 ? mix(a, b, l * 2.0) : mix(b, d, (l - 0.5) * 2.0);
       o += grain * 0.085 * (0.6 + l); o *= 1.0 - scan * 0.09;
     }
-    o = mix(o, vec3(uMode > 1.5 && uMode < 2.5 ? 0.45 : 0.55), uNuc);   // the shutter closing for a calibration (NUC)
     gl_FragColor = vec4(o * vig, 1.0);
   }`;
 
-/* the sensor's own character (CFG.sensorFx, the property "Sensor effects"): the lens out of focus for a moment after a zoom; the
-   thermal camera's calibration (NUC: the shutter closes, the picture freezes for nucT s, every nucEvery s, and on switching to
-   thermal) and its fixed pattern creeping back over fpnT s; blooming along the row of a saturated hot spot; the night vision tube's
-   automatic brightness control. Its own random numbers (the tests' scenarios hang on Math.random's). */
-const SENSOR_FX = { zoomRate: [0.12, 0.9], blurIn: 7, blurOut: 2.2, blur: 1, nucEvery: [150, 300], nucT: 0.55, nucShut: 0.07, nucGrey: 0.7, fpnT: 240 };
-const SFX_RNG = mulberry32(0x5e5f);
+/* the sensor's own character (CFG.sensorFx, the property "Sensor effects"): the lens out of focus for a moment after a zoom;
+   blooming along the row of a saturated hot spot (thermal); the night vision tube's automatic brightness control. (A thermal
+   calibration with a frozen frame was tried and taken out at the user's request: it looked like the wallpaper lagging.) */
+const SENSOR_FX = { zoomRate: [0.12, 0.9], blurIn: 7, blurOut: 2.2, blur: 1 };
 const SENSOR = {
   mode: 'tv', rt: null, post: null, postScene: null, postCam: null,
   build(renderer) {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2());
     this.rt = new THREE.WebGLRenderTarget(size.x, size.y, { samples: CFG.msaa, depthBuffer: true, type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
     this.post = new THREE.ShaderMaterial({
-      uniforms: { tMap: { value: this.rt.texture }, uMode: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uExp: { value: 1.6 }, uFx: { value: 1 }, uBlur: { value: 0 }, uNuc: { value: 0 }, uFpn: { value: 0 }, uPx: { value: new THREE.Vector2(1 / size.x, 1 / size.y) } },
+      uniforms: { tMap: { value: this.rt.texture }, uMode: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uExp: { value: 1.6 }, uFx: { value: 1 }, uBlur: { value: 0 }, uPx: { value: new THREE.Vector2(1 / size.x, 1 / size.y) } },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: POST_FS, depthTest: false, depthWrite: false
     });
@@ -103,7 +99,6 @@ const SENSOR = {
   /* set the vision mode; a click on the HUD comes here (never saved: the property gives the default at every start) */
   set(mode) {
     if (!SENSOR_MODES.includes(mode)) return;
-    if (ready && (mode === 'wh' || mode === 'bh') && this.mode !== 'wh' && this.mode !== 'bh') this.nucIn = Math.min(this.nucIn, 1.2);   // (a thermal camera switched on calibrates first)
     this.mode = mode; this.post.uniforms.uMode.value = SENSOR_INDEX[mode];
     SU.uThermal.value = mode === 'wh' || mode === 'bh' ? 1 : 0;
     this.env();
@@ -122,24 +117,16 @@ const SENSOR = {
     if (thermal) { scene.fog.color.setScalar(SU.uAmbHeat.value + 0.04); return; }
     scene.fog.color.multiplyScalar(SU.uGain.value);
   },
-  /* a step of the sensor's own life (SENSOR_FX): the lens refocusing after a zoom, the thermal detector's calibration */
-  zmPrev: 0, blur: 0, nucIn: 1e9, nucT: 0, fpn: 0,
+  /* a step of the sensor's own life (SENSOR_FX): the lens refocusing after a zoom */
+  zmPrev: 0, blur: 0,
   update(dt) {
     const U = this.post.uniforms, F = SENSOR_FX, on = CFG.sensorFx; U.uFx.value = on ? 1 : 0;
     const zm = GUNSHIP.zm * CFG.zoom, rate = this.zmPrev && dt > 0 ? Math.abs(Math.log(zm / this.zmPrev)) / dt : 0; this.zmPrev = zm;
     const bt = on ? smoothstep(F.zoomRate[0], F.zoomRate[1], rate) : 0;
     this.blur = bt > this.blur ? Math.min(bt, this.blur + dt * F.blurIn) : Math.max(bt, this.blur - dt * F.blurOut); U.uBlur.value = this.blur * F.blur;
-    const thermal = SU.uThermal.value > 0.5;
-    if (this.nucIn > 1e8) this.nucIn = lerp(F.nucEvery[0], F.nucEvery[1], SFX_RNG());
-    if (this.nucT > 0) { this.nucT -= dt; if (this.nucT <= 0) this.nucT = 0; }
-    else if (on && thermal && (this.nucIn -= dt) <= 0) { this.nucT = F.nucT; this.nucIn = lerp(F.nucEvery[0], F.nucEvery[1], SFX_RNG()); this.fpn = 0; }
-    const since = F.nucT - this.nucT; U.uNuc.value = this.nucT > 0 ? F.nucGrey * (1 - smoothstep(0, F.nucShut, Math.abs(since - F.nucShut))) : 0;   // (grey as the shutter closes, then the frozen frame)
-    this.fpn = Math.min(1, this.fpn + dt / F.fpnT); U.uFpn.value = this.fpn;
   },
-  get frozen() { return this.nucT > 0 && this.nucT < SENSOR_FX.nucT - SENSOR_FX.nucShut && SU.uThermal.value > 0.5 && this.rt.texture.image; },   // (the picture held while the detector calibrates: the target is not drawn again)
   render() {
     this.post.uniforms.uTime.value = T % 100;
-    if (this.frozen) { renderer.setRenderTarget(null); renderer.render(this.postScene, this.postCam); return; }
     LAMPS.draw();
     // (render() clears the target itself; every render() into it also makes its mipmaps for the bloom: when the guns are drawn
     // over the world, only their render does)

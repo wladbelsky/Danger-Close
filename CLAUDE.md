@@ -549,12 +549,10 @@ The stages ended at 18: later changes are no longer numbered — each is a bulle
   Measured (seed 11, 2 min of the demo beat): enemies on the map 44 / 89 / 129, in the frame 3.3 / 5.2 / 13; a step (SwiftShader)
   1.26 ms at normal, 1.72 at chaos. Test: battle.spec.js.
 - **Sensor effects** (`SENSOR_FX`, `SENSOR.update`, the post pass; property **Sensor effects**, `sensorFx`, `?sfx=0`): the lens out of
-  focus for a moment after a zoom (`uBlur` from the zoom's rate, a ring of taps from a blurred mip); the thermal camera calibrates (NUC)
-  every 150–300 s and on switching to thermal: the shutter greys the frame, the picture is held 0.55 s (`SENSOR.frozen`: the scene is
-  not drawn), `NUC` on the HUD; its fixed pattern (column / row stripes, `uFpn`) creeps back over 240 s; a saturated hot spot blooms
-  along its row (white- / black-hot); night vision's automatic brightness control turns a bright frame down (the top mip's mean). Its
-  own random numbers (`SFX_RNG`); the tests' `__t.setup` sets `SENSOR_FX.nucT` 0 (no frozen frames under sampled pictures). Sheet:
-  sensor-fx.png.
+  focus for a moment after a zoom (`uBlur` from the zoom's rate, a ring of taps from a blurred mip); a saturated hot spot blooms along
+  its row (white- / black-hot); night vision's automatic brightness control turns a bright frame down (the top mip's mean). A thermal
+  calibration (NUC: the picture held half a second every few minutes) was tried and taken out at the user's request: it looked like
+  the wallpaper lagging. Sheet: sensor-fx.png.
 - **Illumination flares at night** (`ILLUM`, `ILLUM_FX` in js/lights.js; property **Illumination flares at night**, `illum`,
   `?illum=0`): in a fight at night a flare pops on a strong beat 100–135 m over a spot 40–130 m from the sensor's point, falls at
   2 m/s with the wind, swinging, flickering, for 38–50 s; the next when the last has 9 s left or is 150 m off the point (10–24 s
@@ -633,7 +631,7 @@ The stages ended at 18: later changes are no longer numbered — each is a bulle
 | `project.json` | Wallpaper Engine: title, description, `preview.gif`, `supportsaudioprocessing`, the properties (orders by group: 1–9 sensor & HUD, 10–19 time & weather, 20–29 weapons `w_<id>`, 30–39 fight & music, 40–49 map & quality). `applyUserProperties` (main.js) handles each; the URL's test parameters win; a new seed reloads |
 
 ## Rules / conventions
-- **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`. Current: `v=128`.
+- **After changing any JS/CSS file, bump the cache-buster** `?v=N` on all `<script>`/`<link>` tags in `index.html`. Current: `v=129`.
 - Personal git identity in this repo (`wladbelsky`); remote `origin` = github.com/wladbelsky/Danger-Close. Commits and pushes: see the commit rule under "Plan".
 - Match the sibling projects' style: dense one-liners, short comments, `const` scratch vectors at module level.
 - Sim time is `T`; real time is `RT()`. No scrolling UI (WE does not pass the wheel).

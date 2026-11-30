@@ -65,19 +65,15 @@ test('the clickable switch changes the mode', async ({ wp }) => {
   expect(await wp.run(() => SENSOR.mode)).toBe('bh');
 });
 
-test('sensor effects: a zoom blurs for a moment, the thermal camera calibrates (frozen, NUC), none with the property off', async ({ wp }) => {
+test('sensor effects: a zoom blurs for a moment, none with the property off', async ({ wp }) => {
   await wp.boot({ query: '?hour=12&seed=11&transit=0' });
   const r = await wp.run(() => {
-    SENSOR_FX.nucT = 0.55; __t.sim(1); const U = SENSOR.post.uniforms;
+    __t.sim(1); const U = SENSOR.post.uniforms;
     GUNSHIP.zm *= 0.5; __t.sim(0.15); const blur = U.uBlur.value; __t.sim(2); const after = U.uBlur.value;
-    (SENSOR.manual = true, SENSOR).set('wh'); __t.sim(1.0); const before = SENSOR.nucT; __t.sim(0.4);
-    const during = { nuc: SENSOR.nucT > 0, frozen: !!SENSOR.frozen, fpn: U.uFpn.value }; __t.render(); __t.sim(1); const done = !SENSOR.frozen && SENSOR.nucT === 0;
     const rnd = Math.random; let draws = 0; Math.random = () => { draws++; return rnd(); }; SENSOR.update(0.05); Math.random = rnd;
-    CFG.sensorFx = false; GUNSHIP.zm *= 0.5; SENSOR.nucIn = 0.01; __t.sim(0.3);
-    return { blur, after, before, during, done, draws, off: { blur: U.uBlur.value, fx: U.uFx.value, nuc: SENSOR.nucT } };
+    CFG.sensorFx = false; GUNSHIP.zm *= 0.5; __t.sim(0.1);
+    return { blur, after, draws, off: { blur: U.uBlur.value, fx: U.uFx.value } };
   });
   expect(r.blur, 'blurred while zooming').toBeGreaterThan(0.3); expect(r.after).toBe(0);
-  expect(r.before, 'not before the switch has settled').toBe(0); expect(r.during.nuc).toBe(true); expect(r.during.frozen).toBe(true); expect(r.during.fpn).toBeLessThan(0.01);
-  expect(r.done).toBe(true); expect(r.draws, 'no Math.random').toBe(0);
-  expect(r.off).toEqual({ blur: 0, fx: 0, nuc: 0 });
+  expect(r.draws, 'no Math.random').toBe(0); expect(r.off).toEqual({ blur: 0, fx: 0 });
 });

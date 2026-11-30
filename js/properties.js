@@ -93,7 +93,7 @@ const WE_PROPERTIES = {
  },
  "sensorfx": {
   "order": 9,
-  "text": "Sensor effects (refocus, thermal calibration, blooming)",
+  "text": "Sensor effects (refocus, blooming)",
   "type": "bool",
   "value": true
  },
