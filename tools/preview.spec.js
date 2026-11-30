@@ -728,3 +728,19 @@ test('trees', async ({ wp }) => {
     return c.toDataURL('image/png');
   }));
 });
+
+/* the enemies' base (built on its site with no fight): the whole compound and a closer look by day in TV, white-hot and black-hot,
+   at night in white-hot and night vision; an allied outpost in white-hot beside it → enemy-base.png */
+test('enemy base', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 960, height: 540 });
+  const shots = [], at = async (fn, arg) => { await wp.run(fn, arg); shots.push((await wp.page.screenshot()).toString('base64')); };
+  await wp.boot({ query: '?hour=11&seed=11&transit=0&season=summer&weather=clear&clouds=0&mode=tv&aa=0&hud=0' });
+  await wp.run(() => {
+    window.__follow = (p) => { GUNSHIP.look.set(p.x, groundH(p.x, p.z), p.z); GUNSHIP.aim.copy(GUNSHIP.look); GUNSHIP.ctr.copy(GUNSHIP.look); GUNSHIP.aimS.copy(GUNSHIP.look); GUNSHIP.vel.set(0, 0, 0); GUNSHIP.nextWander = 1e9; };
+    window.__view = (m, h, z, p) => { CFG.fixedHour = h; (SENSOR.manual = true, SENSOR).set(m); updateEnvironment(); CFG.zoom = z; __follow(p || __B); __t.sim(0.6); __t.render(); };
+    const st = LAYOUT.sites[0]; CFG.zoom = 55; __follow(st); __t.sim(3); window.__B = BATTLE.buildBase(st); __t.sim(3);
+  });
+  for (const [m, h, z] of [['tv', 11, 55], ['wh', 11, 55], ['bh', 11, 55], ['tv', 11, 110], ['wh', 11, 110], ['wh', 23.5, 55], ['nv', 23.5, 55], ['bh', 23.5, 110]]) await at(([m, h, z]) => __view(m, h, z), [m, h, z]);
+  await at(() => __view('wh', 11, 55, LAYOUT.outposts[0]));
+  await sheet(wp, shots, 3, 'enemy-base.png');
+});
