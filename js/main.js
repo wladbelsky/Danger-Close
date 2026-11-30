@@ -139,7 +139,7 @@ function finishInit() {
   if (QS.has('az')) camAz = parseFloat(QS.get('az')) * DEG;
   ARMS.init();
   GUNSHIP.init();                      // a random district to start over
-  ROADNET.build(); INF.build(); BATTLE.init(); LIVERY.warm(); ALLIES.init();   // the allies' garrisons at their outposts
+  ROADNET.build(); INF.build(); BATTLE.init(); LIVERY.warm(); ALLIES.init(); RECOVERY.init();   // the allies' garrisons at their outposts
   initAudio();
   window.addEventListener('resize', resize);
   HUD.build();
@@ -334,7 +334,7 @@ const TIME_SCALE = Math.max(1, Math.round(parseFloat(QS.get('ts') || '1')));
 function step(dt) {
   T += dt; FX.bodies.begin(); FX.plumes.begin();
   ALLIES.update(dt);
-  BATTLE.update(dt); SCREEN.update(dt); DAMAGED.update(dt); INSERT.update(dt);
+  BATTLE.update(dt); SCREEN.update(dt); DAMAGED.update(dt); RECOVERY.update(dt); INSERT.update(dt);
   GUNSHIP.update(dt);
   ARMS.update(dt);
   FX.tracers.update(dt);

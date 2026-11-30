@@ -66,6 +66,16 @@ const LIV_APPLY = `{
     col *= 1.0 - streak * 0.4;
     col = mix(col, uDust, clamp(dust, 0.0, 0.6));
     col = mix(col, uMud * (0.8 + 0.4 * splash), clamp(mud, 0.0, 0.92));
+  #ifdef LIV_BURNT
+    {                                                                             // a wreck: whole, the paint scorched and under heavy soot
+      vec3 bp = sp * 0.75; float n = lvNoise(bp) * 0.55 + lvNoise(bp * 2.7 + 5.0) * 0.3 + lvNoise(bp * 8.0) * 0.15;
+      float soot = smoothstep(0.36, 0.6, n + smoothstep(0.2, 0.9, wn.y) * 0.1 + smoothstep(0.5, 2.5, h) * 0.06);   // soft black patches, more on the deck and up high
+      float smudge = smoothstep(0.25, 0.47, n) * 0.55;                             // a grey haze of soot round them
+      vec3 sc = col * 0.62 * mix(vec3(1.0), vec3(1.15, 0.82, 0.6), smoothstep(0.55, 0.75, lvNoise(bp * 1.9 + 11.0)) * 0.6);   // the paint darkened, browned by the heat in places
+      sc = mix(sc, sc * 0.35, smudge);
+      col = mix(sc, vec3(0.022, 0.02, 0.019) * (0.8 + 0.4 * lvNoise(bp * 14.0)), soot * 0.95);
+    }
+  #endif
     diffuseColor.rgb = col;
   }
   #include <lights_phong_fragment>`;
@@ -101,16 +111,22 @@ const LIVERY = {
       }
     };
   },
-  hook(shader, u) {
-    Object.assign(shader.uniforms, u, LIV_U);
+  hook(shader, u, burnt) {
+    Object.assign(shader.uniforms, u, LIV_U); 
     shader.vertexShader = 'attribute vec3 aMp; varying vec3 vMp;\n' + shader.vertexShader.replace('#include <begin_vertex>', 'vMp = aMp;\n#include <begin_vertex>');
-    shader.fragmentShader = LIV_FS + shader.fragmentShader.replace('#include <lights_phong_fragment>', LIV_APPLY);
+    shader.fragmentShader = (burnt ? '\n#define LIV_BURNT\n' : '') + LIV_FS + shader.fragmentShader.replace('#include <lights_phong_fragment>', LIV_APPLY);
   },
   /* the livery's clone of a material (only plain colours: glass with a shine, lamps, transparent parts stay shared) */
   mat(set, src) {
     let m = set.mats.get(src); if (m) return m;
     m = sensorMat(src.clone()); m.userData.extend = sh => this.hook(sh, set.u); m.customProgramCacheKey = () => 'livery';
-    set.mats.set(src, m); return m;
+    m.userData.liv = { set, src }; set.mats.set(src, m); return m;
+  },
+  /* its burnt clone for a wreck at cooling stage st (toWreck): the livery under soot, the wreck's heat, shared by every wreck in it */
+  burnt(set, src, st) {
+    const B = set.burnt || (set.burnt = WRECK_HEAT.map(() => new Map())); let m = B[st].get(src); if (m) return m;
+    m = sensorMat(src.clone(), WRECK_HEAT[st]); Object.assign(m.userData, { noBake: true, shared: true, liv: { set, src }, extend: sh => this.hook(sh, set.u, true) });
+    m.customProgramCacheKey = () => 'livery-burnt'; B[st].set(src, m); return m;
   },
   /* a clone of model id dressed in one of its liveries (k: which; drawn if not given) */
   dress(o, id, k) {
@@ -125,7 +141,7 @@ const LIVERY = {
   /* the season's mud and dust (seasonMats) */
   season(s) { const S = LIV_SEASON[s] || LIV_SEASON.summer; LIV_U.uMud.value.setHex(S.mud); LIV_U.uDust.value.setHex(S.dust); LIV_U.uSeasonK.value.set(S.k[0], S.k[1]); },
   /* one dressed clone of each kind of model hidden in the scene: its programs compiled under the splash (finishInit), then gone */
-  warm() { if (!CFG.livery) return; this.warmG = new THREE.Group(); for (const id of ['t90', 'abrams', 'mi24']) this.warmG.add(unitModel(id)); this.warmG.visible = false; scene.add(this.warmG); },
+  warm() { if (!CFG.livery) return; this.warmG = new THREE.Group(); for (const id of ['t90', 'abrams', 'mi24']) this.warmG.add(unitModel(id)); const w = unitModel('btr'); toWreck(w, 0); this.warmG.add(w); this.warmG.visible = false; scene.add(this.warmG); },
   cool() { if (this.warmG) { scene.remove(this.warmG); this.warmG = null; } }
 };
 function rand2(R, a, b) { return a + R() * (b - a); }

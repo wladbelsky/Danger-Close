@@ -166,5 +166,7 @@ function buildHumvee() {
   mergeStatic(g, [t, mg]); return g;
 }
 /* a wreck: one burnt colour, cooling in four stages (noBake: the merged mesh's baked heat no longer counts) */
-const WRECK_MATS = [0.62, 0.34, 0.14, 0.02].map(h => { const m = sensorMat(new THREE.MeshPhongMaterial({ color: 0x1b1a18, flatShading: true, shininess: 2, specular: 0x080808 }), h); m.userData.shared = true; m.userData.noBake = true; return m; });
-function toWreck(g, stage) { g.traverse(o => { if (o.isMesh) o.material = WRECK_MATS[stage]; }); }
+const WRECK_HEAT = [0.62, 0.34, 0.14, 0.02];   // a wreck's heat by its cooling stage
+const WRECK_MATS = WRECK_HEAT.map(h => { const m = sensorMat(new THREE.MeshPhongMaterial({ color: 0x1b1a18, flatShading: true, shininess: 2, specular: 0x080808 }), h); m.userData.shared = true; m.userData.noBake = true; return m; });
+/* a wreck: a part in a livery keeps its shape and paint under heavy soot (LIVERY.burnt), the rest goes to the burnt dark material */
+function toWreck(g, stage) { g.traverse(o => { if (!o.isMesh) return; const l = o.material.userData.liv; o.material = l ? LIVERY.burnt(l.set, l.src, stage) : WRECK_MATS[stage]; }); }
