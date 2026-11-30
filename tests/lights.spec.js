@@ -36,7 +36,7 @@ test('illumination flares: at night in a fight only, over the sensor\'s point, l
     __t.sim(30, { audio: true }); const day = ILLUM.pops;
     CFG.fixedHour = 23.5; updateEnvironment(); __t.sim(1);
     __t.sim(40, { audio: true });
-    const f = ILLUM.list[0], d = f ? Math.hypot(f.p.x - CAM_TGT.x, f.p.z - CAM_TGT.z) : -1, up = f ? f.p.y - groundH(f.p.x, f.p.z) : -1;
+    const f = ILLUM.list[ILLUM.list.length - 1], d = f ? Math.hypot(f.p.x - CAM_TGT.x, f.p.z - CAM_TGT.z) : -1, up = f ? f.p.y - groundH(f.p.x, f.p.z) : -1;
     frameFx(); const A = LAMPS.aB.array; let lit = false; for (let i = 0; i < LAMPS.nb; i++) if (A[i * 4 + 2] > 1.5) lit = true;
     // the flares' own step draws no Math.random
     Math.random = () => { draws++; return rnd(); }; const n0 = draws; ILLUM.update(0.05); ILLUM.pop(); ILLUM.update(0.05); const mine = draws - n0; Math.random = rnd;

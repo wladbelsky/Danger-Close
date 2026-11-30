@@ -26,8 +26,12 @@ function mgGun(p, x, y, z, D, C, shield) {
   if (shield) { box(m, 0.015, 0.15, 0.24, C, 0.1, 0.03, 0); for (const s of [-1, 1]) box(m, 0.08, 0.13, 0.012, C, 0.065, 0.03, s * 0.12).rotation.y = s * 0.5; }
   m.userData.muzzle = 0.45; return m;
 }
-/* smoke grenade launchers: a row of short tubes either side, tilted outward and up */
-function smokers(t, x0, dx, n, y, z, D) { for (const s of [-1, 1]) for (let i = 0; i < n; i++) cyl(t, 0.024, 0.024, 0.08, 6, D, x0 + i * dx, y, s * z).rotation.x = s * 0.65; }
+/* smoke grenade launchers: a row of short tubes either side, tilted outward and up; each tube's mouth kept in the turret's
+   userData.smokers as [x, y, z, side] (js/smoke.js fires them) */
+function smokers(t, x0, dx, n, y, z, D) {
+  const L = t.userData.smokers || (t.userData.smokers = []);
+  for (const s of [-1, 1]) for (let i = 0; i < n; i++) { cyl(t, 0.024, 0.024, 0.08, 6, D, x0 + i * dx, y, s * z).rotation.x = s * 0.65; L.push([x0 + i * dx, y + 0.03, s * (z + 0.03), s]); }
+}
 function antenna(g, x, y, z, h, D) { strut(g, new V3(x, y, z), new V3(x - 0.05, y + h, z), 0.006, D); }
 
 /* T-90 — a low hull with a long sloped glacis under ERA, rounded turret with Kontakt-5 wedges, the Shtora's red eyes, a 12.7 mm

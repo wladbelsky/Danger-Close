@@ -46,6 +46,7 @@ const CFG = {
   sensorFx: true,     // the sensor's own character: a zoom's refocus, blooming, the tube's brightness control (js/sensor.js)
   illum: true,        // illumination flares over the fight at night (js/lights.js: ILLUM)
   aa: true,           // enemy anti-aircraft fire and the flares in reply (looks only)
+  smoke: true,        // the tanks' and APCs' smoke screens (js/smoke.js)
   allies: 100,        // how many allied reinforcements come, %
   quality: 'high',    // high (antialiasing, pixel ratio up to 1.5) / medium (antialiasing, 1) / low (none, 0.75)
   autoArms: true      // switch the weapon to suit the targets and the music (a click on one holds it for 30 s)
