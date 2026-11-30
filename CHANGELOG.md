@@ -633,6 +633,14 @@ mechanism or the numbers it was measured at.
   (8 m) aside, off the road if it must; with no way past its column turns off another way (`BATTLE.unjam`). `Vehicle.clear` now
   samples every 1.5 m and its middle too (a wall one cell thick slipped between). Road markings drawn at renderOrder 2.5, the craters
   at 2.8. Test: tests/craters.spec.js; sheet: `road-craters.png` (tools/preview.spec.js). v=147.
+- The enemy comes to a camera far from the roads: seed 5 starts over a lake whose middle is 700 m from the nearest road; `toPlace`
+  found no way across the field from that road node and sent the columns to the road alone, 500–700 m off, where they stood out of
+  sight (and fought the allies there) until the camera drifted 480 m towards them: the first enemy vehicle in the frame at 135 s.
+  Now, with no way from the nearest node, `BATTLE.farPlace` (numbers: `PLACE`) tries the 4 nearest nodes within 1 km to the spot
+  nearest the place each can reach (25–240 m short of it on the line from the node: the shore, a forest's edge; 8 field routes at
+  most, cached 20 s per 60 m square), and a column sent there comes in along that way across the field, 150–250 m before its end
+  (`columnOnTail`, `columnPath`), not from the road. Seed 5: first enemy vehicle in the frame at 34 s, the camera 195 m off its start
+  (`stat.farPlace`, `farTail`). Test: battle.spec "the enemy comes to a camera far from the roads". v=148.
 - **Models as trees of nodes**: every vehicle and helicopter is built as a root with its parts hung on it as named nodes
   (`node(parent, name, x, y, z, dyn)` in js/models.js): `hull`, `running`, `engine`, `cab`, `bed`, `turret` → `gun`, `kit`, `cage`,
   `boom` on the vehicles, `body`, `engines`, `wings`, `tail`, `gear` on the helicopters. A static node is only a place to build in:
@@ -646,4 +654,4 @@ mechanism or the numbers it was measured at.
   change: each model marks its engine (`mark`, `engineNode`: `userData.engine`) and a damaged vehicle's smoke and flames rise from
   there (js/damage.js), not from a point 0.6 of the way back along the hull: the BMP-2's, the 2S1's, the MT-LB's, the Stryker's and
   the M-SHORAD's engines are at the front, the Bradley's front right. Test: tests/units.spec.js (only moving nodes left, the engine
-  marked on the model). v=148.
+  marked on the model). v=149.
