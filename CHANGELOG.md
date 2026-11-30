@@ -606,3 +606,9 @@ mechanism or the numbers it was measured at.
   the tests). The M-SHORAD joins the allies' APCs (`w` 0.4, `max` 1: `variantFor` keeps a variant to `max` alive) with Stingers on a
   kick or a strong beat at an enemy helicopter within 900 m (`spec.sam`, `BATTLE.sam`, homing, the helicopter's flares in reply);
   `air` makes a gun go for a helicopter first (M-SHORAD 20, Shilka 8, the ZU-23-2s 2). Shilka `max` 2. v=144.
+- The enemy's BM-21 Grad (`buildGrad`: a 6×6 lorry with a turntable and a pack of forty tubes, the `pack` node; car, `w` 0.35, `max`
+  1, no gun). In a fight, loaded, with allies 160–460 m off (`spec.mlrs`): the column halts (`holdT`), it turns its turntable and
+  raises its pack on where they are thickest (`aimP`, `packUp`, `lay` 3.5 s), and from the next kick or strong beat fires a ripple of
+  20–30 rockets one a sixteenth (`BATTLE.ripple`, an eighth of a second with no tempo); they climb on an arc (`apex`) and come down
+  within 28 m of the aim point, each a blast (`splashAt`, r 7 m); then the pack comes down, the column goes on, it reloads in 60–90 s.
+  The gunship's sensor goes for it first (`AA.prio`). v=145.

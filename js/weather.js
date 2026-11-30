@@ -96,7 +96,7 @@ const AA = {
     return best;
   },
   /* is u one the gunship's sensor goes for first: a gun or a launcher of the air defence, more so while it fires (BATTLE.target) */
-  prio(u) { return u.type === 'aa' || u.spec.aa || u.sam ? AA_SRC.prio * (T < (u.aaShotT || -99) + AA_SRC.hot ? AA_SRC.prio : 1) : 1; },
+  prio(u) { return u.type === 'aa' || u.spec.aa || u.sam || u.spec.mlrs ? AA_SRC.prio * (T < (u.aaShotT || -99) + AA_SRC.hot ? AA_SRC.prio : 1) : 1; },
   update(dt) {
     /* the base's guns turn after the aircraft (the model's barrels point along its +x) */
     for (const u of UNITS) {

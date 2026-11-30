@@ -28,6 +28,9 @@
    aa        it fires up at the aircraft (AA in js/weather.js; nothing else does but the base's guns): n [min, max] rounds a burst,
              w how much more it is picked than another such source; the gunship's sensor goes for it first (BATTLE.target, AA_SRC.prio)
    air       its picks favour a helicopter that much (pickTarget: the distance to one divided by it)
+   mlrs      a rocket launcher (BATTLE.mlrs): at the other side's units range [min, max] m off, a ripple of n [min, max] rockets one a
+             sixteenth (the column halts for it), reload [s] between ripples, lay s to turn and raise the pack first, spread m round the
+             aim point, a rocket's blast r m and dmg, v m/s along its arc, apex its height as a share of the range
    sam       missiles at the other side's helicopters (BATTLE.sam): range m, reload [s], dmg, acc (the chance it beats the flares), v m/s
    A null overrides with none: `fire: null` a vehicle with no gun (it still lets its troops out), `troops: null` one with no room.                                       */
 const UNIT_KINDS = {
@@ -104,6 +107,8 @@ const UNIT_VARIANTS = {
   techmortar: { side: 'enemy', kind: 'car', build: buildTechMortar, w: 0.5, vs: { apc: 0.5, tank: 0.2, heli: 0, struct: 0.5 },   // a mortar: slow rounds from afar
                fire: { range: 280, reload: [6, 9], n: 1, v: 140, len: 1.5, w: 0.3, dmg: 3, acc: 0.3, mh: 1.6, band: 'low', blast: 0.9, flash: 1.2 } },
   ural:      { side: 'enemy', kind: 'car',  build: buildUral, w: 1.2, speed: 11, troops: [8, 10], fire: null, lamp: [3.6, 1.1, 1.6], cook: { n: 1, p: 0.3 } },   // a lorry: no gun, a squad
+  grad:      { side: 'enemy', kind: 'car',  build: buildGrad, w: 0.35, max: 1, speed: 10, troops: null, fire: null, lamp: [3.6, 1.1, 1.6], cook: { n: 4, p: 1 },   // BM-21: a ripple of rockets at the allies from afar
+               mlrs: { range: [160, 460], reload: [60, 90], n: [20, 30], lay: 3.5, spread: 28, r: 7, dmg: 2.4, v: 170, apex: [0.22, 0.3] } },
   tigr:      { side: 'enemy', kind: 'car',  build: buildTigr, hp: 4, speed: 14, lamp: [2.85, 0.9, 1.4], armor: { g25: 0.4, g30: 0.7 } },   // armoured: faster
   mi24:      { side: 'enemy', kind: 'heli', build: buildMi24 },
   ka52:      { side: 'enemy', kind: 'heli', build: buildKa52 },

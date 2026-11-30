@@ -207,6 +207,49 @@ function buildUral() {
   return armorDone(g);
 }
 
+/* BM-21 Grad (7.35 × 2.4 m) — the multiple rocket launcher on a 6×6 lorry: the bonnet and the cab, the crew's stowage behind it, a
+   turntable over the rear axles carrying the pack of forty tubes (four rows of ten, in a cage of frames) that lies forward over the cab
+   on the march; dynamic nodes 'turret' (the turntable: turned at the target) and 'pack' (the tubes: raised to fire), its muzzles
+   listed in pack.userData.tubes [x, y, z] */
+function buildGrad() {
+  const g = new THREE.Group(), P = armorPal(0x56603f);
+  axles(g, P, { xs: [0.83, -0.34, -0.81], r: 0.18, w: 0.12, z: 0.33 });
+  box(g, 2.3, 0.08, 0.4, P.D, -0.05, 0.36, 0);                                                                        // the frame
+  truckCab(g, P, { xHood: 1.2, x0: 0.73, x1: 0.3, w: 0.78, floor: 0.42, hoodTop: 0.64, roof: 0.9, rake: 0.04, hoodTaper: 0.78 });
+  bothSides(s => {
+    slab(g, P.C2, { len: 0.5, h: 0.04, w: 0.17, x: 0.86, y: 0.49, z: s * 0.32 });                                     // the front wings
+    box(g, 0.04, 0.1, 0.17, P.C2, 1.09, 0.43, s * 0.32).rotation.z = 0.6;
+    box(g, 0.12, 0.025, 0.1, P.D, 0.6, 0.3, s * 0.41);                                                               // the cab's step
+    const f = cyl(g, 0.07, 0.07, 0.3, 8, P.C3, 0.48, 0.36, s * 0.3); f.rotation.z = Math.PI / 2;                    // the fuel tanks
+    box(g, 0.62, 0.025, 0.16, P.D, -0.57, 0.39, s * 0.33);                                                           // the rear wheels' mudguards
+    stowBox(g, P, 0.12, 0.47, s * 0.28, 0.26, 0.12, 0.2);                                                            // the crew's boxes behind the cab
+    box(g, 0.02, 0.2, 0.02, P.D, -1.2, 0.36, s * 0.3);                                                               // the rear jacks
+    box(g, 0.06, 0.02, 0.06, P.D, -1.2, 0.25, s * 0.3);
+  });
+  box(g, 0.012, 0.16, 0.7, P.C2, 0.74, 0.78, 0);                                                                      // the windscreen's blast shield, folded up
+  slab(g, P.C2, { len: 1.1, h: 0.08, w: 0.78, x: -0.66, y: 0.44 });                                                   // the launcher's bed
+  cyl(g, 0.3, 0.32, 0.06, 14, P.C2, -0.62, 0.51, 0);                                                                  // the turntable's ring
+  lampPair(g, HOT(0x5a1a14, 0.12), { x: -1.225, y: 0.42, z: 0.32, s: 0.035 });                                         // the tail lamps
+  antenna(g, 0.35, 0.9, -0.3, 0.45, P.D);
+  const t = turretGroup(g, -0.62, 0.54);
+  cyl(t, 0.27, 0.27, 0.05, 14, P.C, 0, 0.025, 0);
+  bothSides(s => { box(t, 0.36, 0.3, 0.03, P.C, -0.02, 0.2, s * 0.24); box(t, 0.08, 0.1, 0.05, P.D, -0.12, 0.08, s * 0.29); });   // the cradle's cheeks, the elevating gear
+  box(t, 0.1, 0.06, 0.12, P.D, 0.1, 0.12, 0.31); box(t, 0.01, 0.04, 0.05, P.G, 0.15, 0.13, 0.31);                    // the layer's sight
+  const k = new THREE.Group(); k.name = 'pack'; k.position.set(0.12, 0.33, 0); t.add(k);
+  const L0 = -0.42, L1 = 0.62, rows = 4, cols = 10, R = 0.024, dz = 0.052, dy = 0.052, tubes = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const y = 0.06 + r * dy, z = (c - (cols - 1) / 2) * dz;
+    tube(k, L0, L1, R, R, P.D, y, z, 6); tubes.push([L1, y, z]);
+  }
+  for (const x of [L0 + 0.05, 0.1, L1 - 0.06]) {                                                                     // the frames round the pack
+    box(k, 0.03, 0.02, cols * dz + 0.03, P.C2, x, 0.06 - R - 0.01, 0); box(k, 0.03, 0.02, cols * dz + 0.03, P.C2, x, 0.06 + (rows - 1) * dy + R + 0.01, 0);
+    bothSides(s => box(k, 0.03, rows * dy + 0.03, 0.02, P.C2, x, 0.06 + (rows - 1) * dy / 2, s * (cols * dz / 2 + 0.01)));
+  }
+  box(k, 0.5, 0.03, 0.2, P.C3, -0.12, 0.02 - R, 0);                                                                   // the cradle under it
+  k.userData.tubes = tubes;
+  return armorDone(g);
+}
+
 /* Tigr (5.7 × 2.4 m) — an armoured 4×4: one tall, slab-sided body with the flat bonnet sloping to the bumper, the split windscreen,
    small square side windows, flared arches over big tyres, the spare on the back door, a Kord on the roof hatch */
 function buildTigr() {
