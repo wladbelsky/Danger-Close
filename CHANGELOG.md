@@ -545,3 +545,4 @@ mechanism or the numbers it was measured at.
   the aircraft is `screened`: no target for the gunship (`canHit`), no HUD box; in thermal it is seen. The other side's fire at a
   screened unit hits ×0.5 as often. Off with the `smoke` property (`CFG.smoke`, `?smoke=0`). Its decisions and looks draw on `SMOKE_RNG`, not Math.random. `spec.smoke`: tank 0.8, APC 0.6.
   Test: tests/smoke.spec.js.
+- Illumination flares follow a fight that moves: a flare left behind (its light off the frame: `VIEW.near(p, ILLUM_FX.reach)`) burns out unseen within `fade` s, and when the last one is `far` off the sensor's point the next is due without waiting `every`. Before, two flares left behind could hold the next one back for half a minute while the camera chased the fight 300 m on (the lights test read the oldest flare; it reads the newest now). v=136.
