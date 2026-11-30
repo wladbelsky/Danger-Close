@@ -943,3 +943,33 @@ test('the vehicles\' machine guns kill no more than a fifth of the infantry the 
   expect(out.every(o => o.bursts > 10), 'they fire').toBe(true); expect(mg, 'and kill some').toBeGreaterThan(0);
   expect(mg / dead, 'a fifth at most of the dead').toBeLessThanOrEqual(0.2);
 });
+
+test('the intensity preset: calm brings fewer enemies, chaos more, normal is unchanged', async ({ wp }) => {
+  test.setTimeout(600000);
+  await wp.boot({ query: '?hour=12&seed=11&transit=0' });
+  const r = await wp.run(() => {
+    const L = window.wallpaperPropertyListener, out = { same: JSON.stringify(INTENSITY.normal) === JSON.stringify({ foes: 1, feed: 1, heli: 1, aa: 1 }), def: WE_PROPERTIES.intensity.value, cfg: CFG.intensity };
+    L.applyUserProperties({ intensity: { value: 'chaos' } }); out.set = CFG.intensity;
+    L.applyUserProperties({ intensity: { value: 'normal' } });
+    return out;
+  });
+  expect(r.same, 'normal changes nothing').toBe(true); expect(r.def, 'normal by default').toBe('normal'); expect(r.cfg).toBe('normal'); expect(r.set, 'applied at once').toBe('chaos');
+  const run = async mode => {
+    await wp.boot({ query: `?hour=12&seed=11&transit=0&intensity=${mode}` });
+    await wp.sim(20, { audio: true });
+    return wp.run(() => {
+      let n = 0, sum = 0, inF = 0;
+      for (let i = 0; i < 240; i++) {   // 2 min, a look every 0.5 s
+        __t.sim(0.5, { audio: true }); n++;
+        for (const u of UNITS) { if (u.side !== 'enemy' || !u.alive || u.kind === 'struct') continue; sum++; if (BATTLE.inFrame(u.pos)) inF++; }
+      }
+      return { mode: CFG.intensity, map: sum / n, frame: inF / n };
+    });
+  };
+  const calm = await run('calm'), normal = await run('normal'), chaos = await run('chaos');
+  console.log(JSON.stringify({ calm, normal, chaos }));
+  expect(calm.mode).toBe('calm'); expect(chaos.mode).toBe('chaos');
+  expect(normal.map, 'enemies on the map: normal between calm and chaos').toBeGreaterThan(calm.map); expect(chaos.map).toBeGreaterThan(normal.map);
+  expect(chaos.map, 'enemies on the map: chaos over calm').toBeGreaterThan(calm.map * 1.4);
+  expect(chaos.frame, 'enemies in the frame: chaos over calm').toBeGreaterThan(calm.frame);
+});
