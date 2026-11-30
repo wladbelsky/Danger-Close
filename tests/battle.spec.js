@@ -251,7 +251,7 @@ test('a vehicle firing up at the aircraft raises its roof machine gun and the tr
   await wp.boot({ query: '?hour=12&seed=11&weapons=hf&auto=0&transit=0' });
   const r = await wp.run(() => {
     const v = new Vehicle('apc', 'enemy'); v.obj.position.set(CAM_TGT.x, groundH(CAM_TGT.x, CAM_TGT.z), CAM_TGT.z);   // (under the camera: the aircraft some 45° up) v.yaw = 1; v.obj.rotation.set(0, -1, 0, 'YZX');
-    const out = { mgs: ['tank', 'apc', 'car'].map(k => !!unitModel('enemy', k).getObjectByName('mg')), rest: v.mg.rotation.z };
+    const out = { mgs: ['tank', 'apc', 'car'].map(k => !!unitModel(UNIT_LIST.enemy[k][0]).getObjectByName('mg')), rest: v.mg.rotation.z };
     v.aaUntil = T + 99; AA.bursts.push({ u: v, wait: 0, n: 6, tick: 0, col: 0xa8ff8a, ox: 16, oy: 6 });
     const spawn0 = FX.tracers.spawn, from = []; FX.tracers.spawn = (p, vel, o) => { from.push(p.distanceTo(v.mgMuzzle(new THREE.Vector3()))); return spawn0.call(FX.tracers, p, vel, o); };
     let up = 0; for (let i = 0; i < 100; i++) { v.aimMG(0.05); __t.sim(0.05); up = Math.max(up, v.mg.rotation.z); }
@@ -280,7 +280,7 @@ test('a vehicle firing up at the aircraft raises its roof machine gun and the tr
 test('the auto-switching fires another weapon while the one in hand reloads for a while', async ({ wp }) => {
   await wp.boot({ query: '?hour=12&seed=11&weapons=g25,h105&transit=0' });
   const r = await wp.run(() => {
-    const e = { alive: true, side: 'enemy', kind: 'car', pos: CAM_TGT.clone(), ah: 1.6 }; UNITS.push(e);
+    const e = { alive: true, side: 'enemy', kind: 'car', spec: UNIT_SPEC.car, pos: CAM_TGT.clone(), ah: 1.6 }; UNITS.push(e);
     const at = (rl) => { ARMS.select('h105'); ARMS.st.h105.reload = rl; BATTLE.manualUntil = 0; BATTLE.autoTick = 0; BATTLE.nextSwitch = T + 100; BATTLE.autoArm(); return ARMS.cur; };
     const out = { ready: at(0), short: at(1), long: at(2.4) };
     UNITS.splice(UNITS.indexOf(e), 1); ARMS.st.h105.reload = 0; BATTLE.stat.hops = 0;

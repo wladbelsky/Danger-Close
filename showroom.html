@@ -23,22 +23,20 @@
 <div id="labels"><div>SIDE (starboard)</div><div>FRONT</div><div>TOP</div></div>
 <div id="info"></div>
 <script src="js/three.min.js"></script>
-<script src="js/core.js?v=126"></script>
-<script src="js/sensor.js?v=126"></script>
-<script src="js/models.js?v=126"></script>
-<script src="js/armor.js?v=126"></script>
-<script src="js/helis.js?v=126"></script>
+<script src="js/core.js?v=128"></script>
+<script src="js/sensor.js?v=128"></script>
+<script src="js/models.js?v=128"></script>
+<script src="js/armor.js?v=128"></script>
+<script src="js/helis.js?v=128"></script>
+<script src="js/variants.js?v=128"></script>
 <script>
 'use strict';
 (() => {
 /* The showroom: one model on a plain background from three sides (orthographic: side, front, top), to look a model over for faults.
    ?m=AH64 picks one, ?ir=1 the thermal sensor's heat, ?body=1 the body alone (main rotors hidden, framed on the rest). Only the model scripts are loaded: no map, no fight. Tests and tools drive it
    through window.SHOWROOM (show(name), names, stats). */
-const SHOW_MODELS = {
-  ally: ['AH64', 'UH60', 'AH1Z'],
-  enemy: ['Mi24', 'Ka52', 'Mi8'],
-  armour: ['Abrams', 'Bradley', 'Humvee', 'T90', 'BTR', 'Technical']
-};
+const SHOW_MODELS = { ally: [], enemy: [], armour: [] };   // (every model in the registry, js/variants.js: a side's helicopters, then all the vehicles)
+for (const V of Object.values(UNIT_VARIANTS)) (V.kind === 'heli' ? SHOW_MODELS[V.side] : SHOW_MODELS.armour).push(V.build.name.replace(/^build/, ''));
 const SHOW_BG = 0x8b9096;
 const canvas = document.getElementById('c');
 const R = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });

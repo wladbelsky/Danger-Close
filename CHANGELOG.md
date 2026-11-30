@@ -486,3 +486,12 @@ mechanism or the numbers it was measured at.
   (an APC left in a field, the tank by the road ahead of it, a house between), and `lay(path, order, marks)` puts each where its
   own point is along the way, not at the straight distance. Found by `offroad.spec.js`'s assault test once the vehicles drew
   their machine guns' state at birth (an APC drove through a house corner going back to the road).
+- **One registry for the units' numbers** (`js/variants.js`), ready for more vehicles: the ~12 tables by kind (`UNIT_HP`,
+  `UNIT_SPEED`, `UNIT_TYPES`, `FIRE`, `VS`, `ARMOR`, `PREF`, `RICO`, `STANDOFF`, `RPG.dmg`, `MG.kinds`, `COAST`, `COOK`'s counts,
+  `ALLY_RATE`, `LAMP_AT`, the APC's troops, the aim and bracket heights; `QRF_TYPES`, `WAVES`, `POST_TYPES`) are now `UNIT_KINDS`
+  (a role's numbers), `UNIT_VARIANTS` (the twelve models: side, kind, builder, overrides) and `UNIT_MIX` (the roles of a group).
+  Each unit carries its merged numbers as `u.spec` (`enlist`; `UNIT_SPEC`, `UNIT_LIST`, `variantFor`); `new Vehicle(kind | id,
+  side)`, `new Heli(index | id, side, …)`, `unitModel(id)`, `hullOf(id)`; the auto-switching averages `pref` over the units of a
+  kind in the frame (`BATTLE.prefOf`). The showroom lists the registry's models. No change in behaviour: three seeded fights
+  (seeds 11 / 3 / 7, 200–240 s with music and its pauses, at night, all weapons) give the same units, positions, hit points,
+  stats, mission cost and random stream, bit for bit.

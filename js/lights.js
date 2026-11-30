@@ -12,7 +12,6 @@
    stops a beam, a roof above the lamp stays dark, a forest is lit along its edge. Vehicles are not in it (a headlight is cut at
    the vehicle ahead instead), nor is the enemy's base.
    Cold on the thermal sensor: it sees heat, not light. The lit windows are in js/structures.js (WIN_MAT / WIN_DARK).   */
-const LAMP_AT = { tank: [3.4, 1.15, 1.5], apc: [3.3, 0.95, 1.4], car: [2.3, 0.7, 1.0] };   // the lamps: ahead of the centre, to each side, up
 const HELI_NAV = { w: [0, 1.6, 2.6], t: [-7.5, 2.6] };   // a helicopter's navigation lights if its model has none (userData.nav, js/helis.js)
 const LAMP_HALF = 256, LAMP_N = 1024, HMAP_N = 2048;                                                      // the map: metres each way, texels
 const LC_LASER = [1, 0.1, 0.05], LC_HEAD = [1, 0.9, 0.7], LC_STREET = [1, 0.7, 0.36], LC_SEARCH = [0.88, 0.94, 1], LC_YARD = [1, 0.86, 0.62];   // a lamp and its light: one colour
@@ -102,10 +101,10 @@ const LAMPS = {
     const live = this.fx.live; live.length = 0; this.nb = 0;
     const k = this.k = smoothstep(0.35, 0.75, ENV.night);   // (they come on at dusk)
     if (k > 0.01) {
-      const V = this._v; V.length = 0; for (const o of UNITS) if (o.alive && LAMP_AT[o.kind]) V.push(o);   // (the vehicles with lamps: what a headlight may be cut at)
+      const V = this._v; V.length = 0; for (const o of UNITS) if (o.alive && o.spec.lamp) V.push(o);   // (the vehicles with lamps: what a headlight may be cut at)
       for (const u of UNITS) {
         if (!u.alive) continue;
-        const L = LAMP_AT[u.kind];
+        const L = u.spec.lamp;   // (the lamps: ahead of the centre, to each side, up; js/variants.js)
         if (L) {
           if (u.stopT == null) u.stopT = u.v > 0.3 ? 0 : 99;
           u.stopT = u.v > 0.3 ? 0 : u.stopT + dt;                                   // (lights out a minute after it stops: a parked column is dark, one halted in a fight is not)
