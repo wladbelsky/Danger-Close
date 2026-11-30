@@ -581,3 +581,6 @@ mechanism or the numbers it was measured at.
   the Stryker has `mg: false` (its .50 is its gun). The bail-out test zeroes the troops of every unit (the M-ATV, a car, carries some).
   The machine-gun test places an Abrams and a Bradley by name; the flare test counts only a flare's sparks (`flareStep` in the stack),
   not a blast's from the fight round it. v=140.
+- A vehicle at speed with one standing ahead of it is not `boxed` in yet (`SCAT_BREAK.boxV` 3 m/s): it broke off from where it was, as one
+  standing would, at 9 m/s (a 72° turn in a step, the weave test's 224 m/s² sideways); it breaks off from where it can turn
+  (`ahead`), and once braked behind the other it breaks off again (`rescat`). v=141.

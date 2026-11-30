@@ -84,7 +84,7 @@ const OFFROAD = { near: 100, tgtNear: 40, reach: [60, 250], short: 40, assaults:
    ahead `boxed` in (a wreck or a vehicle standing within `box` m ahead, or stuck): `boxed`, off to the side, at last back out of it.
    The column's vehicles break every other one to the other side (a herringbone), one with the hit `side` m or more to one side of
    it away from it; `scatter` m off (OFFROAD), `near` m once the first 8 tries have failed */
-const SCAT_BREAK = { turn: [[0.6, 1.1], [0.5, 1.6], [0.15, 1.9]], across: [[1.1, 1.6], [0.6, 1.8], [0.2, 1.9]], boxed: [[1, 1.8], [0.8, 2.5], [0.5, 3.14]], at: [6, 12], side: 4, clear: 25, box: 12, near: [20, 32] };
+const SCAT_BREAK = { turn: [[0.6, 1.1], [0.5, 1.6], [0.15, 1.9]], across: [[1.1, 1.6], [0.6, 1.8], [0.2, 1.9]], boxed: [[1, 1.8], [0.8, 2.5], [0.5, 3.14]], at: [6, 12], side: 4, clear: 25, box: 12, boxV: 3, near: [20, 32] };
 /* (the damage factor shooter → target is the shooter's spec's `vs`, by the target's kind: 0, not a target for it) */
 /* ---- the gunship's weapons' ballistics: n rounds a trigger (step apart, spread in metres), damage and its radius, the blast's
    size, the tracer; missile: seconds of flight (it lands on the next beat once past halfway, or at its deadline) ---- */
@@ -609,7 +609,7 @@ const BATTLE = {
     let cv = null, boxed, A, along, lat;   // (the same for each of a vehicle's tries: once)
     return (v, placed, k) => {   // (the first tries only off the road)
         if (v !== cv) {
-          cv = v; boxed = here || (v.blk && v.blk.still && v.blk.al < B.box) || (v.v < 0.5 && T - (v.bumpT || 0) < 2);
+          cv = v; boxed = here || (v.blk && v.blk.still && v.blk.al < B.box && v.v < B.boxV) || (v.v < 0.5 && T - (v.bumpT || 0) < 2);   // (boxV: at speed it breaks off from where it can turn, not from where it is: a sharp turn at 9 m/s; still boxed in once it has braked, it breaks off again: rescat)
           A = boxed || v.v < 1 ? { x: v.pos.x, z: v.pos.z, via: [], hd: v.yaw } : v.ahead(); const fx = Math.cos(A.hd), fz = Math.sin(A.hd);
           along = (p.x - v.pos.x) * fx + (p.z - v.pos.z) * fz; lat = (p.z - v.pos.z) * fx - (p.x - v.pos.x) * fz;   // (the hit from where it is, not its turn-off: one between them is ahead of it; lat to the right, as po)
         }
