@@ -100,4 +100,5 @@ const HOUSE_ROOFS = [0x5a3a30, 0x3c4048, 0x6a5a48, 0x2e3a4a, 0x7a4a34, 0x4a4a42]
 function seasonMats(season) {
   ROOF_MAT.color.setHex(SEASONS[season].roof);
   for (const m of HOUSE_ROOFS) m.color.setHex(season === 'winter' ? 0xe6ecf2 : m.userData.base);
+  if (typeof LIVERY !== 'undefined') LIVERY.season(season);   // the vehicles' mud and dust (js/livery.js)
 }

@@ -21,6 +21,7 @@ function mulberry32(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79
 /* Settings (overridden by Wallpaper Engine user properties) */
 const CFG = {
   zoom: 100,          // %
+  livery: true,       // vehicles in liveries of their own: tint, camouflage, mud and dust (js/livery.js; ?livery=0 without)
   timeMode: 'real',
   fixedHour: 12,
   lat: 41.5,          // sun latitude (fixed, not a user setting)

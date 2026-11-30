@@ -21,6 +21,7 @@ if (QS.has('sfx')) CFG.sensorFx = QS.get('sfx') !== '0';
 if (QS.has('illum')) CFG.illum = QS.get('illum') !== '0';
 if (QS.has('aa')) CFG.aa = QS.get('aa') !== '0';
 if (QS.has('smoke')) CFG.smoke = QS.get('smoke') !== '0';
+if (QS.has('livery')) CFG.livery = QS.get('livery') !== '0';
 if (QS.has('cost')) CFG.cost = QS.get('cost') !== '0';
 if (QS.has('auto')) CFG.autoArms = QS.get('auto') !== '0';
 if (QS.has('enemies')) CFG.enemies = parseFloat(QS.get('enemies'));
@@ -138,7 +139,7 @@ function finishInit() {
   if (QS.has('az')) camAz = parseFloat(QS.get('az')) * DEG;
   ARMS.init();
   GUNSHIP.init();                      // a random district to start over
-  ROADNET.build(); INF.build(); BATTLE.init(); ALLIES.init();   // the allies' garrisons at their outposts
+  ROADNET.build(); INF.build(); BATTLE.init(); LIVERY.warm(); ALLIES.init();   // the allies' garrisons at their outposts
   initAudio();
   window.addEventListener('resize', resize);
   HUD.build();
@@ -155,7 +156,7 @@ function finishInit() {
     if (ready) return;
     renderer.setRenderTarget(null);
     const cull = []; scene.traverse(o => { if (o.frustumCulled) { cull.push(o); o.frustumCulled = false; } });
-    if (CFG.shadows) fitShadow(); SENSOR.render(); GUNS.first();
+    if (CFG.shadows) fitShadow(); SENSOR.render(); GUNS.first(); LIVERY.cool();
     for (const o of cull) o.frustumCulled = true;
     for (const o of hid) o.visible = false;
     ready = true;

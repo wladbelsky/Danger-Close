@@ -23,20 +23,21 @@
 <div id="labels"><div>SIDE (starboard)</div><div>FRONT</div><div>TOP</div></div>
 <div id="info"></div>
 <script src="js/three.min.js"></script>
-<script src="js/core.js?v=141"></script>
-<script src="js/sensor.js?v=141"></script>
-<script src="js/models.js?v=141"></script>
-<script src="js/armor.js?v=141"></script>
-<script src="js/armor-kit.js?v=141"></script>
-<script src="js/armor-enemy.js?v=141"></script>
-<script src="js/helis.js?v=141"></script>
-<script src="js/armor-ally.js?v=141"></script>
-<script src="js/variants.js?v=141"></script>
+<script src="js/core.js?v=142"></script>
+<script src="js/sensor.js?v=142"></script>
+<script src="js/models.js?v=142"></script>
+<script src="js/armor.js?v=142"></script>
+<script src="js/armor-kit.js?v=142"></script>
+<script src="js/armor-enemy.js?v=142"></script>
+<script src="js/helis.js?v=142"></script>
+<script src="js/armor-ally.js?v=142"></script>
+<script src="js/variants.js?v=142"></script>
+<script src="js/livery.js?v=142"></script>
 <script>
 'use strict';
 (() => {
 /* The showroom: one model on a plain background from three sides (orthographic: side, front, top), to look a model over for faults.
-   ?m=AH64 picks one, ?ir=1 the thermal sensor's heat, ?body=1 the body alone (main rotors hidden, framed on the rest). Only the model scripts are loaded: no map, no fight. Tests and tools drive it
+   ?m=AH64 picks one, ?liv=N its livery N (js/livery.js; the button cycles them, none first), ?ir=1 the thermal sensor's heat, ?body=1 the body alone (main rotors hidden, framed on the rest). Only the model scripts are loaded: no map, no fight. Tests and tools drive it
    through window.SHOWROOM (show(name), names, stats). */
 const SHOW_MODELS = { ally: [], enemy: [], armour: [] };   // (every model in the registry, js/variants.js: a side's helicopters, then all the vehicles)
 for (const V of Object.values(UNIT_VARIANTS)) (V.kind === 'heli' ? SHOW_MODELS[V.side] : SHOW_MODELS.armour).push(V.build.name.replace(/^build/, ''));
@@ -49,9 +50,13 @@ S.add(new THREE.HemisphereLight(0xdfe6ee, 0x5a5448, 1.6));
 const sun = new THREE.DirectionalLight(0xfff4e6, 3.2); sun.position.set(0.6, 1.0, 0.45); S.add(sun);
 const fill = new THREE.DirectionalLight(0xdfe8ff, 0.8); fill.position.set(-0.7, 0.3, -0.5); S.add(fill);
 const cams = [new THREE.OrthographicCamera(), new THREE.OrthographicCamera(), new THREE.OrthographicCamera()];
-let model = null, cur = null, stats = null, body = false; const BB = new THREE.Box3(), _b = new THREE.Box3();
+let model = null, cur = null, stats = null, body = false, liv = -1; const BB = new THREE.Box3(), _b = new THREE.Box3();
 
-function build(name) { const fn = window['build' + name]; if (!fn) throw new Error('no model ' + name); const g = fn(); if (SHOW_MODELS.armour.includes(name)) g.scale.setScalar(ARMOR_SCALE); return g; }
+function build(name) {
+  const fn = window['build' + name]; if (!fn) throw new Error('no model ' + name); const g = fn(); if (SHOW_MODELS.armour.includes(name)) g.scale.setScalar(ARMOR_SCALE);
+  const id = Object.keys(UNIT_VARIANTS).find(k => UNIT_VARIANTS[k].build === fn); if (liv >= 0 && id) LIVERY.dress(LIVERY.bake(g), id, liv);   // (a livery: the game's own, js/livery.js)
+  return g;
+}
 function count(g) { let tris = 0, meshes = 0; g.traverse(o => { if (o.isMesh) { meshes++; const gg = o.geometry; tris += (gg.index ? gg.index.count : gg.attributes.position.count) / 3 * (o.count || 1); } }); return { tris: Math.round(tris), meshes }; }
 function show(name) {
   if (model) { S.remove(model); disposeTree(model); }
@@ -80,6 +85,7 @@ function draw() {
   });
   document.getElementById('info').textContent = stats ? `${stats.name}: ${stats.length} m long, ${stats.width} m wide, ${stats.height} m high · ${stats.tris} triangles, ${stats.meshes} meshes, ${R.info.render.calls} draw calls (3 views) · ${SU.uThermal.value ? 'thermal (white-hot)' : 'TV'}` : '';
 }
+function setLiv(k) { liv = k; const b = document.querySelector('#bar button[data-liv]'); b.classList.toggle('on', liv >= 0); b.textContent = liv >= 0 ? 'livery ' + liv : 'livery'; if (cur) show(cur); }
 function setBody(on) { body = !!on; document.querySelector('#bar button[data-body]').classList.toggle('on', body); if (cur) show(cur); }
 function setIR(on) {
   SU.uThermal.value = on ? 1 : 0; S.background.set(on ? 0x5c5c5c : SHOW_BG);
@@ -93,11 +99,12 @@ for (const [grp, names] of Object.entries(SHOW_MODELS)) {
 }
 { const b = document.createElement('button'); b.textContent = 'body'; b.dataset.body = 1; b.style.marginLeft = '16px'; b.onclick = () => setBody(!body); bar.appendChild(b); }
 { const b = document.createElement('button'); b.textContent = 'IR'; b.dataset.ir = 1; b.onclick = () => setIR(!SU.uThermal.value); bar.appendChild(b); }
+{ const b = document.createElement('button'); b.textContent = 'livery'; b.dataset.liv = 1; b.onclick = () => setLiv(liv + 1 < LIVERY.pool ? liv + 1 : -1); bar.appendChild(b); }
 window.addEventListener('resize', () => model && draw());
 const q = new URLSearchParams(location.search);
 const names = Object.values(SHOW_MODELS).flat().filter(n => window['build' + n]);
-body = q.get('body') === '1'; document.querySelector('#bar button[data-body]').classList.toggle('on', body); setIR(q.get('ir') === '1'); show(names.includes(q.get('m')) ? q.get('m') : names[0]);
-window.SHOWROOM = { show, setIR, setBody, names, get stats() { return stats; }, ready: true };
+liv = q.has('liv') ? +q.get('liv') : -1; body = q.get('body') === '1'; document.querySelector('#bar button[data-body]').classList.toggle('on', body); setIR(q.get('ir') === '1'); show(names.includes(q.get('m')) ? q.get('m') : names[0]);
+window.SHOWROOM = { show, setIR, setBody, setLiv, names, get stats() { return stats; }, ready: true };
 })();
 </script>
 </body>

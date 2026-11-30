@@ -584,3 +584,10 @@ mechanism or the numbers it was measured at.
 - A vehicle at speed with one standing ahead of it is not `boxed` in yet (`SCAT_BREAK.boxV` 3 m/s): it broke off from where it was, as one
   standing would, at 9 m/s (a 72° turn in a step, the weave test's 224 m/s² sideways); it breaks off from where it can turn
   (`ahead`), and once braked behind the other it breaks off again (`rescat`). v=141.
+- Liveries (js/livery.js, `LIVERY`): no two vehicles of a side alike and none clean. A shader on the paint, no geometry: each model a pool
+  of 8 liveries (clones of its plain materials, one program `'livery'`) drawn from `LIVERY_RNG`: the paint's tint and fading; camouflage
+  blotches in model space (`aMp` baked into the prototype: they stick to the hull and turn with the turret) — the enemy olive plain,
+  with black, three-tone with sand, or brown and black; the allies tan, tan with brown, or woodland; the technicals in civilian paints;
+  mud up the running gear and the lower hull, dust on what faces up (snow in winter), grime streaks down the sides, by season
+  (`LIV_SEASON`). Helicopters: tint only. Dark steel, rubber and glass keep their colours. `?livery=0` without; the showroom's `livery`
+  button. Sheet: `liveries.png` (tools/preview.spec.js). v=142.

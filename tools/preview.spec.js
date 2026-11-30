@@ -765,3 +765,23 @@ test('enemy base', async ({ wp }) => {
   await at(() => __view('wh', 11, 55, LAYOUT.outposts[0]));
   await sheet(wp, shots, 3, 'enemy-base.png');
 });
+/* liveries (js/livery.js): a line-up of the vehicles, the same models several times over, without and with their liveries; in TV,
+   white-hot and night vision; summer and winter (snow on what faces up) */
+test('liveries', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 1200, height: 675 });
+  const shots = [];
+  for (const [liv, season, hour] of [[0, 'summer', 10], [1, 'summer', 10], [1, 'autumn', 10], [1, 'winter', 10]]) {
+    await wp.boot({ query: `?hour=${hour}&seed=11&transit=0&season=${season}&hud=0&weather=clear&clouds=0&livery=${liv}` });
+    await wp.run(() => {
+      ALLIES.update = () => {}; const S = LAYOUT.sites[0];
+      const ids = ['t90', 't90', 't90', 't90', 'bmp2', 'bmp2', 'technical', 'techzu', 'abrams', 'abrams', 'stryker', 'stryker', 'humvee', 'humvee', 'jltv', 'tigr'];
+      window.__L = ids.map((id, i) => { const g = unitModel(id, i % LIVERY.pool); g.scale.setScalar(ARMOR_SCALE); const x = S.x + ((i % 4) - 1.5) * 12, z = S.z + (Math.floor(i / 4) - 1.5) * 9; g.position.set(x, groundH(x, z), z); g.rotation.y = 0.35; scene.add(g); return g; });
+    });
+    const modes = liv ? (season === 'summer' ? ['tv', 'wh', 'nv'] : ['tv']) : ['tv', 'wh', 'nv'];
+    for (const [zoom, mode] of modes.map(m => [260, m]).concat(season === 'summer' || season === 'winter' ? [[650, 'tv']] : [])) {
+      await wp.run(([zoom, mode]) => { const S = LAYOUT.sites[0], p = zoom > 400 ? window.__L[1].position : { x: S.x, z: S.z }; (SENSOR.manual = true, SENSOR).set(mode); HUD.markModes(); updateEnvironment(); GUNSHIP.look.set(p.x, groundH(p.x, p.z), p.z); GUNSHIP.aim.copy(GUNSHIP.look); GUNSHIP.ctr.copy(GUNSHIP.look); GUNSHIP.aimS.copy(GUNSHIP.look); GUNSHIP.vel.set(0, 0, 0); GUNSHIP.nextWander = 1e9; CFG.zoom = zoom; __t.sim(2.5); __t.render(); }, [zoom, mode]);
+      shots.push((await wp.page.screenshot()).toString('base64'));
+    }
+  }
+  await sheet(wp, shots, 2, 'liveries.png');
+});
