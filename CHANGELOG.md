@@ -570,3 +570,9 @@ mechanism or the numbers it was measured at.
   its own that holds (`DAMAGED.immobile`; the others drive round it), it fights on. A helicopter trails smoke, then black smoke
   and fire. Draws on `DMG_RNG`. Test: tests/damage.spec.js.
 - The gun barrels are drawn once under the splash with everything shown (`GUNS.first` from finishInit): their buffers were uploaded at a gun's first selection (a hitch then, and the soak test's geometry count rose by their 19 when the 105 mm came up only after its first snapshot). v=139.
+- **Troops in by helicopter** (js/insert.js, `INSERT`, `INSERT_CFG`). The UH-60 and the Mi-8 carry 6–8 soldiers (`spec.cargo`,
+  `Heli.cargo`). In a fight, not in a quiet part, once in 30–50 s a side (12–25 s after arming at first) a transport on its round is
+  sent to a landing zone (`INSERT.pick`: open, level ground off the roads 70–130 m from one of the other side's units by the frame,
+  none of theirs within 55 m): in fast, slowing over the last 140 m, down onto its wheels with dust under the rotor, its soldiers
+  out by both side doors one every 0.45 s into a squad that patrols round, 1.5 s, then up and on its round empty (`Heli.lz`,
+  `INSERT.step` from `Heli.update`). An ally's fills up on its pad. Draws on `INS_RNG`. Test: tests/insert.spec.js.
