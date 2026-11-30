@@ -66,6 +66,14 @@ const UNIT_VARIANTS = {
   abrams:    { side: 'ally',  kind: 'tank', build: buildAbrams },
   bradley:   { side: 'ally',  kind: 'apc',  build: buildBradley },   // (no roof gun: its coaxial, MG.coax)
   humvee:    { side: 'ally',  kind: 'car',  build: buildHumvee },
+  tusk:      { side: 'ally',  kind: 'tank', build: buildAbramsTUSK, w: 0.7, hp: 15, rpg: 3.5 },   // (its reactive tiles and slats: an RPG does less)
+  stryker:   { side: 'ally',  kind: 'apc',  build: buildStryker, hp: 6, speed: 11, troops: [6, 9], lamp: [3.4, 0.9, 1.2],
+               fire: { dmg: 1.1, n: 3, len: 5, w: 0.22, blast: 0.2, flash: 0.6, mh: 2.6 } },   // (a .50 on its remote station, not a cannon)
+  jltv:      { side: 'ally',  kind: 'car',  build: buildJLTV, hp: 4, speed: 13, ah: 1.5, trackH: 2.2, lamp: [3.0, 0.8, 1.2], fire: { mh: 2.8 } },
+  matv:      { side: 'ally',  kind: 'car',  build: buildMATV, w: 0.8, hp: 5, speed: 10, ah: 1.6, trackH: 2.3, troops: [3, 4], lamp: [3.1, 0.85, 1.3], fire: { mh: 3.0 } },
+  hemtt:     { side: 'ally',  kind: 'car',  build: buildHEMTT, w: 0.5, hp: 4, speed: 9, ah: 1.6, trackH: 2.6, coast: 3, lamp: [5.1, 0.95, 1.5], fire: { mh: 3.2 } },   // (a gun truck: the .50 over its cab)
+  m88:       { side: 'ally',  kind: 'tank', build: buildM88, w: 0, lamp: [4.0, 1.2, 1.4] },   // (model only: the recovery role is to come)
+  mshorad:   { side: 'ally',  kind: 'apc',  build: buildMSHORAD, w: 0, hp: 6, speed: 11, lamp: [3.4, 0.9, 1.2] },   // (model only: the air defence role is to come)
   ah64:      { side: 'ally',  kind: 'heli', build: buildAH64 },
   uh60:      { side: 'ally',  kind: 'heli', build: buildUH60 },
   ah1z:      { side: 'ally',  kind: 'heli', build: buildAH1Z },
@@ -100,7 +108,7 @@ const UNIT_SPEC = {}, UNIT_LIST = { ally: {}, enemy: {} };
 function variantFor(side, kind) {
   const L = UNIT_LIST[side][kind]; if (!L) throw new Error('no ' + side + ' ' + kind);
   if (L.length === 1) return L[0];
-  let s = 0; for (const id of L) s += UNIT_SPEC[id].w || 1;
-  let r = Math.random() * s; for (const id of L) if ((r -= UNIT_SPEC[id].w || 1) < 0) return id;
+  let s = 0; for (const id of L) s += UNIT_SPEC[id].w ?? 1;
+  let r = Math.random() * s; for (const id of L) if ((r -= UNIT_SPEC[id].w ?? 1) < 0) return id;
   return L[L.length - 1];
 }

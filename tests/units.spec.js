@@ -62,7 +62,7 @@ test('every unit model has a sensible size and goes through the sensor', async (
     INF.add('ally', 0, 0); b.setFromObject(INF.body); out.soldier = { h: +(INF_BODY_GEO.boundingBox || (INF_BODY_GEO.computeBoundingBox(), INF_BODY_GEO.boundingBox)).max.y.toFixed(2) };
     return out;
   });
-  const range = { tank: [6.5, 11], apc: [5.5, 8], car: [4.2, 6], heli: [12, 21], buildMi8: [20, 26] };   // (the Mi-8: some 24 m over its rotor tips; every other helicopter still within 21)
+  const range = { tank: [6.5, 11], apc: [5.5, 8], car: [4.2, 6], heli: [12, 21], buildMi8: [20, 26], buildJLTV: [5.5, 6.8], buildMATV: [5.5, 6.8], buildHEMTT: [9.5, 11] };   // (the Mi-8: some 24 m over its rotor tips; every other helicopter still within 21; the JLTV and M-ATV over 6 m, the HEMTT 10)
   for (const [k, v] of Object.entries(r)) {
     if (k === 'soldier') continue;
     const [lo, hi] = range[k.split(':')[2]] || range[k.split(':')[1]];

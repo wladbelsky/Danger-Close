@@ -509,3 +509,9 @@ mechanism or the numbers it was measured at.
   kind in the frame (`BATTLE.prefOf`). The showroom lists the registry's models. No change in behaviour: three seeded fights
   (seeds 11 / 3 / 7, 200–240 s with music and its pauses, at night, all weapons) give the same units, positions, hit points,
   stats, mission cost and random stream, bit for bit.
+- **More allied vehicles**: js/armor-ally.js (loaded after helis.js) builds seven models from named parts: Stryker ICV (apc: hp 6,
+  11 m/s, 6–9 troops, a .50 on a remote weapon station), JLTV (car: hp 4, 13 m/s), M-ATV (car: hp 5, 10 m/s, 3–4 troops, the
+  gunner's protection kit), HEMTT gun truck (car: hp 4, 9 m/s, 10 m long, a ring mount over the cab; weight 0.5), M1A2 TUSK (tank:
+  hp 15, an RPG does 3.5; weight 0.7; `abramsParts` split out of `buildAbrams`), and, as models only (weight 0), M88 (tank) and
+  M-SHORAD (apc). `variantFor` now takes `w ?? 1` (0 meant 1 before). Sizes in the model test: JLTV / M-ATV 5.5–6.8 m, HEMTT 9.5–11 m.
+  Triangles: Stryker 1916, M-SHORAD 1460, JLTV 824, M-ATV 1004, HEMTT 1544, TUSK 2552, M88 1152.
