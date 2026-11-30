@@ -10,7 +10,7 @@ const UNITS = [];
 function enlist(u, side, kind, pos, ah) { u.spec = u.spec || UNIT_SPEC[kind]; u.side = side; u.kind = kind; u.pos = pos; u.hp = u.spec.hp; u.alive = true; u.tgt = null; u.cool = rand(1, 4); u.think = rand(0, 1); u.ah = ah; u.retreat = false; UNITS.push(u); return u; }
 function delist(u) { u.alive = false; u.tgt = null; const i = UNITS.indexOf(u); if (i >= 0) UNITS.splice(i, 1); }
 function untrack(obj) { const k = TRACKS.findIndex(t => t.obj === obj); if (k >= 0) TRACKS.splice(k, 1); }
-function hurt(u, d) { if (!u.alive || d <= 0) return; u.hp -= d; if (u.hp <= 0) u.die(); else if (u.onHit) u.onHit(); else if (u.kind === 'inf') hitPuff(u.position); else if (u.spec.smoke) SCREEN.threat(u, SMOKE.hitK); }   // (a soldier hit: dust where it struck; killed: puffDust)
+function hurt(u, d) { if (!u.alive || d <= 0) return; u.hp -= d; if (u.hp <= 0) u.die(); else if (u.onHit) u.onHit(); else if (u.kind === 'inf') hitPuff(u.position); else if (u.spec.smoke && d >= SMOKE.heavy) SCREEN.threat(u, SMOKE.hitK); }   // (a soldier hit: dust where it struck; killed: puffDust)
 /* a variant's model (UNIT_VARIANTS): built once, cloned after that (clones share the geometry and the materials: nothing to dispose) */
 const PROTO = {};
 function unitModel(id) { return (PROTO[id] || (PROTO[id] = UNIT_VARIANTS[id].build())).clone(); }

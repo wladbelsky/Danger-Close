@@ -1,14 +1,14 @@
 'use strict';
 /* ===== Smoke screens: the smoke grenade launchers of a tank or an APC (smokers in js/armor.js: the turret's userData.smokers) =====
    A vehicle whose spec has `smoke` (js/variants.js: the chance it answers a threat) fires its grenades when a missile or a rocket is
-   fired at it, or (`hitK` as likely) when it is hit: on the next beat (or `late` s on), one load in `reload` s. Each grenade flies out
+   fired at it, or (`hitK` as likely) when a hit of `heavy` hit points or more strikes it: on the next beat (or `late` s on), one load in `reload` s. Each grenade flies out
    on an arc over the turret's front `fan` to `r` m and bursts into a white cloud that grows for `grow` s, drifts and thins out over
    `life` s; the column halts `hold` s in it (Column.update: holdT). Through the TV or night sensor a cloud hides what is in it or behind
    it on the line to the aircraft: the gunship does not pick it (BATTLE.canHit), its HUD box goes, the other side's fire at it rarely
    hits (`acc`, any sensor: theirs are on the ground). The thermal sensor sees through it: the cloud is cold and thin there (FX.screen's
    ir). Off with the `smoke` property (CFG.smoke): no new screens. Decisions and looks draw on a stream of their own (SMOKE_RNG): Math.random's sequence is not shifted by a screen. */
-const SMOKE = { reload: 90, again: 4, hitK: 0.5, late: 0.7, delay: [0.15, 0.4], gap: 0.07, r: [6, 13], fan: 1.6, fly: 0.75, up: 6, grow: 2.5,
-  life: [24, 32], puffs: 5, s: [3, 4.5], S: [12, 17], R: 10, hold: [5, 8], acc: 0.3, near: 400, drift: 0.55, drag: 0.12, look: [1.5, 5] };
+const SMOKE = { reload: 90, again: 4, hitK: 0.25, heavy: 1, late: 0.7, delay: [0.15, 0.4], gap: 0.07, r: [6, 13], fan: 1.6, fly: 0.75, up: 6, grow: 2.5,
+  life: [16, 22], puffs: 5, s: [3, 4.5], S: [12, 17], R: 10, hold: [5, 8], acc: 0.5, near: 400, drift: 0.55, drag: 0.12, look: [1.5, 5] };
 const SMOKE_RNG = mulberry32(0x5c4ee7), smRand = (a, b) => a + (b - a) * SMOKE_RNG();
 const _sg = new V3(), _sv = new V3();
 const SCREEN = {
