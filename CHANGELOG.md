@@ -486,6 +486,12 @@ mechanism or the numbers it was measured at.
   (an APC left in a field, the tank by the road ahead of it, a house between), and `lay(path, order, marks)` puts each where its
   own point is along the way, not at the straight distance. Found by `offroad.spec.js`'s assault test once the vehicles drew
   their machine guns' state at birth (an APC drove through a house corner going back to the road).
+- **The intensity preset** (property **Intensity**, `intensity`: calm / normal / chaos, normal by default; `?intensity=`): one
+  setting over several, `INTENSITY` in core.js read through `INT()`: `foes` × the enemy's share in `waves()` (columns, squads,
+  field fights, the feed's caps), `feed` × `FEED.want`, `heli` × the enemy's helicopters (how many, how often), `aa` × how often the
+  AA bursts and missiles come. normal is all 1: the fight as before.
+  Measured (seed 11, 2 min of the demo beat): enemies on the map 44 / 89 / 129, in the frame 3.3 / 5.2 / 13; a step (SwiftShader)
+  1.26 ms at normal, 1.72 at chaos. Test: battle.spec.js.
 - **One registry for the units' numbers** (`js/variants.js`), ready for more vehicles: the ~12 tables by kind (`UNIT_HP`,
   `UNIT_SPEED`, `UNIT_TYPES`, `FIRE`, `VS`, `ARMOR`, `PREF`, `RICO`, `STANDOFF`, `RPG.dmg`, `MG.kinds`, `COAST`, `COOK`'s counts,
   `ALLY_RATE`, `LAMP_AT`, the APC's troops, the aim and bracket heights; `QRF_TYPES`, `WAVES`, `POST_TYPES`) are now `UNIT_KINDS`

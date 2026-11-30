@@ -99,8 +99,8 @@ const AA = {
     }
     // (the timers only make a burst or a missile due: it goes on the next beat, or 1.5 s later in music with no beats; none in a quiet part)
     if (CFG.aa && AUD.fighting && GUNSHIP.state === 'orbit') {
-      if (T > this.nextGun && !this.gunDue && !AUD.calm) { this.nextGun = T + rand(2.5, 6) / (0.6 + AUD.heavy); this.gunDue = T; }
-      if (T > this.nextSam && !this.samDue && !AUD.calm) { this.nextSam = T + rand(18, 36); this.samDue = T; }
+      if (T > this.nextGun && !this.gunDue && !AUD.calm) { this.nextGun = T + rand(2.5, 6) / (0.6 + AUD.heavy) / INT().aa; this.gunDue = T; }
+      if (T > this.nextSam && !this.samDue && !AUD.calm) { this.nextSam = T + rand(18, 36) / INT().aa; this.samDue = T; }
       if (this.gunDue && T - this.gunDue > 1.5) { this.late++; this.burst(); }
       if (this.samDue && T - this.samDue > 1.5) this.sam();
     } else this.gunDue = this.samDue = 0;
