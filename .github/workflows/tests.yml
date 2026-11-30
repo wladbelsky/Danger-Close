@@ -1,7 +1,9 @@
 name: tests
 
 on:
+  # main: every commit; other branches: only through a pull request (no double run on a PR's pushes)
   push:
+    branches: [main]
   pull_request:
 
 jobs:
