@@ -20,6 +20,7 @@
    rico      by weapon id: the chance a round glances off it (RICO)
    pref      by weapon id: how much the auto-switching wants that weapon for it (1 unless listed)
    cook      a wreck cooking off: n pops (p: the chance it cooks off at all)
+   stuck     the chance it is immobilised badly damaged: a track lost, the wheels shot through (× DAMAGE.stuck, js/damage.js)
    smoke     the chance it fires its smoke grenades at a threat (js/smoke.js; only a model whose turret has smokers)
    lamp      its headlights: ahead of the centre, to each side, up, m (js/lights.js)
    w         a variant's weight when its side's role is drawn (variantFor; 1 unless listed)                                       */
@@ -31,21 +32,21 @@ const UNIT_KINDS = {
     pref: { g25: 3, g30: 1.5, h105: 0.8, b40: 1.5, apk: 2, gbu: 0.8, cbu: 1, las: 1.5, rail: 1.2 }
   },
   car: {
-    hp: 3, ah: 1.3, trackH: 1.5, speed: 12, coast: 2.5, standoff: 16, allyRate: 1.6, rpg: 3,
+    hp: 3, ah: 1.3, trackH: 1.5, speed: 12, coast: 2.5, standoff: 16, allyRate: 1.6, rpg: 3, stuck: 0.4,
     fire: { range: 150, reload: [1.6, 3], n: 3, v: 340, len: 5, w: 0.2, acc: 0.35, dmg: 0.6, mh: 2, band: 'high', flash: 0.5 },
     vs: { inf: 1, car: 1, apc: 0.3, tank: 0, heli: 0.6, struct: 0 },
     armor: { g25: 0.6, g30: 0.8 }, rico: { g25: 0.3, g30: 0.4 }, cook: { n: 1, p: 0.5 }, lamp: [2.3, 0.7, 1.0],
     pref: { g25: 1.5, g30: 2.5, h105: 1.5, b40: 2.5, hf: 1.5, apk: 2.5, gbu: 1.2, cbu: 2, las: 1.5, rail: 1.5 }
   },
   apc: {
-    hp: 7, ah: 1.9, trackH: 2.2, speed: 9.5, coast: 3, standoff: 32, troops: [4, 6], allyRate: 1.6, mg: true, rpg: 4, smoke: 0.6,
+    hp: 7, ah: 1.9, trackH: 2.2, speed: 9.5, coast: 3, standoff: 32, troops: [4, 6], allyRate: 1.6, mg: true, rpg: 4, smoke: 0.6, stuck: 0.5,
     fire: { range: 180, reload: [2, 4], n: 3, v: 380, len: 6, w: 0.26, acc: 0.4, dmg: 1.4, mh: 2.6, band: 'mid', blast: 0.35, flash: 0.8 },
     vs: { inf: 1, car: 1.4, apc: 1, tank: 0.25, heli: 1, struct: 0.3 },
     armor: { g25: 0.2, g30: 0.4 }, rico: { g25: 1, g30: 1, b40: 0.7 }, cook: { n: 2 }, lamp: [3.3, 0.95, 1.4],
     pref: { g25: 0.3, g30: 2, h105: 2.5, b40: 2.2, hf: 2.5, apk: 2, gbu: 2, cbu: 3, las: 1.5, rail: 2 }
   },
   tank: {
-    hp: 14, ah: 1.9, trackH: 2.2, speed: 8, coast: 4, standoff: 45, allyRate: 1.3, mg: true, rpg: 5, smoke: 0.8,
+    hp: 14, ah: 1.9, trackH: 2.2, speed: 8, coast: 4, standoff: 45, allyRate: 1.3, mg: true, rpg: 5, smoke: 0.8, stuck: 1,
     fire: { range: 230, reload: [5, 8], n: 1, v: 520, len: 7, w: 0.4, acc: 0.45, dmg: 7, mh: 2.2, band: 'low', blast: 1.2, flash: 2.2 },
     vs: { inf: 0.3, car: 1, apc: 1, tank: 1, heli: 0, struct: 0.5 },
     cook: { n: 3 }, lamp: [3.4, 1.15, 1.5],
@@ -65,7 +66,7 @@ const UNIT_KINDS = {
 /* the models, by id; the order is the order they are built in under the splash, and a side's helicopters' order is ALLIES.fly's */
 const UNIT_VARIANTS = {
   abrams:    { side: 'ally',  kind: 'tank', build: buildAbrams },
-  bradley:   { side: 'ally',  kind: 'apc',  build: buildBradley },   // (no roof gun: its coaxial, MG.coax)
+  bradley:   { side: 'ally',  kind: 'apc',  build: buildBradley, stuck: 1 },   // (no roof gun: its coaxial, MG.coax)
   humvee:    { side: 'ally',  kind: 'car',  build: buildHumvee },
   ah64:      { side: 'ally',  kind: 'heli', build: buildAH64 },
   uh60:      { side: 'ally',  kind: 'heli', build: buildUH60 },

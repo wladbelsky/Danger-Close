@@ -10,7 +10,7 @@ const UNITS = [];
 function enlist(u, side, kind, pos, ah) { u.spec = u.spec || UNIT_SPEC[kind]; u.side = side; u.kind = kind; u.pos = pos; u.hp = u.spec.hp; u.alive = true; u.tgt = null; u.cool = rand(1, 4); u.think = rand(0, 1); u.ah = ah; u.retreat = false; UNITS.push(u); return u; }
 function delist(u) { u.alive = false; u.tgt = null; const i = UNITS.indexOf(u); if (i >= 0) UNITS.splice(i, 1); }
 function untrack(obj) { const k = TRACKS.findIndex(t => t.obj === obj); if (k >= 0) TRACKS.splice(k, 1); }
-function hurt(u, d) { if (!u.alive || d <= 0) return; u.hp -= d; if (u.hp <= 0) u.die(); else if (u.onHit) u.onHit(); else if (u.kind === 'inf') hitPuff(u.position); else if (u.spec.smoke && d >= SMOKE.heavy) SCREEN.threat(u, SMOKE.hitK); }   // (a soldier hit: dust where it struck; killed: puffDust)
+function hurt(u, d) { if (!u.alive || d <= 0) return; u.hp -= d; if (u.hp <= 0) u.die(); else if (u.onHit) u.onHit(); else if (u.kind === 'inf') hitPuff(u.position); else { DAMAGED.hit(u); if (u.spec.smoke && d >= SMOKE.heavy) SCREEN.threat(u, SMOKE.hitK); } }   // (a vehicle or a helicopter: its damage shows, js/damage.js)   // (a soldier hit: dust where it struck; killed: puffDust)
 /* a variant's model (UNIT_VARIANTS): built once, cloned after that (clones share the geometry and the materials: nothing to dispose) */
 const PROTO = {};
 function unitModel(id) { return (PROTO[id] || (PROTO[id] = UNIT_VARIANTS[id].build())).clone(); }
@@ -166,6 +166,7 @@ class Vehicle {
     this.near = VIEW.near(this.pos, TRAFFIC.near);   // (TRAFFIC.near)
     if (this.near) this.shove(dt); else this.shoveD = 0;
     if (!(occAt(this.pos.x, this.pos.z) & OCC_ROAD) && !(T < (this.dashUntil || 0))) vt = Math.min(vt, this.vmax * FIELD.speed);   // (across a field: slower, but for a dash into cover)
+    if (this.stuck) vt = 0;   // (a lost track: js/damage.js)
     const po0 = this.po; vt = this.traffic(dt, vt);   // (traffic() moves it aside: step() checks that move too)
     this.v += clamp(vt - this.v, -5 * dt, 2.5 * dt); let s = Math.min(this.path.L, this.s + this.v * dt);
     if (smax !== undefined && s > smax) { s = Math.max(this.s, smax); this.v = Math.min(this.v, va); }
@@ -309,7 +310,7 @@ class Vehicle {
     const pitch = _vc.y > groundH(_vc.x, _vc.z) + 0.3 ? 0 : Math.atan2(f - b, 5);   // (on a bridge deck: level)
     this.obj.rotation.set(0, -this.yaw, pitch, 'YZX');
     if (this.dead) return;
-    if (this.turret && this.tgt) this.turret.rotation.y = approachAngle(this.turret.rotation.y, this.yaw - Math.atan2(this.tgt.pos.z - _vc.z, this.tgt.pos.x - _vc.x), dt * 1.6);   // (onto its target)
+    if (this.turret && this.tgt) this.turret.rotation.y = approachAngle(this.turret.rotation.y, this.yaw - Math.atan2(this.tgt.pos.z - _vc.z, this.tgt.pos.x - _vc.x), dt * 1.6 * (this.turK || 1));   // (onto its target)
     else if (this.turret && T < (this.tgtGoneT || -99) + TURRET_PICK.hold) { }   // (its target just gone: it holds there a while, not swung back and round again)
     else if (this.turret) this.turret.rotation.y = this.v > 1 ? this.turret.rotation.y * (1 - Math.min(1, dt)) : lerp(this.turret.rotation.y, Math.sin(T * 0.15 + this.ph) * 0.8, Math.min(1, dt));
     if (this.mg) this.aimMG(dt);

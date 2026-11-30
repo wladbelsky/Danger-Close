@@ -107,7 +107,7 @@ function init() {
   FX.screen = new SpriteFX(scene, TEX.smoke, THREE.NormalBlending, 320, true, 0.1, 0.1);   // (smoke screens: long-lived, a pool of their own; nearly clear in thermal: js/smoke.js)
   FX.puff = new SpriteFX(scene, TEX.smoke, THREE.NormalBlending, 160, true, 0.46);   // (soldiers hit: a pool of their own, so the guns' dust never cuts a puff short)
   FX.scorch = new Scorch(scene, 60); FX.bodies = new Bodies(scene, 32); FX.plumes = new Plumes(scene, 32);
-  FX.flare = new SpriteFX(scene, TEX.flash, THREE.AdditiveBlending, 120, false, 1); FX.flare.mesh.renderOrder = 10; LAMPS.init(); GUNS.init();   // flares and missiles near the lens: over the clouds
+  FX.flare = new SpriteFX(scene, TEX.flash, THREE.AdditiveBlending, 120, false, 1); FX.flare.mesh.renderOrder = 10; LAMPS.init(); GUNS.init(); DAMAGED.init();   // flares and missiles near the lens: over the clouds
   WEATHER.init();
 
   runSlices(buildWorld(), finishInit);
@@ -326,14 +326,14 @@ function renderFrame() { frameFx(); INF.update(); if (CFG.shadows) fitShadow(); 
 function frameFx() {
   for (const f of FX_FLUSH || (FX_FLUSH = [FX.flash, FX.fire, FX.smoke, FX.screen, FX.dust, FX.puff, FX.flare, WEATHER.fx])) f.flush(camera);   // (the sprite pools)
   for (const f of GUNS_FLUSH || (GUNS_FLUSH = [GUNS.flash, GUNS.plasma, GUNS.gas])) f.flush(GUNS.cam);   // (the guns' own: their scene, their lens)
-  FX.tracers.flush(); WEATHER.drops.flush(); FX.bodies.flush(); FX.plumes.flush(); LAMPS.build();
+  FX.tracers.flush(); WEATHER.drops.flush(); DAMAGED.flush(); FX.bodies.flush(); FX.plumes.flush(); LAMPS.build();
 }
 let FX_FLUSH = null, GUNS_FLUSH = null;
 const TIME_SCALE = Math.max(1, Math.round(parseFloat(QS.get('ts') || '1')));
 function step(dt) {
   T += dt; FX.bodies.begin(); FX.plumes.begin();
   ALLIES.update(dt);
-  BATTLE.update(dt); SCREEN.update(dt);
+  BATTLE.update(dt); SCREEN.update(dt); DAMAGED.update(dt);
   GUNSHIP.update(dt);
   ARMS.update(dt);
   FX.tracers.update(dt);

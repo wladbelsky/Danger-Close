@@ -546,3 +546,11 @@ mechanism or the numbers it was measured at.
   screened unit hits ×0.5 as often. Off with the `smoke` property (`CFG.smoke`, `?smoke=0`). Its decisions and looks draw on `SMOKE_RNG`, not Math.random. `spec.smoke`: tank 0.8, APC 0.6.
   Test: tests/smoke.spec.js.
 - Illumination flares follow a fight that moves: a flare left behind (its light off the frame: `VIEW.near(p, ILLUM_FX.reach)`) burns out unseen within `fade` s, and when the last one is `far` off the sensor's point the next is due without waiting `every`. Before, two flares left behind could hold the next one back for half a minute while the camera chased the fight 300 m on (the lights test read the oldest flare; it reads the newest now). v=136.
+- **Damage before destruction** (js/damage.js, `DAMAGED`, `DAMAGE`). A vehicle or a helicopter hit and alive goes to stage 1 at
+  70 % of its hit points, stage 2 at 40 % (`DAMAGED.hit` from `hurt`). A vehicle gets 3 then 4 more soot marks (soft, ragged decals laid
+  where a ray meets its hull's deck or side, not the turret: `SOOT_VS` / `SOOT_FS`, one InstancedMesh for all, warm in thermal), grey smoke from its engine deck, then black smoke and flames; its speed ×0.85 / ×0.6 (`vmax`) and its
+  turret's turn ×0.7 / ×0.35 (`turK`). At stage 2 an APC's infantry bails out (`BATTLE.bail`) and it may be immobilised
+  (`spec.stuck`: tank and Bradley 1, BTR 0.5, car 0.4; × `DAMAGE.stuck` 0.45): `stuck`, taken out of its column into a column of
+  its own that holds (`DAMAGED.immobile`; the others drive round it), it fights on. A helicopter trails smoke, then black smoke
+  and fire. Draws on `DMG_RNG`. Test: tests/damage.spec.js.
+- The feed runs every 0.5 s exactly (`feedT = T + 0.499`: every tenth step; 0.5 slipped to every eleventh on float error). v=137.
