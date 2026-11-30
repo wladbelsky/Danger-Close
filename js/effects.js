@@ -228,6 +228,7 @@ function blast(p, s) {
   for (let i = 0; i < 6; i++) FX.dust.spawn(_bq, { s0: s * 2, s1: s * 9, life: rand(1.2, 2.4), a0: 0.5, color: ENV.dustTint.getHex(), v: _bv.set(rand(-9, 9) * s, rand(0, 1.5), rand(-9, 9) * s), drag: 2 });
   for (let i = 0; i < 14; i++) { const a = rand(0, TAU), v = rand(30, 80) * Math.sqrt(s); FX.tracers.spawn(_bq, _bv.set(Math.cos(a) * v, rand(6, 36), Math.sin(a) * v), { life: rand(0.14, 0.4), len: rand(1.4, 4) * Math.sqrt(s), w: 0.14, color: 0xffd8a0, grav: 28 }); }
   FX.scorch.spawn(p, s * 1.8, 30);
+  if (s >= CRATER.min) CRATERS.spawn(p, s);   // (on a road: a hole that stays, driven round: js/craters.js)
 }
 
 /* ---- missiles in flight: a light body with a dark nose you can see at the gunship's zoom (drawn MISSILE_LOOK × its size), a
