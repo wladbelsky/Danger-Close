@@ -176,6 +176,7 @@ function updateCamera() {
   VIEW.frameR = Math.hypot(viewH * 0.5 * camera.aspect, viewH * 0.5 / Math.sin(CAM_ELEV));   // (VIEW.near)
   camera.updateProjectionMatrix();
   for (let i = 0; i < 3 && clampFrame(); i++) updateCameraPose();   // (moving the look-at point turns the line of sight: a few passes settle it)
+  TERRAIN.lod(Math.max(1, window.innerHeight) / viewH);
 }
 function updateCameraPose() {
   camera.position.set(CAM_CTR.x + Math.cos(CAM_ELEV) * Math.cos(camAz) * CAM_D, CAM_CTR.y + Math.sin(CAM_ELEV) * CAM_D, CAM_CTR.z + Math.cos(CAM_ELEV) * Math.sin(camAz) * CAM_D);
