@@ -100,8 +100,10 @@ function buildBTR() {
 
 /* ---- the allies' vehicles (a sandier olive; the enemy's others: js/armor-enemy.js) ---- */
 /* M1 Abrams — long flat hull, angular turret with a bustle rack, skirts, the commander's .50 behind a shield */
-function buildAbrams() {
-  const g = new THREE.Group(), C = HOT(0x78734f, 0.17), C2 = HOT(0x69644a, 0.17), C3 = HOT(0x837e5a, 0.17), D = HOT(0x26292a, 0.26), W = HOT(0x4a4a40, 0.3), E = HOT(0x5c573e, 0.52), X = HOT(0x1e1f1e, 0.8), G = HOT(0x18222c, 0.1);
+function buildAbrams() { const g = new THREE.Group(), { t, mg } = abramsParts(g); mergeStatic(g, [t, mg]); return g; }
+/* its hull and turret built into g, unmerged (the TUSK adds its kit to them: js/armor-ally.js): the turret t, its roof gun mg */
+function abramsParts(g) {
+  const C = HOT(0x78734f, 0.17), C2 = HOT(0x69644a, 0.17), C3 = HOT(0x837e5a, 0.17), D = HOT(0x26292a, 0.26), W = HOT(0x4a4a40, 0.3), E = HOT(0x5c573e, 0.52), X = HOT(0x1e1f1e, 0.8), G = HOT(0x18222c, 0.1);
   taper(g, 2.5, 0.34, 1.2, C, 0, 0.42, 0, 0.92, 0.95, 0.04);
   tracks(g, 2.6, 0.57, 0.3, D, W, 7, 0.1);
   for (const s of [-1, 1]) {
@@ -122,7 +124,7 @@ function buildAbrams() {
   cyl(t, 0.11, 0.11, 0.03, 8, C2, -0.25, 0.31, -0.26); tube(t, -0.25, 0.08, 0.01, 0.01, D, 0.37, -0.26, 4); box(t, 0.1, 0.04, 0.035, D, -0.22, 0.37, -0.26);   // loader's hatch, M240
   smokers(t, 0.28, 0.07, 3, 0.25, 0.47, D);
   strut(t, new V3(-0.45, 0.3, 0), new V3(-0.45, 0.48, 0), 0.008, D); antenna(t, -0.7, 0.24, 0.42, 0.75, D); antenna(t, -0.7, 0.24, -0.42, 0.75, D);
-  mergeStatic(g, [t, mg]); return g;
+  return { t, mg };
 }
 /* M2 Bradley — tall boxy hull, a sloped glacis, armour tiles on the skirts, a ramp at the back, the two-man turret off to the
    side with the 25 mm and the TOW box */
