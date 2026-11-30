@@ -537,3 +537,12 @@ mechanism or the numbers it was measured at.
   generator's exhaust, round the tents and the HQ; cold puddles and the fuel spill). Structures got heat: heated tents with a stove
   pipe, the HQ and a heater on its roof, sun-warmed tarps and sandbag roofs, cargo covers; the fuel tanks cooler than the air.
   The yard is mirrored with the parts (`scale.z = side`). Sheet: `tools/preview.spec.js` "enemy base" → enemy-base.png.
+- **Smoke screens.** The tanks' and APCs' smoke grenade launchers fire (js/smoke.js, `SCREEN`, `SMOKE`): a missile or a bomb
+  launched at one, a helicopter's rocket salvo or an RPG (`SCREEN.threat`), or a heavy hit (1 hit point or more, `SMOKE.heavy`; `SMOKE.hitK` 0.25 as likely), and on the next
+  beat its grenades arc out over the turret's front (`smokers` keeps each tube in the turret's `userData.smokers`) and burst into
+  white clouds that grow, drift and thin out in 16–22 s (`FX.screen`, a pool of its own; SpriteFX's new `ir`: its opacity on the
+  thermal sensor, 0.1 here). The column halts in it (`holdT`). Through the TV / night sensor what is behind a cloud on the line to
+  the aircraft is `screened`: no target for the gunship (`canHit`), no HUD box; in thermal it is seen. The other side's fire at a
+  screened unit hits ×0.5 as often. Off with the `smoke` property (`CFG.smoke`, `?smoke=0`). Its decisions and looks draw on `SMOKE_RNG`, not Math.random. `spec.smoke`: tank 0.8, APC 0.6.
+  Test: tests/smoke.spec.js.
+- Illumination flares follow a fight that moves: a flare left behind (its light off the frame: `VIEW.near(p, ILLUM_FX.reach)`) burns out unseen within `fade` s, and when the last one is `far` off the sensor's point the next is due without waiting `every`. Before, two flares left behind could hold the next one back for half a minute while the camera chased the fight 300 m on (the lights test read the oldest flare; it reads the newest now). v=136.

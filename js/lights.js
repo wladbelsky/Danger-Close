@@ -189,6 +189,7 @@ const ILLUM = {
       f.c.x += WIND.x * dt; f.c.z += WIND.z * dt; f.c.y -= F.fall * dt;
       const sw = Math.sin(f.t * F.swing[1] * 6.283 + f.ph) * F.swing[0]; f.p.set(f.c.x + sw * f.sx, f.c.y - 0.6 * Math.abs(sw) * 0.2, f.c.z + sw * f.sz);
       if (f.p.y < groundH(f.p.x, f.p.z) + 2) { this.list.splice(i, 1); continue; }
+      if (f.life - f.t > F.fade && !VIEW.near(f.p, F.reach)) f.life = f.t + F.fade;   // (left behind by the fight, its light off the frame: it burns out, unseen, and makes room for the next)
       const fl = 0.95 + 0.03 * Math.sin(T * 11 + f.ph) + 0.02 * Math.sin(T * 29 + f.ph * 3);   // (a magnesium flame flickers, a little: its light on the whole frame would pump the night vision's brightness)
       f.b = smoothstep(0, 0.8, f.t) * (1 - smoothstep(f.life - F.fade, f.life, f.t)) * fl;
       FX.fire.spawn(f.p, { s0: 2.6 * f.b, s1: 2.2 * f.b, life: 0.09, rot: f.t * 7 });                     // the flame itself: hot on the thermal sensor
@@ -196,8 +197,8 @@ const ILLUM = {
     }
     if (!CFG.illum || !AUD.fighting || ENV.night < 0.6 || GUNSHIP.state === 'transit') { this.due = 0; return; }
     const last = this.list[this.list.length - 1];
-    const far = !last || Math.hypot(last.p.x - CAM_TGT.x, last.p.z - CAM_TGT.z) > F.far;   // (the fight has moved on from under it)
-    if (!this.due && T > this.next && this.list.length < F.max && (far || last.life - last.t < F.ahead)) this.due = T;
+    const far = !last || Math.hypot(last.p.x - CAM_TGT.x, last.p.z - CAM_TGT.z) > F.far;   // (the fight has moved on from under it: the next one without waiting `every`)
+    if (!this.due && (T > this.next || far) && this.list.length < F.max && (far || last.life - last.t < F.ahead)) this.due = T;
     if (this.due && T - this.due > F.wait) this.pop();
   },
   /* a strong beat: a due flare pops (BATTLE.onBeat) */

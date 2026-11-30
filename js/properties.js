@@ -324,6 +324,12 @@ const WE_PROPERTIES = {
   "type": "bool",
   "value": true
  },
+ "smoke": {
+  "order": 36,
+  "text": "Smoke screens from tanks and APCs",
+  "type": "bool",
+  "value": true
+ },
  "seed": {
   "order": 40,
   "text": "Map seed (0 = a new map every start)",
