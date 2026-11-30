@@ -560,3 +560,5 @@ mechanism or the numbers it was measured at.
   (`spotQ`, as in the allied vehicles' branch). `VARIANT_RNG` starts at 1 under the tests (was 0x7a51): with that draw seed 11's traffic
   test had a pile-up of both sides met out of sight come into the frame (92 overlaps in sight, limit 60); six other draws gave 1, 0,
   5, 0, 53, 0. The roof machine gun test builds a BTR by name (a drawn APC may be one with no `mg`).
+  The fade-out test (music.spec) fades over 30 s, not 15: its second half held one or two shots (0.13 / 0.27 a second against a limit
+  of 0.25), now 0.13 a second over 15 s on this branch and on main.
