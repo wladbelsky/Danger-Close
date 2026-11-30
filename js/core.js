@@ -43,6 +43,8 @@ const CFG = {
   intensity: 'normal', // the fight's intensity preset: calm / normal / chaos (INTENSITY)
   weather: 'auto',    // auto (drawn for the season every few minutes) / clear / rain / snow / fog
   clouds: 35,         // cloud cover under the aircraft, %
+  sensorFx: true,     // the sensor's own character: a zoom's refocus, blooming, the tube's brightness control (js/sensor.js)
+  illum: true,        // illumination flares over the fight at night (js/lights.js: ILLUM)
   aa: true,           // enemy anti-aircraft fire and the flares in reply (looks only)
   smoke: true,        // the tanks' and APCs' smoke screens (js/smoke.js)
   allies: 100,        // how many allied reinforcements come, %

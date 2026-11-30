@@ -824,7 +824,7 @@ const BATTLE = {
   },
   onBeat(band, st) {
     if (!ready || !AUD.fighting || paused) return;
-    this.unitsOnBeat(band, st, false); AA.onBeat(band, st); this.cookBeat(band, st); SCREEN.onBeat();
+    this.unitsOnBeat(band, st, false); AA.onBeat(band, st); ILLUM.onBeat(band, st); this.cookBeat(band, st); SCREEN.onBeat();
     for (const m of this.missiles) if (m.p > this.cut(m)) m.rush = true;               // what is in flight and near enough lands on this beat (cut)
     this.gunOnBeat(band, st, false);
   },

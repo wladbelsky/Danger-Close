@@ -64,3 +64,16 @@ test('the clickable switch changes the mode', async ({ wp }) => {
   await wp.page.click('#modes button[data-m="bh"]');
   expect(await wp.run(() => SENSOR.mode)).toBe('bh');
 });
+
+test('sensor effects: a zoom blurs for a moment, none with the property off', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11&transit=0' });
+  const r = await wp.run(() => {
+    __t.sim(1); const U = SENSOR.post.uniforms;
+    GUNSHIP.zm *= 0.5; __t.sim(0.15); const blur = U.uBlur.value; __t.sim(2); const after = U.uBlur.value;
+    const rnd = Math.random; let draws = 0; Math.random = () => { draws++; return rnd(); }; SENSOR.update(0.05); Math.random = rnd;
+    CFG.sensorFx = false; GUNSHIP.zm *= 0.5; __t.sim(0.1);
+    return { blur, after, draws, off: { blur: U.uBlur.value, fx: U.uFx.value } };
+  });
+  expect(r.blur, 'blurred while zooming').toBeGreaterThan(0.3); expect(r.after).toBe(0);
+  expect(r.draws, 'no Math.random').toBe(0); expect(r.off).toEqual({ blur: 0, fx: 0 });
+});
