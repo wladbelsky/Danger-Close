@@ -141,7 +141,7 @@ class Vehicle {
   constructor(type, side) {   // (type: a role, its variant drawn for the side, or a variant's id)
     const id = UNIT_VARIANTS[type] ? type : variantFor(side, type); this.spec = UNIT_SPEC[id]; type = this.spec.kind;
     this.type = type; this.obj = unitModel(id); this.obj.scale.setScalar(ARMOR_SCALE); scene.add(this.obj);
-    this.turret = this.obj.getObjectByName('turret'); this.mg = this.obj.getObjectByName('mg'); this.radar = this.obj.getObjectByName('radar'); this.aaUntil = 0; this.mgOff = 9; this.mgAimT = -9; this.mgTgt = null; this.mgCool = rand(1, 4); this.mgThink = rand(0, 1); this.mgReady = 0; this.mgUntil = 0; this.ph = Math.random() * TAU;   // (mg: the machine gun on the roof, raised at the aircraft while it fires up: AA in js/weather.js)
+    this.turret = this.obj.getObjectByName('turret'); this.mg = this.obj.getObjectByName('mg'); this.radar = this.obj.getObjectByName('radar'); this.pack = this.obj.getObjectByName('pack'); this.aimP = null;   /* (pack: a rocket launcher's tubes, raised at aimP: BATTLE.mlrs) */ this.aaUntil = 0; this.mgOff = 9; this.mgAimT = -9; this.mgTgt = null; this.mgCool = rand(1, 4); this.mgThink = rand(0, 1); this.mgReady = 0; this.mgUntil = 0; this.ph = Math.random() * TAU;   // (mg: the machine gun on the roof, raised at the aircraft while it fires up: AA in js/weather.js)
     this.path = null; this.s = 0; this.v = 0; this.yaw = 0; this.laneK = 1; this.lv = 0; this.vmax = this.spec.speed; this.col = null; this.troops = this.spec.troops ? randi(...this.spec.troops) : 0;   // (troops: the infantry it carries)
     this.hull = hullOf(id); this.obj.userData.veh = this; this.po = 0; this.pov = 0; this.tk = Math.random() * TRAFFIC.every; this.blk = null; this.blkT = 0; this.byp = null; this.ghosts = null;   // (po: aside of its track, m; blk: what is in its way)
     enlist(this, side, type, this.obj.position, this.spec.ah);
@@ -311,7 +311,9 @@ class Vehicle {
     this.obj.rotation.set(0, -this.yaw, pitch, 'YZX');
     if (this.dead) return;
     if (this.radar) this.radar.rotation.y += dt * 2.4;   // (a radar dish: always turning)
-    if (this.turret && T < this.aaUntil && this.mg && this.mg.userData.elev) this.turret.rotation.y = approachAngle(this.turret.rotation.y, this.yaw - Math.atan2(camera.position.z - _vc.z, camera.position.x - _vc.x), dt * 1.6);   // (the whole turret round at the aircraft, its guns only elevate)
+    if (this.pack) this.pack.rotation.z += clamp((this.aimP ? this.packUp || 0.5 : 0) - this.pack.rotation.z, -dt * 0.35, dt * 0.35);   // (a rocket launcher's tubes: raised to fire, lowered after)
+    if (this.turret && this.aimP) this.turret.rotation.y = approachAngle(this.turret.rotation.y, this.yaw - Math.atan2(this.aimP.z - _vc.z, this.aimP.x - _vc.x), dt * 0.7);   // (laid on a point: BATTLE.mlrs)
+    else if (this.turret && T < this.aaUntil && this.mg && this.mg.userData.elev) this.turret.rotation.y = approachAngle(this.turret.rotation.y, this.yaw - Math.atan2(camera.position.z - _vc.z, camera.position.x - _vc.x), dt * 1.6);   // (the whole turret round at the aircraft, its guns only elevate)
     else if (this.turret && this.tgt) this.turret.rotation.y = approachAngle(this.turret.rotation.y, this.yaw - Math.atan2(this.tgt.pos.z - _vc.z, this.tgt.pos.x - _vc.x), dt * 1.6 * (this.turK || 1));   // (onto its target)
     else if (this.turret && T < (this.tgtGoneT || -99) + TURRET_PICK.hold) { }   // (its target just gone: it holds there a while, not swung back and round again)
     else if (this.turret) this.turret.rotation.y = this.v > 1 ? this.turret.rotation.y * (1 - Math.min(1, dt)) : lerp(this.turret.rotation.y, Math.sin(T * 0.15 + this.ph) * 0.8, Math.min(1, dt));

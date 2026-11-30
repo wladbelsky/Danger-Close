@@ -934,6 +934,46 @@ test('the M-SHORAD fires Stingers on the beat at an enemy helicopter, which thro
   expect(r.more, 'one on the map at a time').toBe(0);
 });
 
+/* the BM-21 (a spec's `mlrs`): halts with the allies in its range, lays its pack on them, fires a ripple on the beat, a rocket a
+   sixteenth, the rockets coming down round the aim point; then on, and reloading; one on the map at a time */
+test('the Grad halts, lays its pack on the allies and fires a ripple on the beat, a rocket a sixteenth, landing round them', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11&weapons=g25&auto=0&transit=0' });
+  await wp.sim(8, { audio: true });
+  const r = await wp.run(() => {
+    CFG.fire = 0;   // (the gunship holds its fire: it would go for the Grad first)
+    const x = CAM_TGT.x, z = CAM_TGT.z, v = new Vehicle('grad', 'enemy');
+    v.path = new Path([{ x: x - 20, z, y: NaN, hw: 0 }, { x: x + 20, z, y: NaN, hw: 0 }]); v.s = 20; v.pose(0.05, true);
+    let a = null; for (let i = 0; i < 40 && !a; i++) { const ang = i * 0.7, d = 280, ax = x + Math.cos(ang) * d, az = z + Math.sin(ang) * d; if (walkable(ax, az, ax, az)) a = [ax, az]; }
+    const t = new Vehicle('abrams', 'ally'); t.path = new Path([{ x: a[0] - 10, z: a[1], y: NaN, hw: 0 }, { x: a[0] + 10, z: a[1], y: NaN, hw: 0 }]); t.s = 10; t.pose(0.05, true); t.hp = 1e6;
+    for (const o of UNITS) if (o.side === 'ally' && o !== t && Math.hypot(o.pos.x - v.pos.x, o.pos.z - v.pos.z) < 470) o.pos.y += 0;   // (others may be in reach too: the pick goes where they are thickest)
+    const land = [], times = [], spawn0 = BATTLE.rockets.push; let up = 0, aimOff = 9, laidAt = null, fireAt = null, kick = null;
+    BATTLE.rockets.push = function (m) { if (m.arc) times.push(T); return Array.prototype.push.call(this, m); };
+    let aim = null, more = -1; const sp0 = BATTLE.stat.splash;
+    const hit0 = hitFx; window.hitFx = function (x, y, z, s, air) { if (s === 1.5 && aim) land.push(Math.hypot(x - aim.x, z - aim.z)); return hit0.apply(this, arguments); };
+    const ripple0 = BATTLE.ripple; BATTLE.ripple = function (u) { fireAt = T; kick = /unitsOnBeat/.test(new Error().stack); return ripple0.call(this, u); };
+    for (let i = 0; i < 600; i++) {
+      __t.sim(0.05, { audio: true }); v.pose(0.05); t.pose(0.05);
+      if (v.ml && laidAt == null) { laidAt = T; aim = v.ml.p.clone(); const ids = []; for (let k = 0; k < 60; k++) ids.push(variantFor('enemy', 'car')); more = ids.filter(i => i === 'grad').length; }
+      if (v.ml) { up = Math.max(up, v.pack.rotation.z); const want = v.yaw - Math.atan2(v.ml.p.z - v.pos.z, v.ml.p.x - v.pos.x); aimOff = Math.min(aimOff, Math.abs(angleWrap(want - v.turret.rotation.y))); }
+      if (fireAt != null && !v.ml && T - fireAt > 8) break;
+    }
+    BATTLE.rockets.push = spawn0; window.hitFx = hit0; BATTLE.ripple = ripple0;
+    const gaps = times.slice(1).map((t, i) => t - times[i]);
+    return { laid: laidAt != null, fired: fireAt != null, lay: fireAt - laidAt, kick, n: times.length, gap: gaps.length ? Math.max(...gaps) : 0, up, aimOff, land: land.length, far: land.length ? Math.max(...land) : 0,
+      splash: BATTLE.stat.splash - sp0, alive: v.alive, after: { ml: !!v.ml, reload: v.mlrsT - T, down: v.pack.rotation.z }, more };
+  });
+  console.log('Grad ' + JSON.stringify(r));
+  expect(r.laid, 'laid on the allies').toBe(true); expect(r.fired, 'its ripple').toBe(true);
+  expect(r.lay, 'after laying its pack').toBeGreaterThanOrEqual(3.4);
+  expect(r.kick, 'on a beat').toBe(true);
+  expect(r.n).toBeGreaterThanOrEqual(20); expect(r.n).toBeLessThanOrEqual(30); expect(r.gap, 'a rocket a sixteenth').toBeLessThan(0.25);
+  expect(r.up, 'the pack raised').toBeGreaterThan(0.2); expect(r.aimOff, 'the pack turned on them').toBeLessThan(0.1);
+  expect(r.land, 'the rockets come down').toBe(r.n); expect(r.far, 'round the aim point').toBeLessThan(32);
+  expect(r.splash, 'the allies hurt').toBeGreaterThan(0);
+  expect(r.after.ml).toBe(false); expect(r.after.reload).toBeGreaterThan(45); expect(r.after.down, 'the pack lowered').toBeLessThan(0.05);
+  expect(r.more, 'one on the map at a time').toBe(0);
+});
+
 /* a tank's and an APC's machine guns at infantry (MG): bursts out of the roof gun (the Bradley's coaxial), the roof gun turned onto
    the soldier, few of them hitting */
 test('tanks and APCs fire their machine guns at infantry, loosely', async ({ wp }) => {
