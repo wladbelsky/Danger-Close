@@ -95,12 +95,21 @@ const CRATERS = {
       h.t = h.max = Math.max(h.t, crRand(...CRATER.life)); h.born = T; this.stat.merged++;
     } else {
       h = this.slots.find(o => !o.on) || this.list.reduce((a, b) => (a.t < b.t ? a : b));   // (no free slot: the one nearest its end makes way)
-      if (!h.on) this.list.push(h);
+      if (!h.on) this.list.push(h); else this.forget(h);   // (a live one moved: nobody goes on round it where it was)
       Object.assign(h, { on: true, R: R0, t: crRand(...CRATER.life), born: T, seed: crRand(0, 100), paved: ROAD_KINDS[rd.kind].dirt ? 0 : 1, ph: CRT_RNG() }); h.max = h.t; h.pos.set(p.x, 0, p.z);
       this.stat.made++;
     }
     h.pos.y = groundH(h.pos.x, h.pos.z); h.hull.l = h.hull.w = h.R + 0.3;   // (the bowl and its lip: what a wheel or a track can't take)
     this.lay(h); return h;
+  },
+  /* a slot taken over by a new crater elsewhere: out of the traffic's bypasses, its view of what is in its way, its given-up obstacles */
+  forget(h) {
+    for (const u of UNITS) {
+      if (!(u instanceof Vehicle)) continue;
+      if (u.byp && u.byp.o === h) u.byp = null;
+      if (u.blk && u.blk.o === h) { u.blk = null; u.tk = 0; }
+      if (u.ghosts) u.ghosts.delete(h);
+    }
   },
   /* its patch of the mesh draped on the ground: on the road's surface just over the asphalt, off it just over the ground */
   lay(h) {

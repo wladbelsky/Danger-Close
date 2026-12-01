@@ -1032,6 +1032,31 @@ test('an M88 comes for an allied wreck, tows it home on a cable along its trail,
   expect(r.gone, 'the wreck taken away at home').toBe(true); expect(r.m88gone, 'and the M88').toBe(true); expect(r.jobs).toBe(0); expect(r.cableAfter).toBe(false);
 });
 
+/* an allied vehicle with a lost track knocked out on the M88's cable: the job goes on for its wreck, and if the M88 is lost then, the
+   wreck is let go (it was left claimed for good: never sinking, never come for again) */
+test('a vehicle knocked out on the cable is towed on as a wreck, and let go if its M88 is lost', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11&transit=0' });
+  const r = await wp.run(() => {
+    const N = ROADNET, k = N.nearest(CAM_TGT.x, CAM_TGT.z, 300), x = N.X[k], z = N.Z[k];
+    const v = new Vehicle('abrams', 'ally'); v.path = new Path([{ x: x - 15, z, y: NaN, hw: 0 }, { x: x + 15, z, y: NaN, hw: 0 }]); v.s = 15; v.pose(0.05, true); v.stuck = true; v.vmax = 0;
+    let J = null; for (let i = 0; i < 8000 && !(J && J.state === 'tow' && T - J.until > 6); i++) { __t.sim(0.05); J = RECOVERY.jobs[0] || J; }
+    if (!J || J.state !== 'tow') return { towed: false };
+    v.die(); __t.sim(0.05);
+    const w = WRECKS.list.find(w => w.obj === v.obj), out = { towed: true, wreck: !!w, onW: J.t.w === w, u: J.t.u, claimed: !!w && w.tow === J && w.keep };
+    for (let i = 0; i < 40; i++) __t.sim(0.05);
+    out.still = RECOVERY.jobs.includes(J) && J.state === 'tow';
+    J.v.die(); __t.sim(0.05);
+    Object.assign(out, { lost: RECOVERY.stat.lost, jobs: RECOVERY.jobs.length, tow: w && w.tow, keep: w && w.keep });
+    return out;
+  });
+  console.log(JSON.stringify(r));
+  expect(r.towed, 'hooked on').toBe(true);
+  expect(r.wreck).toBe(true); expect(r.onW, 'the job is for the wreck now').toBe(true); expect(r.u).toBe(null); expect(r.claimed).toBe(true);
+  expect(r.still, 'towed on').toBe(true);
+  expect(r.lost).toBe(1); expect(r.jobs).toBe(0);
+  expect(r.tow, 'let go').toBe(null); expect(r.keep, 'it sinks after all').toBe(false);
+});
+
 /* a tank's and an APC's machine guns at infantry (MG): bursts out of the roof gun (the Bradley's coaxial), the roof gun turned onto
    the soldier, few of them hitting */
 test('tanks and APCs fire their machine guns at infantry, loosely', async ({ wp }) => {

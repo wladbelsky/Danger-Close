@@ -24,7 +24,7 @@ function initScript({ seed, we }) {
   };
   try { if (!sessionStorage.getItem('__t_boot')) { localStorage.clear(); sessionStorage.setItem('__t_boot', '1'); } } catch (e) { /* no storage */ }
   window.requestAnimationFrame = () => 0;                        // no frame loop: tests step the simulation themselves
-  if (we) window.wallpaperRegisterAudioListener = cb => { window.__audio = cb; };
+  if (we) window.wallpaperRegisterAudioListener = cb => { window.__audio = cb; window.__audioEarly = typeof MAP === 'undefined' || !MAP.genMs; };   // (registered before the map was built: at load)
 }
 
 class Wallpaper {

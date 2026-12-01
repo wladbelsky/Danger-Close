@@ -140,7 +140,6 @@ function finishInit() {
   ARMS.init();
   GUNSHIP.init();                      // a random district to start over
   ROADNET.build(); INF.build(); BATTLE.init(); LIVERY.warm(); ALLIES.init(); RECOVERY.init(); PEACE.init();   // the allies' garrisons at their outposts
-  initAudio();
   window.addEventListener('resize', resize);
   HUD.build();
   resize();
@@ -350,3 +349,7 @@ function step(dt) {
 }
 
 init();
+/* the audio listener at once, while the page loads (the scripts sit at the end of <body>), not after the map is built: Wallpaper
+   Engine may miss a listener registered seconds later (its docs: register it once, at the end of the body, not on load), and
+   then the wallpaper never gets a spectrum, so the enemy never comes. onAudio ignores the samples until the world is ready */
+initAudio();

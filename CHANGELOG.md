@@ -684,7 +684,20 @@ mechanism or the numbers it was measured at.
   vehicle's `vmax` (an M88 towing kept to `RECOV.tow`); a patrol drop still on its way in when a fight starts is called back
   (`PEACE.stat.called`: on its way, back on its round; on its way down, up again with the squad aboard). v=154.
 - The enemy base's yard under snow in winter: the shader lays over the dirt decal the ground's own colour at that place, worked out as the ground's shader does (js/terrain.js: `uA` / `uB`, forest and dry masks, the detail; without the yard under the base), so its edge does not show, and in thermal with the ground's albedo weight; bare in the wheel ruts (wider than the dirt shows, by how worn each track is), on the footpaths, where the vehicles stand (melted) and in the puddles; the earth in the tracks wet and darker (`PAD.snow.wet`); a mask of its own drawn with the ruts (`padMat`), `TERRAIN.uSnow` set by the season (a uniform). Ruts from the base's gate on to the nearest road, turning both ways along it (`baseLane`, `LANE`: two ribbons draped on the ground, the ruts drawn in the shader `'baselane'` from the ribbon's metres; wider with trodden snow round them in winter): one mesh per site made in `BATTLE.init` (hidden: compiled under the splash), shown while a base or its ruin stands there (`site.laneN`). v=155.
+- Sound in Wallpaper Engine for everybody: the audio listener was registered in `finishInit`, after the map had been built under the
+  splash (seconds after load, longer on a slow PC), and Wallpaper Engine can miss a listener registered that late (its docs: register
+  once, at the end of the body, not on load) — then no spectrum ever came, the fight never armed and no enemy appeared, allies only
+  (Workshop reports, 2026-12-01). `initAudio()` now runs as main.js loads, right after `init()`; `onAudio` still drops the samples
+  until `ready`. v=157.
+- Review fixes after the Workshop release: a vehicle knocked out on the M88's cable has its wreck taken over by the job
+  (`RECOVERY.toWreck`, on the way there and on the cable alike), so a lost M88 lets the wreck go (`release`): before, it stayed
+  claimed for good, never sinking, never come for again. A crater slot taken over by a new crater when all `CRATER.n` are in use is
+  forgotten by the traffic (`CRATERS.forget`: the vehicles' `byp`, `blk`, `ghosts`), not driven round where it was. The smoke cover
+  test (`SCREEN.covered`) is tried only where a cloud can be on the line to the aircraft (`SCREEN.reach`, `bound`: a circle round
+  the clouds and k × the height off the unit; on a 600 m square round eight clouds it turned away 99 % of the points, none covered).
+  Every Wallpaper Engine property an order of its own (`intensity` had `enemies`' 32; `w_gbu`/`w_cbu` and `autoarms`/`sens` shared
+  one too): renumbered 27–39, a check in tests/properties.spec.js. v=158.
 - The Shilka's bursts denser: a spec's `aa.rate` (rounds a second) lets a fast gun fire several rounds a step (js/weather.js, `AA.update`),
   each one moved on along its way by the time since it left, barrel by barrel; `aa.spread` the scatter round the aim (m). The Shilka:
   `n` 50–70 at 50 a second (was 14–20 at about 10), spread 4.5 (its scatter from a stream of its own, `AA_SPRAY`: `AA_RNG` draws as before, so no scenario shifts); a muzzle flash every sixth round. The others as they were (one a step at
-  most). Looks only: the AA does no damage. v=156.
+  most). Looks only: the AA does no damage. v=159.

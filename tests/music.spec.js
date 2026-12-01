@@ -2,6 +2,13 @@
 // second), quiet parts and drops and the AA on the beat
 const { test, expect } = require('./support/harness');
 
+test('the audio listener is registered as the page loads, before the map is built (WE can miss a late one)', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11' });
+  expect(await wp.run(() => typeof window.__audio === 'function' && window.__audioEarly)).toBe(true);
+  await wp.sim(20, { audio: true });
+  expect(await wp.run(() => AUD.combat)).toBe(true);
+});
+
 test('the units fire on the beats, mostly of their own band', async ({ wp }) => {
   await wp.boot({ query: '?hour=12&seed=11' });
   await wp.sim(90, { audio: true });
