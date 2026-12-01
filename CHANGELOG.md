@@ -665,3 +665,9 @@ mechanism or the numbers it was measured at.
   the rotor at 9) while the squad walks a loop, takes it back aboard at its doors and lifts off; IR strobes blink on the allies'
   soldiers and vehicles at night, seen only in night vision (a pool's gain 0 in the other modes). Its own random stream
   (`PC_RNG`, `pcOwn`): the fights' scenarios are unchanged; a convoy caught by a fight drives on through it and is taken away once out of sight (one lingering by the enemy's base site had its guns shot up). `?peace=0` without. tests/peace.spec.js. v=151.
+- **battle.js split into five files, no change in behaviour**: `js/battle.js` (state, life cycle, `update`, wrecks, hit effects), `js/battle-base.js`
+  (the enemy's base), `js/battle-arrivals.js` (the feed, waves, columns' ways, off the road), `js/battle-units.js` (units' fire, machine
+  guns, dismounting, cook-offs, rockets, BM-21, Stingers, RPGs), `js/battle-gunship.js` (the gunship's fire, splash, scatter, laser, railgun,
+  the camera in a fight, auto-switching). Each later file adds its methods with `Object.assign(BATTLE, {…})`; lines moved as they were.
+  Checked: every `BATTLE` method's source and every constant the same as before in the page. BATTLE had two `pace()`; the feed's was
+  already shadowed by the units' one and still is (load order). v=152.
