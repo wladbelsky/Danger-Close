@@ -60,6 +60,13 @@ const SCREEN = {
     }
     return false;
   },
+  /* can p's line up to the aircraft pass over any cloud at all: its points at the clouds' heights lie within k × the height off p
+     (k: how far it runs aside a metre up), so with the clouds' circle further off than that, none of them covers it */
+  bound: { x: 0, z: 0, R: 0, y0: 0, y1: 0 },
+  reach(p) {
+    const B = this.bound, cam = camera.position, k = Math.hypot(cam.x - p.x, cam.z - p.z) / Math.max(1, cam.y - p.y);
+    return Math.hypot(p.x - B.x, p.z - B.z) <= B.R + k * Math.max(Math.abs(B.y0 - p.y), Math.abs(B.y1 - p.y)) + 0.5;
+  },
   update(dt) {
     for (let i = this.queue.length - 1; i >= 0; i--) { const q = this.queue[i]; if (!q.u.alive || q.u.dead) this.queue.splice(i, 1); else if (T >= q.late) { this.queue.splice(i, 1); this.pop(q.u); } }   // (no beat in time: it fires anyway)
     for (let i = this.nades.length - 1; i >= 0; i--) {
@@ -73,8 +80,12 @@ const SCREEN = {
       const c = this.clouds[i]; if (T - c.t0 > c.life) { this.clouds.splice(i, 1); continue; }
       const f = Math.max(0, 1 - SMOKE.drag * dt); c.vx *= f; c.vz *= f; c.x += c.vx * dt; c.z += c.vz * dt; c.r = this.radius(c);
     }
-    const any = this.clouds.length > 0;
-    for (const u of UNITS) u.screened = any && u.kind !== 'heli' && u.kind !== 'struct' && this.covered(u.pos);
+    const C = this.clouds, B = this.bound;
+    if (C.length) {   // (a circle round every cloud and their heights: a unit whose line to the aircraft cannot reach it is not tested cloud by cloud)
+      let x = 0, z = 0; for (const c of C) { x += c.x; z += c.z; } B.x = x / C.length; B.z = z / C.length; B.R = 0; B.y0 = 1e9; B.y1 = -1e9;
+      for (const c of C) { B.R = Math.max(B.R, Math.hypot(c.x - B.x, c.z - B.z) + (c.r || 0)); B.y0 = Math.min(B.y0, c.y + SMOKE.look[0]); B.y1 = Math.max(B.y1, c.y + SMOKE.look[SMOKE.look.length - 1]); }
+    }
+    for (const u of UNITS) u.screened = C.length > 0 && u.kind !== 'heli' && u.kind !== 'struct' && this.reach(u.pos) && this.covered(u.pos);
   },
   /* (tests) everything gone at once */
   clear() { this.nades.length = this.clouds.length = this.queue.length = 0; for (const u of UNITS) u.screened = false; }

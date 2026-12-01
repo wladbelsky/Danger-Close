@@ -231,37 +231,37 @@ const WE_PROPERTIES = {
   "value": false
  },
  "w_cbu": {
-  "order": 26,
+  "order": 27,
   "text": "CBU-97 cluster bombs (sensor-fuzed)",
   "type": "bool",
   "value": false
  },
  "w_aim": {
-  "order": 27,
+  "order": 28,
   "text": "AIM-9X (helicopters only)",
   "type": "bool",
   "value": false
  },
  "w_las": {
-  "order": 28,
+  "order": 29,
   "text": "Laser (60 kW)",
   "type": "bool",
   "value": false
  },
  "w_rail": {
-  "order": 29,
+  "order": 30,
   "text": "Railgun",
   "type": "bool",
   "value": false
  },
  "autoarms": {
-  "order": 30,
+  "order": 31,
   "text": "Switch weapons automatically (a click holds one for 30 s)",
   "type": "bool",
   "value": true
  },
  "sens": {
-  "order": 30,
+  "order": 32,
   "text": "Audio sensitivity, %",
   "type": "slider",
   "value": 100,
@@ -269,7 +269,7 @@ const WE_PROPERTIES = {
   "max": 300
  },
  "fire": {
-  "order": 31,
+  "order": 33,
   "text": "How often the gunship fires on a beat, %",
   "type": "slider",
   "value": 100,
@@ -277,7 +277,7 @@ const WE_PROPERTIES = {
   "max": 100
  },
  "intensity": {
-  "order": 32,
+  "order": 34,
   "text": "Intensity",
   "type": "combo",
   "value": "normal",
@@ -297,7 +297,7 @@ const WE_PROPERTIES = {
   ]
  },
  "enemies": {
-  "order": 32,
+  "order": 35,
   "text": "Enemy forces, %",
   "type": "slider",
   "value": 100,
@@ -305,7 +305,7 @@ const WE_PROPERTIES = {
   "max": 200
  },
  "allies": {
-  "order": 33,
+  "order": 36,
   "text": "Allied reinforcements, %",
   "type": "slider",
   "value": 100,
@@ -313,19 +313,19 @@ const WE_PROPERTIES = {
   "max": 200
  },
  "aa": {
-  "order": 34,
+  "order": 37,
   "text": "Anti-aircraft fire and flares",
   "type": "bool",
   "value": true
  },
  "illum": {
-  "order": 35,
+  "order": 38,
   "text": "Illumination flares at night",
   "type": "bool",
   "value": true
  },
  "smoke": {
-  "order": 36,
+  "order": 39,
   "text": "Smoke screens from tanks and APCs",
   "type": "bool",
   "value": true

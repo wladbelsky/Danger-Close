@@ -689,3 +689,11 @@ mechanism or the numbers it was measured at.
   once, at the end of the body, not on load) — then no spectrum ever came, the fight never armed and no enemy appeared, allies only
   (Workshop reports, 2026-12-01). `initAudio()` now runs as main.js loads, right after `init()`; `onAudio` still drops the samples
   until `ready`. v=157.
+- Review fixes after the Workshop release: a vehicle knocked out on the M88's cable has its wreck taken over by the job
+  (`RECOVERY.toWreck`, on the way there and on the cable alike), so a lost M88 lets the wreck go (`release`): before, it stayed
+  claimed for good, never sinking, never come for again. A crater slot taken over by a new crater when all `CRATER.n` are in use is
+  forgotten by the traffic (`CRATERS.forget`: the vehicles' `byp`, `blk`, `ghosts`), not driven round where it was. The smoke cover
+  test (`SCREEN.covered`) is tried only where a cloud can be on the line to the aircraft (`SCREEN.reach`, `bound`: a circle round
+  the clouds and k × the height off the unit; on a 600 m square round eight clouds it turned away 99 % of the points, none covered).
+  Every Wallpaper Engine property an order of its own (`intensity` had `enemies`' 32; `w_gbu`/`w_cbu` and `autoarms`/`sens` shared
+  one too): renumbered 27–39, a check in tests/properties.spec.js. v=158.

@@ -6,11 +6,12 @@ test('project.json and js/properties.js agree; every property is handled by the 
   const r = await wp.run(async () => {
     const pj = await (await fetch('project.json')).json(), src = window.wallpaperPropertyListener.applyUserProperties.toString();
     const keys = Object.keys(pj.general.properties).filter(k => k !== 'schemecolor');
-    return { same: JSON.stringify(pj.general.properties) === JSON.stringify(WE_PROPERTIES), file: pj.file, audio: pj.general.supportsaudioprocessing, preview: pj.preview,
+    const P = pj.general.properties, dup = Object.keys(P).filter(k => Object.keys(P).some(j => j !== k && P[j].order === P[k].order));   // (two at one order: Wallpaper Engine shows them in either order)
+    return { same: JSON.stringify(pj.general.properties) === JSON.stringify(WE_PROPERTIES), file: pj.file, audio: pj.general.supportsaudioprocessing, preview: pj.preview, dup,
       unhandled: keys.filter(k => !src.includes(`'${k}'`) && !(k.startsWith('w_') && WEAPON[k.slice(2)] && src.includes("'w_' + w.id"))) };
   });
   expect(r.same, 'run tools/gen_properties.py').toBe(true); expect(r.file).toBe('index.html'); expect(r.audio).toBe(true); expect(r.preview).toBe('preview.gif');
-  expect(r.unhandled).toEqual([]);
+  expect(r.unhandled).toEqual([]); expect(r.dup, 'every property an order of its own').toEqual([]);
 });
 
 test('properties apply at once: weapons, callsign, vision, quality, allies; the URL wins; the same seed does not reload', async ({ wp }) => {

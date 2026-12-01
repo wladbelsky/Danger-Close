@@ -63,3 +63,22 @@ for (const seed of [11, 3]) test(`a column drives round a crater in its road in 
   expect(r.wet, 'samples in a building or water').toBe(0);
   expect(r.past, 'all three got past').toBe(3);
 });
+
+/* all the slots taken: a new crater takes the one nearest its end and moves it; a vehicle going round that one forgets it */
+test('a crater slot taken over by a new one is forgotten by the traffic going round it', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11&transit=0' });
+  const r = await wp.run(() => {
+    const N = ROADNET; let made = 0, k = 60;
+    for (; k < N.n && CRATERS.list.length < CRATER.n; k += 9) { let b = false; N.near(N.X[k], N.Z[k], 30, j => { if (N.BR[j]) b = true; }); if (!b && !waterAt(N.X[k], N.Z[k]) && CRATERS.spawn(new V3(N.X[k], 0, N.Z[k]), 3)) made++; }
+    if (CRATERS.list.length < CRATER.n) return { full: false };
+    const h = CRATERS.list[3]; h.t = 1; const at = h.pos.clone();
+    const v = new Vehicle('abrams', 'ally'); v.byp = { o: h, po: 3, d: 1, S: 8 }; v.blk = { o: h }; v.ghosts = new Set([h]);
+    let p = null; for (; k < N.n && !p; k += 9) { let b = false; N.near(N.X[k], N.Z[k], 30, j => { if (N.BR[j]) b = true; }); const q = new V3(N.X[k], 0, N.Z[k]); if (!b && !waterAt(q.x, q.z) && CRATERS.list.every(o => Math.hypot(o.pos.x - q.x, o.pos.z - q.z) > 20)) p = q; }
+    const n = CRATERS.spawn(p, 3), out = { full: true, same: n === h, moved: Math.hypot(h.pos.x - at.x, h.pos.z - at.z), byp: v.byp, blk: v.blk, ghost: v.ghosts.has(h), count: CRATERS.list.length };
+    v.remove(); return out;
+  });
+  console.log(JSON.stringify(r));
+  expect(r.full, 'every slot taken').toBe(true);
+  expect(r.same, 'the one nearest its end makes way').toBe(true); expect(r.moved).toBeGreaterThan(20); expect(r.count).toBe(24);
+  expect(r.byp, 'no longer going round it').toBe(null); expect(r.blk).toBe(null); expect(r.ghost).toBe(false);
+});

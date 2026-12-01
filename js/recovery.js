@@ -60,7 +60,7 @@ const RECOVERY = {
     if (J.state === 'back') { J.col.update(dt, true); if (J.col.done && !ALLIES.seen(J.P.o)) { J.v.remove(); return false; } return true; }
     if (J.state === 'go') {
       J.col.update(dt, true);
-      if (t.u && (!t.u.alive || t.u.dead)) { const w = WRECKS.list.find(w => w.obj === t.u.obj); if (w) { t.u.towed = null; t.u = null; t.w = w; w.tow = J; w.keep = true; } }   // (knocked out on the way there: its wreck)
+      this.toWreck(J);   // (knocked out on the way there: its wreck)
       if (J.col.done) { J.state = 'hook'; J.until = T + RECOV.hook; }
     } else if (J.state === 'hook') {
       J.col.update(dt, false);
@@ -74,7 +74,7 @@ const RECOVERY = {
       }
     } else {
       J.col.update(dt, true);
-      if (t.u && (!t.u.alive || t.u.dead)) { const w = WRECKS.list.find(w => w.obj === t.u.obj); if (w) { w.tow = J; w.keep = true; } }   // (knocked out on the cable: it is towed on, a wreck)
+      this.toWreck(J);   // (knocked out on the cable: it is towed on, a wreck)
       const L = J.trail[J.trail.length - 1]; if (Math.hypot(v.pos.x - L[0], v.pos.z - L[1]) > 0.8) { J.D += Math.hypot(v.pos.x - L[0], v.pos.z - L[1]); J.trail.push([v.pos.x, v.pos.z, J.D]); }
       J.gap = Math.max(J.want, J.gap - dt); this.drag(J, dt);
       if (J.col.done && !ALLIES.seen(J.P.o)) { this.home(J); this.stat.home++; return false; }
@@ -90,6 +90,13 @@ const RECOVERY = {
     const o = J.t.obj, c = Math.cos(J.yaw), s = Math.sin(J.yaw), f = groundH(x + c * 2.5, z + s * 2.5), bk = groundH(x - c * 2.5, z - s * 2.5);
     o.position.set(x, groundH(x, z), z); o.rotation.set(0, -J.yaw, Math.atan2(f - bk, 5), 'YZX');
     if (J.t.u) J.t.u.yaw = J.yaw;
+  },
+  /* what it came for knocked out (on the way there or on the cable): the job goes on for its wreck, claimed as one, so that a lost
+     M88 lets it go (release); left claimed, it never sank and was never come for again */
+  toWreck(J) {
+    const t = J.t; if (!t.u || (t.u.alive && !t.u.dead)) return;
+    const w = WRECKS.list.find(w => w.obj === t.u.obj); if (!w) return;
+    t.u.towed = null; t.u = null; t.w = w; w.tow = J; w.keep = true;
   },
   /* its M88 lost: what it came for is left where it is (a wreck sinks after all) */
   release(J) {

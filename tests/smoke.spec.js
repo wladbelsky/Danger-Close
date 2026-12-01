@@ -52,3 +52,23 @@ test('the smoke property turns the screens off', async ({ wp }) => {
   expect(r.cfg).toBe(false); expect(r.q).toBe(0); expect(r.nades).toBe(0); expect(r.clouds).toBe(0);
   expect(r.on, 'the URL wins over the property').toBe(0);
 });
+
+/* the quick check before the clouds are tried one by one (SCREEN.reach) never turns away a point a cloud covers, and turns away the far ones */
+test('the smoke cover check skips only points no cloud can cover', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11&transit=0&mode=tv' });
+  await wp.sim(1);
+  const r = await wp.run(() => {
+    const x = CAM_TGT.x + 20, z = CAM_TGT.z, v = new Vehicle('t90', 'enemy'); v.obj.position.set(x, groundH(x, z), z); v.spec = Object.assign({}, v.spec, { smoke: 1 });
+    SCREEN.pop(v); __t.sim(3);
+    let covered = 0, missed = 0, skipped = 0, n = 0; const p = new V3();
+    for (let i = -60; i <= 60; i++) for (let j = -60; j <= 60; j++) {
+      p.set(x + i * 5, 0, z + j * 5); p.y = groundH(p.x, p.z) + (i + j) % 3; n++;
+      const c = SCREEN.covered(p), q = SCREEN.reach(p); if (c) covered++; if (c && !q) missed++; if (!q) skipped++;
+    }
+    const out = { clouds: SCREEN.clouds.length, covered, missed, skipped, n, screened: v.screened }; v.remove(); return out;
+  });
+  console.log(JSON.stringify(r));
+  expect(r.clouds).toBeGreaterThan(0); expect(r.covered, 'some points under the clouds').toBeGreaterThan(20);
+  expect(r.missed, 'none of them turned away').toBe(0); expect(r.skipped / r.n, 'most of the map turned away at once').toBeGreaterThan(0.8);
+  expect(r.screened).toBe(true);
+});
