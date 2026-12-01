@@ -84,6 +84,7 @@ const UNIT_VARIANTS = {
   matv:      { side: 'ally',  kind: 'car',  build: buildMATV, w: 0.8, hp: 5, speed: 10, ah: 1.6, trackH: 2.3, troops: [3, 4], lamp: [3.1, 0.85, 1.3], fire: { mh: 3.0 } },
   hemtt:     { side: 'ally',  kind: 'car',  build: buildHEMTT, w: 0.5, hp: 4, speed: 9, ah: 1.6, trackH: 2.6, coast: 3, lamp: [5.1, 0.95, 1.5], fire: { mh: 3.2 } },   // (a gun truck: the .50 over its cab)
   m88:       { side: 'ally',  kind: 'tank', build: buildM88, w: 0, fire: null, lamp: [4.0, 1.2, 1.4] },   // the recovery vehicle (js/recovery.js): never drawn for a column, only its machine gun
+  fueler:    { side: 'ally',  kind: 'car',  build: buildHEMTTFuel, w: 0, hp: 4, speed: 9, ah: 1.6, trackH: 2.6, coast: 3, troops: null, fire: null, lamp: [5.1, 0.95, 1.5], cook: { n: 2, p: 1 } },   // the HEMTT fueler (js/peace.js): the pads and the supply convoys, never drawn for a column
   mshorad:   { side: 'ally',  kind: 'apc',  build: buildMSHORAD, w: 0.4, max: 1, hp: 6, speed: 11, troops: null, lamp: [3.4, 0.9, 1.2], air: 20,   // air defence: its 30 mm and Stingers at the enemy's helicopters
                fire: { range: 260, n: 3, dmg: 1.2 }, vs: { heli: 1.8 }, sam: { range: 900, reload: [18, 28], dmg: 4.5, acc: 0.6, v: 230 } },
   ah64:      { side: 'ally',  kind: 'heli', build: buildAH64 },

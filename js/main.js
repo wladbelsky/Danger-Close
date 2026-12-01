@@ -139,7 +139,7 @@ function finishInit() {
   if (QS.has('az')) camAz = parseFloat(QS.get('az')) * DEG;
   ARMS.init();
   GUNSHIP.init();                      // a random district to start over
-  ROADNET.build(); INF.build(); BATTLE.init(); LIVERY.warm(); ALLIES.init(); RECOVERY.init();   // the allies' garrisons at their outposts
+  ROADNET.build(); INF.build(); BATTLE.init(); LIVERY.warm(); ALLIES.init(); RECOVERY.init(); PEACE.init();   // the allies' garrisons at their outposts
   initAudio();
   window.addEventListener('resize', resize);
   HUD.build();
@@ -327,14 +327,14 @@ function renderFrame() { frameFx(); INF.update(); if (CFG.shadows) fitShadow(); 
 function frameFx() {
   for (const f of FX_FLUSH || (FX_FLUSH = [FX.flash, FX.fire, FX.smoke, FX.screen, FX.dust, FX.puff, FX.flare, WEATHER.fx])) f.flush(camera);   // (the sprite pools)
   for (const f of GUNS_FLUSH || (GUNS_FLUSH = [GUNS.flash, GUNS.plasma, GUNS.gas])) f.flush(GUNS.cam);   // (the guns' own: their scene, their lens)
-  FX.tracers.flush(); WEATHER.drops.flush(); DAMAGED.flush(); FX.bodies.flush(); FX.plumes.flush(); LAMPS.build();
+  FX.tracers.flush(); WEATHER.drops.flush(); DAMAGED.flush(); FX.bodies.flush(); FX.plumes.flush(); LAMPS.build(); PEACE.build();
 }
 let FX_FLUSH = null, GUNS_FLUSH = null;
 const TIME_SCALE = Math.max(1, Math.round(parseFloat(QS.get('ts') || '1')));
 function step(dt) {
   T += dt; FX.bodies.begin(); FX.plumes.begin();
   ALLIES.update(dt);
-  BATTLE.update(dt); SCREEN.update(dt); DAMAGED.update(dt); RECOVERY.update(dt); INSERT.update(dt);
+  BATTLE.update(dt); SCREEN.update(dt); DAMAGED.update(dt); RECOVERY.update(dt); INSERT.update(dt); PEACE.update(dt);
   GUNSHIP.update(dt);
   ARMS.update(dt);
   FX.tracers.update(dt);
