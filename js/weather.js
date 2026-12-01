@@ -81,6 +81,7 @@ const _wcol = new THREE.Color();
    by the flares the aircraft drops (bright, falling away below it). Its own random stream (AA_RNG): a new source shifts no other draw.  */
 const AA_SRC = { r: 350, manpads: 0.12, prio: 0.4, hot: 6 };   // reach round the sensor's point, m; the share of the enemy's soldiers with a launcher; the gunship's pick: an air defence unit's distance × prio, × prio again for `hot` s after it fired up
 const AA_RNG = mulberry32(self.__uuidRandom ? 3 : (Date.now() ^ 0x5bd1e995) >>> 0);
+const AA_SPRAY = mulberry32(self.__uuidRandom ? 5 : (Date.now() ^ 0x2f6b1c3d) >>> 0);   // (the scatter of a fast gun's rounds: a stream of its own, so many rounds shift nothing else)
 const aar = (a, b) => a + AA_RNG() * (b - a), aai = (a, b) => Math.floor(aar(a, b + 1));
 const AA = {
   nextGun: 0, nextSam: 0, bursts: [], sams: [], flares: [], shots: 0, launched: 0, gunDue: 0, samDue: 0, nextFlare: 0, onBeatN: 0, late: 0, none: 0,
@@ -121,8 +122,8 @@ const AA = {
         this.basis(); _wp.set(b.u.pos.x, b.u.pos.y + 2.2, b.u.pos.z);
         if (b.u.mg) b.u.mgMuzzle(_wp, b.n);   // (a vehicle's: from its guns' muzzles, barrel by barrel)
         else if (b.u.type === 'aa') { const k = 2.2 / (Math.hypot(camera.position.x - _wp.x, camera.position.z - _wp.z) || 1); _wp.x += (camera.position.x - _wp.x) * k; _wp.z += (camera.position.z - _wp.z) * k; _wp.y += 1; }   // (from the muzzles)
-        const sp = b.u.spec.aa && b.u.spec.aa.spread || 3;
-        _wq.copy(camera.position).addScaledVector(_wr, b.ox + aar(-sp, sp)).addScaledVector(_wu, b.oy + aar(-sp, sp)).sub(_wp); const d = _wq.length();
+        const sp = b.u.spec.aa && b.u.spec.aa.spread || 3, jx = R ? (AA_SPRAY() * 2 - 1) * sp : aar(-sp, sp), jy = R ? (AA_SPRAY() * 2 - 1) * sp : aar(-sp, sp);
+        _wq.copy(camera.position).addScaledVector(_wr, b.ox + jx).addScaledVector(_wu, b.oy + jy).sub(_wp); const d = _wq.length();
         const it = FX.tracers.spawn(_wp, _wq.multiplyScalar(430 / d), { life: d / 430, len: 7, w: 0.34, color: b.col }), ad = R ? Math.min(-b.tick, dt) : 0;
         if (ad > 0) { it.p.addScaledVector(it.v, ad); it.life -= ad; }   // (fired between the steps: already on its way)
         if (b.n % (R > 30 ? 6 : 3) === 0) FX.flash.spawn(_wp, b.u.mg ? { s0: 1.1, s1: 2.2, life: 0.06 } : { s0: 2, s1: 4, life: 0.08 });
