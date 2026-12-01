@@ -677,3 +677,9 @@ mechanism or the numbers it was measured at.
   sensor's point drifts between two feeds, and one hovering at the limit was missed three looks running. v=153.
 - A transport on its way in to a landing zone looks again once a second: one of the other side within `INSERT_CFG.clear` (55 m) of
   the spot, it picks another (`INSERT.stat.moved`) or gives up. It had landed 30 m from an ally that walked up while it flew in. v=153.
+- Review fixes over the whole project: a vehicle with no gun and no troops left (the Ural) drops its target, and `Column.engaged`
+  counts only a live one (a column of Urals stood for good after unloading); an enemy that lost a track is left by its crew
+  `ABANDON` s after the stand-down (no unit, no box: the quiet can start; the hull goes once out of sight; `BATTLE.stat.abandoned`);
+  the M88's job switched to the wreck of what it was going for keeps that wreck from sinking (`w.keep`); a hit no longer raises a
+  vehicle's `vmax` (an M88 towing kept to `RECOV.tow`); a patrol drop still on its way in when a fight starts is called back
+  (`PEACE.stat.called`: on its way, back on its round; on its way down, up again with the squad aboard). v=154.

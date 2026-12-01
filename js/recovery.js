@@ -60,7 +60,7 @@ const RECOVERY = {
     if (J.state === 'back') { J.col.update(dt, true); if (J.col.done && !ALLIES.seen(J.P.o)) { J.v.remove(); return false; } return true; }
     if (J.state === 'go') {
       J.col.update(dt, true);
-      if (t.u && (!t.u.alive || t.u.dead)) { const w = WRECKS.list.find(w => w.obj === t.u.obj); if (w) { t.u.towed = null; t.u = null; t.w = w; w.tow = J; } }   // (knocked out on the way there: its wreck)
+      if (t.u && (!t.u.alive || t.u.dead)) { const w = WRECKS.list.find(w => w.obj === t.u.obj); if (w) { t.u.towed = null; t.u = null; t.w = w; w.tow = J; w.keep = true; } }   // (knocked out on the way there: its wreck)
       if (J.col.done) { J.state = 'hook'; J.until = T + RECOV.hook; }
     } else if (J.state === 'hook') {
       J.col.update(dt, false);

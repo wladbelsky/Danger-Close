@@ -47,3 +47,33 @@ test('a helicopter hit trails smoke; at the second stage black and on fire', asy
   expect(r.s1, 'smoke').toBeGreaterThanOrEqual(r.s0 + 2); expect(r.f1, 'no fire yet').toBe(0); expect(r.f2, 'on fire').toBeGreaterThan(0);
   expect(r.st).toBe(2); expect(r.marks, 'no soot on a helicopter').toBe(0);
 });
+
+test('an enemy that lost a track is left by its crew after the stand-down: no unit, no box, the quiet can start', async ({ wp }) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: '?hour=12&seed=11&transit=0' });
+  await wp.sim(6, { audio: true });
+  const r = await wp.run(() => {
+    let v = null;
+    for (let i = 0; i < 2000 && !v; i++) { __t.sim(0.05, { audio: true }); for (const E of BATTLE.cols) if (!E.ally) for (const u of E.col.u) if (u.alive && u.spec.stuck && VIEW.onScreen(u.pos, -0.4)) v = u; }
+    if (!v) return null;
+    v.spec = Object.assign({}, v.spec, { hp: v.spec.hp * 1e3, stuck: 1 }); v.hp = v.spec.hp; DAMAGE.stuck = 1; GUNSHIP.track(v.pos);
+    hurt(v, v.spec.hp * 0.65); const stuck = !!v.stuck;
+    for (let i = 0; i < 260; i++) __t.sim(0.05);   // (silence: the hold, the stand-down, ABANDON s on)
+    return { stuck, down: !AUD.combat, inUnits: UNITS.includes(v), tracked: TRACKS.some(t => t.obj === v.obj), abandoned: BATTLE.stat.abandoned, shown: !!v.obj.parent };
+  });
+  console.log(JSON.stringify(r));
+  expect(r, 'an enemy vehicle near the frame').toBeTruthy();
+  expect(r.stuck).toBe(true); expect(r.down).toBe(true);
+  if (r.shown) expect(r.abandoned, 'left while still in sight').toBeGreaterThanOrEqual(1);
+  expect(r.inUnits, 'no unit any more').toBe(false); expect(r.tracked, 'no HUD box').toBe(false);
+});
+
+test('a column counts as engaged only with a live target', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11&transit=0' });
+  const r = await wp.run(() => {
+    const a = new Vehicle(UNIT_LIST.enemy.apc[0], 'enemy'), b = new Vehicle(UNIT_LIST.ally.apc[0], 'ally'), c = new Column([a]);
+    a.pos.set(0, 0, 0); b.pos.set(20, 0, 0); b.alive = true; a.tgt = b; const live = c.engaged; b.alive = false; const dead = c.engaged;
+    a.remove(); b.remove(); return { live, dead };
+  });
+  expect(r.live).toBe(true); expect(r.dead).toBe(false);
+});
