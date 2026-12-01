@@ -5,8 +5,8 @@
    the thermal sensor (a vehicle's warm spot where it stood, the generator's exhaust, heat leaking round the tents, cold puddles).
    Its heat follows the ground's (TERRAIN.uHeat) so it is no darker than the grass round it. In winter (TERRAIN.uSnow) snow lies over
    it in the shader, the ground's own snow colour (TERRAIN.u.uA), patchy, but not in the ruts, on the footpaths, where the vehicles
-   stand or in the puddles: a mask of its own (r bare ground, g the snow's grain), trodden in by how worn each track is (PAD.snow) */
-const PAD = { w: 64, d: 54, core: [29, 24], fray: 3, px: 16, hpx: 4, heatK: 0.55, spx: 8, snow: { heat: 0.03, wet: 0.18 } };
+   stand or in the puddles: a mask of its own (r bare ground), trodden in by how worn each track is (PAD.snow) */
+const PAD = { w: 64, d: 54, core: [29, 24], fray: 3, px: 16, hpx: 4, heatK: 0.55, spx: 8, snow: { wet: 0.18 } };
 let PAD_MAT = null;
 function padMat() {
   if (PAD_MAT) return PAD_MAT;
@@ -63,17 +63,78 @@ function padMat() {
   const m = PAD_MAT = sensorMat(new THREE.MeshPhongMaterial({ map: tex, transparent: true, depthWrite: false, shininess: 0, specular: 0, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -6 }));
   m.userData.shared = true;
   m.userData.extend = sh => {
-    Object.assign(sh.uniforms, { uMatHeat: TERRAIN.uHeat, tPadHeat: { value: htx }, tPadSnow: { value: stx }, uPadSnow: TERRAIN.uSnow, uSnowCol: TERRAIN.u.uA });
-    sh.fragmentShader = 'uniform sampler2D tPadHeat, tPadSnow; uniform float uPadSnow; uniform vec3 uSnowCol;\n' + sh.fragmentShader
+    const U = TERRAIN.u; Object.assign(sh.uniforms, { uMatHeat: TERRAIN.uHeat, tPadHeat: { value: htx }, tPadSnow: { value: stx }, uPadSnow: TERRAIN.uSnow, tMask: U.tMask, tDet: U.tDet, uA: U.uA, uB: U.uB, uFld: U.uFld, uFrs: U.uFrs });
+    sh.vertexShader = 'varying vec2 vPadW;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vPadW = (modelMatrix * vec4(position, 1.0)).xz;\n#include <begin_vertex>');
+    /* the snow: the ground's own colour at this place in the world, worked out as the ground's shader does (js/terrain.js, without
+       the yard under the base), so the yard's edge does not show; in thermal it takes the ground's albedo weight too */
+    sh.fragmentShader = 'uniform sampler2D tPadHeat, tPadSnow, tMask, tDet; uniform float uPadSnow; uniform vec3 uA, uB, uFld, uFrs; varying vec2 vPadW;\n' + sh.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
-      vec2 padSm = texture2D(tPadSnow, vMapUv).rg; float padCov = uPadSnow * (1.0 - smoothstep(0.3, 0.7, padSm.r));
+      float padCov = uPadSnow * (1.0 - smoothstep(0.3, 0.7, texture2D(tPadSnow, vMapUv).r));
       diffuseColor.rgb *= 1.0 - ${PAD.snow.wet.toFixed(2)} * uPadSnow * (1.0 - padCov);   // (wet, churned earth in the tracks)
-      diffuseColor.rgb = mix(diffuseColor.rgb, uSnowCol * (0.9 + 0.2 * padSm.g), padCov);`)
-      .replace('uMatHeat + vHeat * uBaked', `uMatHeat + vHeat * uBaked + (texture2D(tPadHeat, vMapUv).r - 0.5) * ${PAD.heatK.toFixed(2)} + padCov * ${PAD.snow.heat.toFixed(2)}`);
+      if (padCov > 0.0) {
+        vec4 mk = texture2D(tMask, (vPadW + ${MAP_HALF.toFixed(1)}) / ${(MAP_N * MAP_CELL).toFixed(1)} * ${(MAP_N / MAP_V).toFixed(6)} + ${(0.5 / MAP_V).toFixed(6)});
+        vec4 d0 = texture2D(tDet, vPadW / 41.0), d1 = texture2D(tDet, vPadW / 133.0), d2 = texture2D(tDet, vPadW / 23.0);
+        vec3 sg = mix(uA, uB, smoothstep(0.34, 0.66, d1.g)); sg = mix(sg, uFld, mk.r * 0.75); sg = mix(sg, uFrs, mk.g);
+        sg *= pow(0.74 + d0.r * 0.34 + d2.b * 0.18 + (d1.r - 0.5) * 0.14, 2.2);
+        diffuseColor.rgb = mix(diffuseColor.rgb, sg, padCov);
+      }`)
+      .replace('(alb - 0.35) * uAlbK', '(alb - 0.35) * mix(uAlbK, 1.0, padCov)')
+      .replace('uMatHeat + vHeat * uBaked', `uMatHeat + vHeat * uBaked + (texture2D(tPadHeat, vMapUv).r - 0.5) * ${PAD.heatK.toFixed(2)}`);
   };
   m.customProgramCacheKey = () => 'basepad';
   return m;
 }
+
+/* the ruts on to the road: from the yard's gate (where its own ruts leave it) across the strip to the nearest road and along it both
+   ways (a vehicle turns left or right there): two ribbons draped on the ground, one mesh per site made at the start (BATTLE.init:
+   hidden, so its program is compiled under the splash), shown while a base or its ruin stands there (site.laneN). The ruts are drawn
+   in the shader from the ribbon's metres (aLn: across, along); in winter wider, the snow trodden round them (TERRAIN.uSnow) */
+const LANE = { seg: 28, w: 5, bend: 7, turn: 18, into: 6, fadeIn: 5, fadeOut: 10 };
+let LANE_MAT = null;
+function laneMat() {
+  if (LANE_MAT) return LANE_MAT;
+  const m = LANE_MAT = sensorMat(new THREE.MeshPhongMaterial({ transparent: true, depthWrite: false, shininess: 0, specular: 0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -14 }));
+  m.userData.shared = true;
+  m.userData.extend = sh => {
+    Object.assign(sh.uniforms, { uMatHeat: TERRAIN.uHeat, uLaneSnow: TERRAIN.uSnow });
+    sh.vertexShader = 'attribute vec3 aLn; varying vec3 vLn;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vLn = aLn;\n#include <begin_vertex>');
+    sh.fragmentShader = 'uniform float uLaneSnow; varying vec3 vLn;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float lu = vLn.x, lv = vLn.y, hw = 0.3 + 0.32 * uLaneSnow, r = 0.0;
+      for (int i = 0; i < 2; i++) { float sd = float(i) * 2.0 - 1.0;
+        r = max(r, 1.0 - smoothstep(hw * 0.45, hw, abs(lu - sd * 1.3 - 0.12 * sin(lv * 0.23))));
+        r = max(r, 0.55 * (1.0 - smoothstep(hw * 0.35, hw * 0.8, abs(lu - 0.35 - sd * 0.95 - 0.18 * sin(lv * 0.13 + 1.3))))); }
+      float n = 0.75 + 0.25 * sin(lv * 1.7 + lu * 3.1) * sin(lv * 0.61 + 2.0);
+      diffuseColor = vec4(mix(vec3(0.034, 0.027, 0.017), vec3(0.062, 0.05, 0.036), 0.6 * uLaneSnow), r * n * vLn.z * 0.75);`);
+  };
+  m.customProgramCacheKey = () => 'baselane';
+  return m;
+}
+function baseLane(site) {
+  if (site.lane) return site.lane;
+  let R = null, d = 60, rd = null;   // the nearest road to the gate, and its way there
+  for (const r of LAYOUT.roads) for (let i = 0; i < r.pts.length; i++) { const p = r.pts[i], e = Math.hypot(p[0] - site.gate[0], p[1] - site.gate[1]); if (e < d) { d = e; R = p; const a = r.pts[Math.max(0, i - 2)], b = r.pts[Math.min(r.pts.length - 1, i + 2)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; rd = [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; } }
+  if (!R) return null;
+  const P0 = site.at(0, -(OP_D / 2 - LANE.into)), gx = P0[0] - R[0], gz = P0[1] - R[1], gl = Math.hypot(gx, gz) || 1, E = [R[0] + gx / gl * LANE.bend, R[1] + gz / gl * LANE.bend];
+  const N = LANE.seg, pos = [], ln = [], idx = [];
+  for (const sd of [-1, 1]) {   // straight from the yard to a little short of the road, then a turn on to it (E, R, P2)
+    const P2 = [R[0] + rd[0] * sd * LANE.turn, R[1] + rd[1] * sd * LANE.turn], pts = [], n1 = N >> 1;
+    for (let k = 0; k <= n1; k++) { const t = k / n1; pts.push([P0[0] + (E[0] - P0[0]) * t, P0[1] + (E[1] - P0[1]) * t]); }
+    for (let k = 1; k <= N - n1; k++) { const t = k / (N - n1), a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t; pts.push([a * E[0] + b * R[0] + c * P2[0], a * E[1] + b * R[1] + c * P2[1]]); }
+    let len = 0; const acc = pts.map((p, k) => (len += k ? Math.hypot(p[0] - pts[k - 1][0], p[1] - pts[k - 1][1]) : 0));
+    const base = pos.length / 3;
+    pts.forEach((p, k) => {
+      const q = pts[Math.min(N, k + 1)], o = pts[Math.max(0, k - 1)], dx = q[0] - o[0], dz = q[1] - o[1], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
+      const f = Math.min(1, acc[k] / LANE.fadeIn, (len - acc[k]) / LANE.fadeOut);
+      for (const s of [-1, 1]) { const x = p[0] + nx * s * LANE.w / 2, z = p[1] + nz * s * LANE.w / 2; pos.push(x, groundH(x, z) + 0.1, z); ln.push(s * LANE.w / 2, acc[k], Math.max(0, f)); }
+      if (k < N) { const i = base + k * 2; idx.push(i, i + 2, i + 1, i + 1, i + 2, i + 3); }
+    });
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aLn', new THREE.Float32BufferAttribute(ln, 3)); geo.setIndex(idx);
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => i % 3 === 1 ? 1 : 0), 3));
+  const m = site.lane = new THREE.Mesh(geo, laneMat()); m.receiveShadow = true; m.renderOrder = 3; m.visible = false; site.laneN = 0; scene.add(m);
+  return m;
+}
+const laneShow = (site, k) => { if (!site.lane) return; site.laneN = Math.max(0, site.laneN + k); site.lane.visible = site.laneN > 0; };
 
 /* ---- the enemies' base: structures on a site (local metres: +x along the road, z away from it), each a target ---- */
 const BASE_MODELS = {
@@ -130,7 +191,7 @@ Object.assign(BATTLE, {
       };
       TRACKS.push({ obj: mark, side: 'enemy', inf: false, h: 2 }); B.parts.push(s);
     }
-    scene.add(root); this.seen('in', _bp.set(site.x, site.y, site.z));
+    scene.add(root); laneShow(site, 1); this.seen('in', _bp.set(site.x, site.y, site.z));
     // the garrison: a tank and a technical on the drive, two squads walking round the wire
     const drive = [site.at(0, 6), site.gate].map(p => ({ x: p[0], z: p[1], y: NaN, hw: 0 })), col = new Column([new Vehicle('tank', 'enemy'), new Vehicle('car', 'enemy')]);
     col.place(new Path(drive)); this.cols.push({ col, hold: true, retreat: false });
@@ -140,7 +201,7 @@ Object.assign(BATTLE, {
   baseSeen(B) { for (const [u, v] of [[0, 0], [-34, -29], [34, -29], [34, 29], [-34, 29]]) { const p = B.site.at(u, v); if (VIEW.onScreen(_bp.set(p[0], B.y, p[1]), 0.25)) return true; } return false; },
   removeBase(B) {
     for (const s of B.parts) if (s.alive) s.gone();
-    WRECKS.dropUnder(B.root); scene.remove(B.root); this.seen('out', _bp.set(B.x, B.y, B.z));
+    WRECKS.dropUnder(B.root); scene.remove(B.root); laneShow(B.site, -1); this.seen('out', _bp.set(B.x, B.y, B.z));
     if (this.base === B) this.base = null; else this.ruins.splice(this.ruins.indexOf(B), 1);
   },
 

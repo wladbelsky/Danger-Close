@@ -78,6 +78,7 @@ const BATTLE = {
     this.beamGlow.frustumCulled = false; this.beamGlow.renderOrder = 8; this.beamGlow.visible = false; scene.add(this.beamGlow); this.lasHit = new V3();
     for (const id in UNIT_VARIANTS) unitModel(id);   // (every model built now, under the splash)
     for (const type in BASE_MODELS) baseModel(type);
+    for (const site of LAYOUT.sites) baseLane(site);   // (the ruts from each site's gate to its road: hidden till a base stands there)
   },
   after(d, fn) { this.pend.push({ t: T + d, fn }); },
   /* an enemy came (in) or was taken away (out) at p: counted, and whether that was in the frame (it never should be) */
