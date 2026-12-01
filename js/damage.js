@@ -90,7 +90,9 @@ const DAMAGED = {
       const u = this.list[i]; if (!u.alive || u.dead) { this.drop(u); continue; }
       if (!VIEW.near(u.pos, DAMAGE.near)) continue;   // (out of sight: no smoke made)
       const S = DAMAGE.smoke[u.dmgSt - 1], air = u.kind === 'heli', c = Math.cos(u.yaw), sn = Math.sin(u.yaw);
-      if (air) _dq.set(u.pos.x - c * 2, u.pos.y + 1, u.pos.z - sn * 2);   // (over its engines)
+      const E = u.obj.userData.engine;   // (where its model has its engine: mark() in js/armor-kit.js, js/helis.js)
+      if (E) { u.obj.updateWorldMatrix(false, false); u.obj.localToWorld(_dq.set(E[0], E[1], E[2])); }
+      else if (air) _dq.set(u.pos.x - c * 2, u.pos.y + 1, u.pos.z - sn * 2);   // (over its engines)
       else { const H = u.hull, b = H.c - H.l * 0.6; _dq.set(u.pos.x + c * b, u.pos.y + u.spec.ah * 0.9, u.pos.z + sn * b); }   // (the engine deck at its back)
       if ((u.dmgPuff -= dt) <= 0) {
         u.dmgPuff = S.every * dmRand(0.7, 1.3);

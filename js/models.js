@@ -65,6 +65,28 @@ function mergeStatic(root, dynamic) {
   }
   for (const d of nested) mergeStatic(d, dynamic);
 }
+/* ===== A model is a tree of named nodes =====
+   A builder makes the root and hangs its parts on it, each a named node (node()) filled by a part function: 'hull', 'running' (the
+   tracks or the wheels), 'cab', 'bed', 'turret' → 'gun', 'fuselage', 'tail'… A node is static (its meshes are merged into the
+   model's few meshes) or dynamic (dyn: kept apart, because it moves or the code looks it up by name: 'turret', 'mg', 'radar',
+   'pack', 'rotor'…; a dynamic node sits on the root or on another dynamic node, never on a static one that is turned). A static node
+   is only a place to build in: modelDone merges the statics and folds the emptied static nodes away, so a clone carries its dynamic
+   nodes and nothing more. mark() keeps a point of the model by name in root.userData (where its engine is: js/damage.js). */
+function node(p, name, x, y, z, dyn) { const g = new THREE.Group(); g.name = name; g.position.set(x || 0, y || 0, z || 0); if (!dyn) g.userData.part = true; p.add(g); return g; }
+function mark(root, name, x, y, z) { root.userData[name] = [x, y, z]; }
+function modelDone(g) {
+  const dyn = []; g.traverse(o => { if (o !== g && o.name && !o.userData.part) dyn.push(o); });
+  mergeStatic(g, dyn);
+  (function fold(o) {   // (a static node's leftovers, an unmerged mesh or a dynamic node, go up to its parent where they stood)
+    for (const c of o.children.slice()) {
+      fold(c);
+      if (!c.userData.part) continue;
+      c.updateMatrix(); for (const k of c.children.slice()) { k.applyMatrix4(c.matrix); o.add(k); }
+      o.remove(c);
+    }
+  })(g);
+  return g;
+}
 const mm = c => (c && c.isMaterial) ? c : M(c);
 function shade(m, cast) { m.castShadow = cast !== false; m.receiveShadow = true; return m; }
 function box(p, w, h, d, c, x, y, z) { const m = shade(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mm(c))); m.position.set(x, y, z); p.add(m); return m; }
