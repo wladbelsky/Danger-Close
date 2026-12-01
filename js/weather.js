@@ -114,14 +114,19 @@ const AA = {
     } else this.gunDue = this.samDue = 0;
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const b = this.bursts[i]; if (!b.u.alive || b.u.dead || b.n <= 0) { if (b.u.mg) b.u.aaUntil = T + 1.5; this.bursts.splice(i, 1); continue; }   // (the machine gun stays up a moment, then comes down)
-      if ((b.tick -= dt) > 0) continue; b.tick = b.u.spec.aa ? 0.06 : 0.07; b.n--; this.shots++; b.u.aaShotT = T;
-      if (((b.u.type === 'aa' && b.u.aimOff > 0.25) || (b.u.mg && b.u.mgOff > 0.2)) && (b.wait += 0.07) < 2.5) { b.tick = 0; b.n++; this.shots--; continue; }   // (the gun is still turning up at the aircraft: the burst waits)
-      this.basis(); _wp.set(b.u.pos.x, b.u.pos.y + 2.2, b.u.pos.z);
-      if (b.u.mg) b.u.mgMuzzle(_wp, b.n);   // (a vehicle's: from its guns' muzzles, barrel by barrel)
-      else if (b.u.type === 'aa') { const k = 2.2 / (Math.hypot(camera.position.x - _wp.x, camera.position.z - _wp.z) || 1); _wp.x += (camera.position.x - _wp.x) * k; _wp.z += (camera.position.z - _wp.z) * k; _wp.y += 1; }   // (from the muzzles)
-      _wq.copy(camera.position).addScaledVector(_wr, b.ox + aar(-3, 3)).addScaledVector(_wu, b.oy + aar(-3, 3)).sub(_wp); const d = _wq.length();
-      FX.tracers.spawn(_wp, _wq.multiplyScalar(430 / d), { life: d / 430, len: 7, w: 0.34, color: b.col });
-      if (b.n % 3 === 0) FX.flash.spawn(_wp, b.u.mg ? { s0: 1.1, s1: 2.2, life: 0.06 } : { s0: 2, s1: 4, life: 0.08 });
+      const R = b.u.spec.aa && b.u.spec.aa.rate || 0, per = b.u.spec.aa ? 0.06 : 0.07;   // (aa.rate: rounds a second, the Shilka's four guns; without, one a step at most, every `per` s)
+      for (b.tick -= dt; b.tick <= 0 && b.n > 0; b.tick = R ? b.tick + 1 / R : per) {   // (a fast gun fires several rounds a step: each one moved on by the time since it left)
+        b.n--; this.shots++; b.u.aaShotT = T;
+        if (((b.u.type === 'aa' && b.u.aimOff > 0.25) || (b.u.mg && b.u.mgOff > 0.2)) && (b.wait += 0.07) < 2.5) { b.tick = 0; b.n++; this.shots--; break; }   // (the gun is still turning up at the aircraft: the burst waits)
+        this.basis(); _wp.set(b.u.pos.x, b.u.pos.y + 2.2, b.u.pos.z);
+        if (b.u.mg) b.u.mgMuzzle(_wp, b.n);   // (a vehicle's: from its guns' muzzles, barrel by barrel)
+        else if (b.u.type === 'aa') { const k = 2.2 / (Math.hypot(camera.position.x - _wp.x, camera.position.z - _wp.z) || 1); _wp.x += (camera.position.x - _wp.x) * k; _wp.z += (camera.position.z - _wp.z) * k; _wp.y += 1; }   // (from the muzzles)
+        const sp = b.u.spec.aa && b.u.spec.aa.spread || 3;
+        _wq.copy(camera.position).addScaledVector(_wr, b.ox + aar(-sp, sp)).addScaledVector(_wu, b.oy + aar(-sp, sp)).sub(_wp); const d = _wq.length();
+        const it = FX.tracers.spawn(_wp, _wq.multiplyScalar(430 / d), { life: d / 430, len: 7, w: 0.34, color: b.col }), ad = R ? Math.min(-b.tick, dt) : 0;
+        if (ad > 0) { it.p.addScaledVector(it.v, ad); it.life -= ad; }   // (fired between the steps: already on its way)
+        if (b.n % (R > 30 ? 6 : 3) === 0) FX.flash.spawn(_wp, b.u.mg ? { s0: 1.1, s1: 2.2, life: 0.06 } : { s0: 2, s1: 4, life: 0.08 });
+      }
     }
     for (let i = this.sams.length - 1; i >= 0; i--) {
       const m = this.sams[i]; m.p += dt / m.dur;
