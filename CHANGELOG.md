@@ -643,6 +643,20 @@ mechanism or the numbers it was measured at.
   (`stat.farPlace`, `farTail`). Test: battle.spec "the enemy comes to a camera far from the roads". v=148.
 - The vision property's labels shortened so they fit Wallpaper Engine's combo box and the two autos differ at a glance: **TV camera**,
   **Thermal: white hot / black hot**, **Night vision**, **Auto: thermal at night**, **Auto: NVG at night** (values unchanged).
+- **Models as trees of nodes**: every vehicle and helicopter is built as a root with its parts hung on it as named nodes
+  (`node(parent, name, x, y, z, dyn)` in js/models.js): `hull`, `running`, `engine`, `cab`, `bed`, `turret` → `gun`, `kit`, `cage`,
+  `boom` on the vehicles, `body`, `engines`, `wings`, `tail`, `gear` on the helicopters. A static node is only a place to build in:
+  `modelDone` (it replaces `armorDone`, `heliDone`'s merge and the `mergeStatic(g, [t, mg])` calls) merges its meshes as before and
+  folds it away, so a model carries only its dynamic nodes (`turret`, `mg`, `radar`, `pack`, `spg`, `mortar`, `rotor`, `rotor2`,
+  `trotor`, `hub`) and the same few meshes. The shared parts moved into js/armor-kit.js (`tube`, `wheel`, `tracks`, `tyres`, `mgGun`,
+  `smokers`, `antenna`, `cupola`, `slats`, `turretGroup`, `ARMOR_SCALE`; it now loads before js/armor.js); the first five vehicles
+  take their colours from palettes (`T90_PAINT`, `BTR_PAINT`, `ABRAMS_PAINT`, `BRADLEY_PAINT`, `HUMVEE_PAINT`, `ALLY_PAINT`: `paintOf`);
+  the Ural and the Grad share `uralChassis`, the technicals `pickup`. Measured: every model's triangles, by node and material, the
+  same as before (a fingerprint of all 30), and their showroom pictures (TV and thermal) the same to the pixel. One deliberate
+  change: each model marks its engine (`mark`, `engineNode`: `userData.engine`) and a damaged vehicle's smoke and flames rise from
+  there (js/damage.js), not from a point 0.6 of the way back along the hull: the BMP-2's, the 2S1's, the MT-LB's, the Stryker's and
+  the M-SHORAD's engines are at the front, the Bradley's front right. Test: tests/units.spec.js (only moving nodes left, the engine
+  marked on the model). v=150.
 - Quiet time livelier (js/peace.js, `PEACE`, `PEACE_CFG`): in silence (no music, no enemy left) supply convoys run between the outposts
   and out to roads' ends at the map's edge (an escort, 1–3 HEMTTs / fuelers, an escort; of the ways drawn, the one passing nearest
   the sensor's point; out of sight in and out); every outpost's pad has a HEMTT fueler (new model `buildHEMTTFuel`, variant `fueler`,
@@ -650,4 +664,4 @@ mechanism or the numbers it was measured at.
   point; an allied transport on its round drops a patrol in the frame, idles (`lz.peace`, phases `wait` / `board` in js/insert.js,
   the rotor at 9) while the squad walks a loop, takes it back aboard at its doors and lifts off; IR strobes blink on the allies'
   soldiers and vehicles at night, seen only in night vision (a pool's gain 0 in the other modes). Its own random stream
-  (`PC_RNG`, `pcOwn`): the fights' scenarios are unchanged; a convoy caught by a fight drives on through it and is taken away once out of sight (one lingering by the enemy's base site had its guns shot up). `?peace=0` without. tests/peace.spec.js. v=150.
+  (`PC_RNG`, `pcOwn`): the fights' scenarios are unchanged; a convoy caught by a fight drives on through it and is taken away once out of sight (one lingering by the enemy's base site had its guns shot up). `?peace=0` without. tests/peace.spec.js. v=151.
