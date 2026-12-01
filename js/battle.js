@@ -9,6 +9,7 @@
 
 /* tracers brighter than white, so that they bloom (SENSOR's over(): what is over 1.9 at the exposure); a unit's / the gunship's */
 const TRACER_GLOW = { unit: 6, gun: 3 };
+const ABANDON = 5;   // seconds after the stand-down a vehicle that lost a track is left by its crew (js/damage.js: immobile)
 const COST_RESET = 60;   // seconds of silence (no music) after which the mission cost on the HUD starts again from 0: a new mission
 /* the fight is where the camera looks: a column halts for a fight only within COL_ZONE m past the frame (VIEW.near), further off it
    fires on the move and drives on, and the allies' fire does an enemy vehicle out there no harm, so it comes into the frame. Nobody
@@ -67,7 +68,7 @@ function hitFx(x, y, z, s, air) {
 
 const _bm = new V3(), _bla = new V3(), _bt = new V3(), _bd = new V3(), _bp = new V3(), _bx = new V3(1, 0, 0), _br = new V3(), _bd2 = new V3(), _wobs = [];
 const BATTLE = {
-  base: null, spent: 0, silent: 0, silentRT: 0, ruins: [], cols: [], squads: [], helis: [], focus: null, chase: null, log: [], stat: { in: 0, out: 0, seenIn: 0, seenOut: 0, shots: 0, uShots: 0, uBeat: 0, uBand: 0, uLate: 0, volleys: 0, drops: 0, uDmg: 0, splash: 0, salvos: 0, salvoBeat: 0, salvoLate: 0, subShots: 0, subOff: 0, rush: 0, hops: 0, near: 0, miss: 0, feed: 0, breaks: 0, cooks: 0, tosses: 0, ricochet: 0, dismounts: 0, outOf: 0, bailed: 0, doorMax: 0, allyFeed: 0, scatter: 0, refocus: 0, yield: 0, bypass: 0, ghost: 0, bump: 0, locks: 0, lockShots: 0, spared: 0, steer: 0, shove: 0, quiet: 0, unjam: 0, assaults: 0, deploys: 0, scatterV: 0, rescat: 0, farPlace: 0, farTail: 0, lased: 0, clusters: 0, skeets: 0, skeetHits: 0, cluSalvo: [] }, surgeUntil: 0, rockets: [], forceUntil: 0,
+  base: null, spent: 0, silent: 0, silentRT: 0, ruins: [], cols: [], squads: [], helis: [], focus: null, chase: null, log: [], stat: { in: 0, out: 0, abandoned: 0, seenIn: 0, seenOut: 0, shots: 0, uShots: 0, uBeat: 0, uBand: 0, uLate: 0, volleys: 0, drops: 0, uDmg: 0, splash: 0, salvos: 0, salvoBeat: 0, salvoLate: 0, subShots: 0, subOff: 0, rush: 0, hops: 0, near: 0, miss: 0, feed: 0, breaks: 0, cooks: 0, tosses: 0, ricochet: 0, dismounts: 0, outOf: 0, bailed: 0, doorMax: 0, allyFeed: 0, scatter: 0, refocus: 0, yield: 0, bypass: 0, ghost: 0, bump: 0, locks: 0, lockShots: 0, spared: 0, steer: 0, shove: 0, quiet: 0, unjam: 0, assaults: 0, deploys: 0, scatterV: 0, rescat: 0, farPlace: 0, farTail: 0, lased: 0, clusters: 0, skeets: 0, skeetHits: 0, cluSalvo: [] }, surgeUntil: 0, rockets: [], forceUntil: 0,
   pend: [], missiles: [], mgBursts: [], was: false, downT: -99, nextWave: 0, nextHeli: 0, nextSquad: 0, nextBase: 0, nextQrf: 0, nextAsq: 0, nextField: 0, spots: [], wantGo: null, waitT: 0, nextCall: 0, autoTick: 0, seekT: 0, fTick: 0, lastShot: -9, shotRT: -9, fedT: 0, rushT: 0, gridN: -1, manualUntil: 0, nextSwitch: 0, laserUntil: 0, lasTick: 0, beam: null, offT: 0, cooks: [], tosses: [], nextFeed: 0, nextAllyFeed: 0, nextAllyCol: 0, allyFrameT: 0, feedT: 0, breakUntil: 0, armT: -99, ricoN: 0, puffN: 0, lock: null, lase: null, pod: null, subs: [], lockLog: [], atP: new V3(),
   init() {
     const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0.5, 0, 0);
@@ -153,6 +154,7 @@ const BATTLE = {
         c.update(dt, run || moving || (!E.hold && !(c.engaged && this.inPlay(lead.pos)))); continue;
       }
       c.update(dt, true);
+      for (const v of c.u) if (v.stuck && v.alive && v.side === 'enemy' && T > this.downT + ABANDON) { delist(v); untrack(v.obj); this.stat.abandoned++; }   // (a lost track cannot drive off: its crew leaves it, no unit any more (no box, the quiet can start); the hull goes once out of sight)
       for (const v of c.u.slice()) if (!VIEW.onScreen(v.pos, 0.3)) { this.seen('out', v.pos); v.remove(); }
       if (c.u.length && c.done) this.retreatCol(E);
     }

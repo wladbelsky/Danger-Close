@@ -358,7 +358,7 @@ class Vehicle {
 class Column {
   constructor(units) { this.u = units; this.alarm = 0; for (const v of units) v.col = this; }   // (alarm: under the gunship's fire until then: it drives on, faster)
   drop(v) { const i = this.u.indexOf(v); if (i >= 0) this.u.splice(i, 1); }
-  get engaged() { return this.u.some(v => v.tgt && Math.hypot(v.tgt.pos.x - v.pos.x, v.tgt.pos.z - v.pos.z) < 75); }   // (halts only close in: it fires on the move from further out)
+  get engaged() { return this.u.some(v => v.tgt && v.tgt.alive && Math.hypot(v.tgt.pos.x - v.pos.x, v.tgt.pos.z - v.pos.z) < 75); }   // (halts only close in: it fires on the move from further out)
   /* onto a path from where the column is now: its head runs through the vehicles' own positions, so nobody jumps. If the way
      leads back, the rear vehicle leads (everyone turns round where he stands) */
   reroute(dest, tail) {

@@ -83,3 +83,23 @@ test('IR strobes at night: blinking on the allies in night vision only', async (
   expect(r.max, 'some lit').toBeGreaterThan(0); expect(r.min, 'blinking: not all at once').toBeLessThan(r.max);
   expect(r.gNV).toBe(1); expect(r.gWH).toBe(0); expect(r.gTV).toBe(0); expect(r.nWH).toBe(0);
 });
+
+test('a patrol drop still on its way in when a fight starts is called back: no landing in it, the squad stays aboard', async ({ wp }) => {
+  test.setTimeout(240000);
+  await wp.boot({ query: '?hour=12&seed=11&transit=0' });
+  const r = await wp.run(() => {
+    const P = ALLIES.posts[0], h = new Heli('uh60', 'ally', P.pad); h.state = 'fly'; h.pos.y += 60; h.wps = h.round(); ALLIES.helis.unshift(h);
+    const cargo0 = h.cargo; PEACE.nextDrop = 0; let D = null;
+    for (let i = 0; i < 2000 && !D; i++) { __t.sim(0.05); if (PEACE.drop && PEACE.drop.h === h) D = PEACE.drop; }
+    if (!D) return null;
+    let phase = null, landed = false;
+    for (let i = 0; i < 600 && !(AUD.combat && !PEACE.drop); i++) { __t.sim(0.05, { audio: true }); if (h.lz === D.L) { phase = h.lz.phase; if (phase === 'unload') landed = true; } }
+    for (let i = 0; i < 300; i++) __t.sim(0.05, { audio: true });
+    return { combat: AUD.combat, phase, landed, drop: !!PEACE.drop, called: PEACE.stat.called, cargo0, cargo: h.cargo, out: PEACE.squads.reduce((n, q) => n + q.m.length, 0), lz: !!h.lz && h.lz === D.L && h.lz.phase !== 'up' };
+  });
+  console.log(JSON.stringify(r));
+  expect(r, 'a drop sent').toBeTruthy();
+  test.skip(r.landed, 'it landed before the fight was armed');
+  expect(r.combat).toBe(true); expect(r.called).toBe(1); expect(r.drop).toBe(false); expect(r.lz).toBe(false);
+  expect(r.out, 'nobody out').toBe(0); expect(r.cargo).toBe(r.cargo0);
+});

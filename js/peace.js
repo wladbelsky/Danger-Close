@@ -26,7 +26,7 @@ const CONVOY_MIX = { lead: ['jltv', 'matv', 'humvee'], truck: ['hemtt', 'fueler'
 const _pq = new V3(), _pr = new V3(), _py = new V3(0, 1, 0);
 const PEACE = {
   convoys: [], pads: [], squads: [], drop: null, nextConvoy: 0, nextDrop: 0, ends: null, strobes: null, hoseGeo: null, irN: 0,
-  stat: { convoys: 0, arrived: 0, drops: 0, landed: 0, boarded: 0, strobes: 0, served: 0 },
+  stat: { convoys: 0, arrived: 0, drops: 0, called: 0, landed: 0, boarded: 0, strobes: 0, served: 0 },
   init() {
     this.on = QS.get('peace') !== '0';   // (?peace=0: none of it, not even the pads' fuelers and crews)
     this.nextConvoy = T + pcRand(...PEACE_CFG.convoy.first); this.nextDrop = T + pcRand(...PEACE_CFG.drop.first);
@@ -138,6 +138,10 @@ const PEACE = {
     const D = this.drop, h = D.h, L = D.L, q = L.q;
     if (!h.alive || h.out || h.state === 'crash' || h.lz !== L) {   // (shot down, or its landing given up: whoever got out walks on round where they were, taken away once out of sight)
       if (q) { q.boarding = false; q.orphan = true; } this.drop = null; return;
+    }
+    if (AUD.combat && (L.phase === 'in' || L.phase === 'down')) {   // (a fight starting before it is down: no landing in it; on its way, back on its round; on its way down, up again, the squad aboard)
+      if (L.phase === 'in') { h.lz = null; h.wps = h.round(); } else L.phase = 'up';
+      this.stat.called++; this.drop = null; return;
     }
     if (L.phase === 'unload' && !D.landed) { D.landed = true; this.stat.landed++; }
     if (L.phase === 'wait') {

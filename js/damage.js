@@ -46,7 +46,7 @@ const DAMAGED = {
     u.dmgSt = st; if (!was) { this.list.push(u); u.dmgPuff = 0; u.dmgFire = 0; }
     this.stat['st' + st]++;
     if (u instanceof Vehicle) {
-      u.vmax = u.spec.speed * DAMAGE.slow[st - 1]; u.turK = DAMAGE.turret[st - 1];
+      u.vmax = Math.min(u.vmax, u.spec.speed * DAMAGE.slow[st - 1]); u.turK = DAMAGE.turret[st - 1];
       for (let i = 0; i < DAMAGE.marks[st - 1] && this.marks.length < DAMAGE.max; i++) this.mark(u);
       if (st === 2) {
         if (u.troops && AUD.fighting) { this.stat.bailed++; BATTLE.bail(u); }   // (its infantry out before it burns: the knocked-out APC's bail-out)
