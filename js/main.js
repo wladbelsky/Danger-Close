@@ -108,7 +108,7 @@ function init() {
   FX.screen = new SpriteFX(scene, TEX.smoke, THREE.NormalBlending, 320, true, 0.1, 0.1);   // (smoke screens: long-lived, a pool of their own; nearly clear in thermal: js/smoke.js)
   FX.puff = new SpriteFX(scene, TEX.smoke, THREE.NormalBlending, 160, true, 0.46);   // (soldiers hit: a pool of their own, so the guns' dust never cuts a puff short)
   FX.scorch = new Scorch(scene, 60); FX.bodies = new Bodies(scene, 32); FX.plumes = new Plumes(scene, 32);
-  FX.flare = new SpriteFX(scene, TEX.flash, THREE.AdditiveBlending, 120, false, 1); FX.flare.mesh.renderOrder = 10; LAMPS.init(); GUNS.init(); DAMAGED.init();   // flares and missiles near the lens: over the clouds
+  FX.flare = new SpriteFX(scene, TEX.flash, THREE.AdditiveBlending, 120, false, 1); FX.flare.mesh.renderOrder = 10; LAMPS.init(); GUNS.init(); DAMAGED.init(); CRATERS.init();   // flares and missiles near the lens: over the clouds
   WEATHER.init();
 
   runSlices(buildWorld(), finishInit);
@@ -343,7 +343,7 @@ function step(dt) {
   FX.smoke.update(dt, null, camera); FX.screen.update(dt, null, camera);
   FX.dust.update(dt, null, camera);
   FX.puff.update(dt, null, camera);
-  FX.scorch.update(dt);
+  FX.scorch.update(dt); CRATERS.update(dt);
   FX.flare.update(dt);
   WEATHER.update(dt); AA.update(dt); LAMPS.update(dt); ILLUM.update(dt); GUNS.update(dt); SENSOR.update(dt);
   envTimer -= dt; if (envTimer <= 0) { envTimer = 2; updateEnvironment(); }

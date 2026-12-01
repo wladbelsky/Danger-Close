@@ -623,6 +623,26 @@ mechanism or the numbers it was measured at.
   soot, more on the deck and up high; the wreck's heat by stage, `WRECK_HEAT`; program `'livery-burnt'` warmed under the splash).
   Glass, lamps and other parts outside the livery still go to `WRECK_MATS`, as do all wrecks with `?livery=0`. Asked for because the M88
   seemed to tow a lump of coal. v=146.
+- Road craters with a detour (js/craters.js, `CRATERS`, numbers `CRATER`): a blast of `CRATER.min` (2) and up on a road's surface (the
+  105 mm, the Hellfire, the GBU-39, a crash, a dump cooking off) leaves a hole that stays 4–6 min and fades. A decal draped on the road
+  and its verges in one mesh (a pool of 24 patches of 11×11 vertices, rewritten on a spawn; a shader: ragged dark bowl lit on the far
+  wall, asphalt slabs tipped up round the lip and cracks on a paved road, a rim of earth on a dirt track, clods and soot thinning out;
+  hot in thermal while fresh, `CRATER.heat`, then cooler than the asphalt). A hit on a live one widens it (`merge`, `grow`, `rmax`).
+  None on or by a bridge or the water. Every vehicle near the frame drives round it as round a wreck (`Vehicle.blocker`; measured
+  where its way passes the hole, not along its nose: on a bend that put the way round into an outpost's wall), up to `CRATER.side`
+  (8 m) aside, off the road if it must; with no way past its column turns off another way (`BATTLE.unjam`). `Vehicle.clear` now
+  samples every 1.5 m and its middle too (a wall one cell thick slipped between). Road markings drawn at renderOrder 2.5, the craters
+  at 2.8. Test: tests/craters.spec.js; sheet: `road-craters.png` (tools/preview.spec.js). v=147.
+- The enemy comes to a camera far from the roads: seed 5 starts over a lake whose middle is 700 m from the nearest road; `toPlace`
+  found no way across the field from that road node and sent the columns to the road alone, 500–700 m off, where they stood out of
+  sight (and fought the allies there) until the camera drifted 480 m towards them: the first enemy vehicle in the frame at 135 s.
+  Now, with no way from the nearest node, `BATTLE.farPlace` (numbers: `PLACE`) tries the 4 nearest nodes within 1 km to the spot
+  nearest the place each can reach (25–240 m short of it on the line from the node: the shore, a forest's edge; 8 field routes at
+  most, cached 20 s per 60 m square), and a column sent there comes in along that way across the field, 150–250 m before its end
+  (`columnOnTail`, `columnPath`), not from the road. Seed 5: first enemy vehicle in the frame at 34 s, the camera 195 m off its start
+  (`stat.farPlace`, `farTail`). Test: battle.spec "the enemy comes to a camera far from the roads". v=148.
+- The vision property's labels shortened so they fit Wallpaper Engine's combo box and the two autos differ at a glance: **TV camera**,
+  **Thermal: white hot / black hot**, **Night vision**, **Auto: thermal at night**, **Auto: NVG at night** (values unchanged).
 - Quiet time livelier (js/peace.js, `PEACE`, `PEACE_CFG`): in silence (no music, no enemy left) supply convoys run between the outposts
   and out to roads' ends at the map's edge (an escort, 1–3 HEMTTs / fuelers, an escort; of the ways drawn, the one passing nearest
   the sensor's point; out of sight in and out); every outpost's pad has a HEMTT fueler (new model `buildHEMTTFuel`, variant `fueler`,
@@ -630,4 +650,4 @@ mechanism or the numbers it was measured at.
   point; an allied transport on its round drops a patrol in the frame, idles (`lz.peace`, phases `wait` / `board` in js/insert.js,
   the rotor at 9) while the squad walks a loop, takes it back aboard at its doors and lifts off; IR strobes blink on the allies'
   soldiers and vehicles at night, seen only in night vision (a pool's gain 0 in the other modes). Its own random stream
-  (`PC_RNG`, `pcOwn`): the fights' scenarios are unchanged; a convoy caught by a fight drives on through it and is taken away once out of sight (one lingering by the enemy's base site had its guns shot up). `?peace=0` without. tests/peace.spec.js. v=147.
+  (`PC_RNG`, `pcOwn`): the fights' scenarios are unchanged; a convoy caught by a fight drives on through it and is taken away once out of sight (one lingering by the enemy's base site had its guns shot up). `?peace=0` without. tests/peace.spec.js. v=150.

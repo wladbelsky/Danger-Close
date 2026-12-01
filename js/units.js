@@ -217,14 +217,20 @@ class Vehicle {
   blocker() {
     const H = this.hull, hd = this.asideAt(0, this.dirAt(this.s, this.laneK)), c = Math.cos(hd), s = Math.sin(hd); this.path.at(this.s, this.laneK, _va);   // (across the way its aside is laid off, pd: its po and the others' lat on one measure)
     const x0 = _va.x + c * H.c, z0 = _va.z + s * H.c, po = this.po; let best = null;
-    const look = (o, ox, oz, oyaw, h, still) => {
-      const dx = ox - x0, dz = oz - z0, al = dx * c + dz * s; if (al <= 0 || al > TRAFFIC.look) return;
-      const lat = -dx * s + dz * c, rel = Math.abs(angleWrap(oyaw - hd)), need = H.w + (rel > 0.5 && rel < 2.6 ? h.l : h.w) + 0.5;   // (crossing: its length is across our way)
+    const look = (o, ox, oz, oyaw, h, still, AL, LAT) => {   // (AL, LAT: measured along its way already: a crater)
+      const dx = ox - x0, dz = oz - z0, al = AL != null ? AL : dx * c + dz * s; if (al <= 0 || al > TRAFFIC.look) return;
+      const lat = LAT != null ? LAT : -dx * s + dz * c, rel = Math.abs(angleWrap(oyaw - hd)), need = H.w + (rel > 0.5 && rel < 2.6 ? h.l : h.w) + 0.5;   // (crossing: its length is across our way)
       if (Math.abs(lat - po) > need + 2.5 || (best && best.al < al)) return;
       best = { o, al, lat, need, hl: rel > 0.5 && rel < 2.6 ? h.w : h.l, still, opp: rel > 2.1, head: !still && rel > 2.1 };
     };
     for (const u of UNITS) { if (u === this || !(u instanceof Vehicle) || (u.col && u.col === this.col) || (this.ghosts && this.ghosts.has(u))) continue; const h = u.hull, a = u.yaw; look(u, u.pos.x + Math.cos(a) * h.c, u.pos.z + Math.sin(a) * h.c, a, h, u.v < 0.5); }
     for (const w of WRECKS.list) { const u = w.veh; if (!u || u === this || (this.ghosts && this.ghosts.has(u)) || w.obj.parent !== scene || w.obj.position.y < w.y0 - 2) continue; look(u, u.obj.position.x, u.obj.position.z, u.yaw, u.hull, !w.roll); }
+    for (const h of CRATERS.list) {   // (a hole in the road: as a wreck, driven round (js/craters.js); measured from its way where it passes it, not along its nose's line: a bend 30 m on put a crater by the road into it, and the way round into a wall)
+      if (h.k <= 0.3 || (this.ghosts && this.ghosts.has(h)) || (h.pos.x - x0) ** 2 + (h.pos.z - z0) ** 2 > (TRAFFIC.look + H.c + 8) ** 2) continue;
+      let bd = 1e9, bs = -1; for (let d = 0; d <= TRAFFIC.look + H.c; d += 1.5) { if (this.s + d > this.path.L) break; this.path.at(this.s + d, this.laneK, _vb); const e = (_vb.x - h.pos.x) ** 2 + (_vb.z - h.pos.z) ** 2; if (e < bd) { bd = e; bs = d; } }
+      if (bs <= 0 || (h.pos.x - x0) * c + (h.pos.z - z0) * s <= 0) continue; const g = this.asideAt(bs, this.dirAt(this.s + bs, this.laneK)); this.path.at(this.s + bs, this.laneK, _vb);
+      look(h, h.pos.x, h.pos.z, 0, h.hull, true, bs - H.c, -(h.pos.x - _vb.x) * Math.sin(g) + (h.pos.z - _vb.z) * Math.cos(g));
+    }
     return best;
   }
   /* the target speed with what is ahead in mind; steers it aside (po) round what stands in its way or past one coming the other way */
@@ -243,8 +249,8 @@ class Vehicle {
         const mates = this.col && this.col.u.some(v => v.byp && v.byp.o === b.o);   // (a wreck, or the one ahead of it in the column already going round: at once)
         this.blkT = b.o.dead || mates ? TRAFFIC.wait : this.blkT + dt;
         if (this.blkT >= TRAFFIC.wait) for (const d of [side, -side]) {
-          const S1 = this.asideMax(true), raw = b.lat + d * (b.need + 0.4), po = clamp(raw, -S1, S1);   // (its lat then: need + 0.4 to that side; one facing it pulls out as well, not a wreck: half of it will do)
-          if ((b.opp && !b.o.dead ? Math.abs(raw) <= S1 + b.need / 2 : Math.abs(po - b.lat) >= b.need + 0.1) && this.clear(po, b.al + b.hl + 6)) { this.byp = { o: b.o, po, d, S: S1 }; want = po; BATTLE.stat.bypass++; break; }   // (held to S1 it must still get past: 0.1 m short of it, it stood nose to the wreck for good)
+          const S1 = b.o.hole ? Math.max(this.asideMax(true), CRATER.side) : this.asideMax(true), raw = b.lat + d * (b.need + 0.4), po = clamp(raw, -S1, S1);   // (its lat then: need + 0.4 to that side; one facing it pulls out as well, not a wreck: half of it will do)
+          if ((b.opp && !b.o.dead ? Math.abs(raw) <= S1 + b.need / 2 : Math.abs(po - b.lat) >= b.need + 0.1) && this.clear(po, b.al + b.hl + (b.o.hole ? 2 * H.l + 10 : 6))) { this.byp = { o: b.o, po, d, S: S1 }; want = po; BATTLE.stat.bypass++; break; }   // (held to S1 it must still get past: 0.1 m short of it, it stood nose to the wreck for good)
         }
       }
       if (inWay) {
@@ -270,9 +276,9 @@ class Vehicle {
   asideMax(own) { return this.byp && !own ? this.byp.S : occAt(this.pos.x, this.pos.z) & OCC_ROAD ? TRAFFIC.side : TRAFFIC.off; }
   clear(po, d) {
     const P = this.path; if (this.pos.y > groundH(this.pos.x, this.pos.z) + 0.3) return Math.abs(po) < 0.8;
-    for (let k = 0; k <= d; k += 3) {
+    for (let k = 0; k <= d; k += 1.5) {   // (1.5 m: a wall one 2 m cell thick across its way slipped between samples 3 m apart)
       if (this.s + k > P.L) break; P.at(this.s + k, this.laneK, _va); const h = this.asideAt(k, this.dirAt(this.s + k, this.laneK)), x = _va.x - Math.sin(h) * po, z = _va.z + Math.cos(h) * po;
-      for (const e of [-1, 1]) { const ex = x - Math.sin(h) * e * this.hull.w, ez = z + Math.cos(h) * e * this.hull.w; if ((occAt(ex, ez) & (OCC_BUILD | OCC_WATER)) || waterAt(ex, ez) || Math.abs(ex) > MAP_HALF - 8 || Math.abs(ez) > MAP_HALF - 8) return false; }
+      for (const e of [-1, 0, 1]) { const ex = x - Math.sin(h) * e * this.hull.w, ez = z + Math.cos(h) * e * this.hull.w; if ((occAt(ex, ez) & (OCC_BUILD | OCC_WATER)) || waterAt(ex, ez) || Math.abs(ex) > MAP_HALF - 8 || Math.abs(ez) > MAP_HALF - 8) return false; }
       if (Math.abs(po) > TRAFFIC.side && MAP.sample(MAP.forest, x, z) > 2 * FIELD.forest) return false;   // (past the verge's 5 m, off the road: not into a thick forest, as fieldBlocked's soft)
     }
     return true;

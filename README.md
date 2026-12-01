@@ -41,7 +41,7 @@ lamps and memory. Run it once in silence and once in a fight with music.
 - **Four vision modes**: TV (a low-light daylight camera), thermal white-hot and black-hot, night vision. Thermal shows
   real heat: engines and gun barrels hot, wrecks cooling in stages, the ground warmer than the air at night, water the
   other way round, smoke cold. Click a mode on the HUD; the **Vision mode at start** property sets the default — *Auto*
-  out of the box: TV by day, thermal at night; or *Auto* with night vision at night.
+  out of the box (*Auto: thermal at night*: TV by day, white-hot at night); or *Auto: NVG at night* (TV by day, night vision at night).
 - **The HUD**: mode, callsign, compass, altitude ladder, the PC clock, a reticle per weapon, corner brackets on what it
   tracks (allies blue, enemies white), the weapon selector with cosmetic ammunition and reloads. At the top right, the
   mission cost: the money the gunship has fired off, each weapon at its own price, counting up to each new sum, and back
