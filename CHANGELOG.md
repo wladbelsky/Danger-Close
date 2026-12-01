@@ -643,7 +643,21 @@ mechanism or the numbers it was measured at.
   (`stat.farPlace`, `farTail`). Test: battle.spec "the enemy comes to a camera far from the roads". v=148.
 - The vision property's labels shortened so they fit Wallpaper Engine's combo box and the two autos differ at a glance: **TV camera**,
   **Thermal: white hot / black hot**, **Night vision**, **Auto: thermal at night**, **Auto: NVG at night** (values unchanged).
+- **Models as trees of nodes**: every vehicle and helicopter is built as a root with its parts hung on it as named nodes
+  (`node(parent, name, x, y, z, dyn)` in js/models.js): `hull`, `running`, `engine`, `cab`, `bed`, `turret` → `gun`, `kit`, `cage`,
+  `boom` on the vehicles, `body`, `engines`, `wings`, `tail`, `gear` on the helicopters. A static node is only a place to build in:
+  `modelDone` (it replaces `armorDone`, `heliDone`'s merge and the `mergeStatic(g, [t, mg])` calls) merges its meshes as before and
+  folds it away, so a model carries only its dynamic nodes (`turret`, `mg`, `radar`, `pack`, `spg`, `mortar`, `rotor`, `rotor2`,
+  `trotor`, `hub`) and the same few meshes. The shared parts moved into js/armor-kit.js (`tube`, `wheel`, `tracks`, `tyres`, `mgGun`,
+  `smokers`, `antenna`, `cupola`, `slats`, `turretGroup`, `ARMOR_SCALE`; it now loads before js/armor.js); the first five vehicles
+  take their colours from palettes (`T90_PAINT`, `BTR_PAINT`, `ABRAMS_PAINT`, `BRADLEY_PAINT`, `HUMVEE_PAINT`, `ALLY_PAINT`: `paintOf`);
+  the Ural and the Grad share `uralChassis`, the technicals `pickup`. Measured: every model's triangles, by node and material, the
+  same as before (a fingerprint of all 30), and their showroom pictures (TV and thermal) the same to the pixel. One deliberate
+  change: each model marks its engine (`mark`, `engineNode`: `userData.engine`) and a damaged vehicle's smoke and flames rise from
+  there (js/damage.js), not from a point 0.6 of the way back along the hull: the BMP-2's, the 2S1's, the MT-LB's, the Stryker's and
+  the M-SHORAD's engines are at the front, the Bradley's front right. Test: tests/units.spec.js (only moving nodes left, the engine
+  marked on the model). v=150.
 - The air defence fires from further off: `AA_SRC.r` 350 m round the sensor's point (was 230), so a Shilka or a ZU-23-2 near the
-  frame's edge fires up at the aircraft too (a Shilka was seen in the frame and silent). v=150.
+  frame's edge fires up at the aircraft too (a Shilka was seen in the frame and silent). v=151.
 - A roaming squad of the enemy's far off and out of sight is taken away from 10 m short of `FEED.r + FEED.gone` (`roamStep`): the
-  sensor's point drifts between two feeds, and one hovering at the limit was missed three looks running. v=150.
+  sensor's point drifts between two feeds, and one hovering at the limit was missed three looks running. v=151.
