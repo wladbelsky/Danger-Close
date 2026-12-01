@@ -657,3 +657,9 @@ mechanism or the numbers it was measured at.
   there (js/damage.js), not from a point 0.6 of the way back along the hull: the BMP-2's, the 2S1's, the MT-LB's, the Stryker's and
   the M-SHORAD's engines are at the front, the Bradley's front right. Test: tests/units.spec.js (only moving nodes left, the engine
   marked on the model). v=150.
+- **battle.js split into five files, no change in behaviour**: `js/battle.js` (state, life cycle, `update`, wrecks, hit effects), `js/battle-base.js`
+  (the enemy's base), `js/battle-arrivals.js` (the feed, waves, columns' ways, off the road), `js/battle-units.js` (units' fire, machine
+  guns, dismounting, cook-offs, rockets, BM-21, Stingers, RPGs), `js/battle-gunship.js` (the gunship's fire, splash, scatter, laser, railgun,
+  the camera in a fight, auto-switching). Each later file adds its methods with `Object.assign(BATTLE, {…})`; lines moved as they were.
+  Checked: every `BATTLE` method's source and every constant the same as before in the page. BATTLE had two `pace()`; the feed's was
+  already shadowed by the units' one and still is (load order). v=151.
