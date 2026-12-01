@@ -633,7 +633,17 @@ mechanism or the numbers it was measured at.
   (8 m) aside, off the road if it must; with no way past its column turns off another way (`BATTLE.unjam`). `Vehicle.clear` now
   samples every 1.5 m and its middle too (a wall one cell thick slipped between). Road markings drawn at renderOrder 2.5, the craters
   at 2.8. Test: tests/craters.spec.js; sheet: `road-craters.png` (tools/preview.spec.js). v=147.
+- The enemy comes to a camera far from the roads: seed 5 starts over a lake whose middle is 700 m from the nearest road; `toPlace`
+  found no way across the field from that road node and sent the columns to the road alone, 500–700 m off, where they stood out of
+  sight (and fought the allies there) until the camera drifted 480 m towards them: the first enemy vehicle in the frame at 135 s.
+  Now, with no way from the nearest node, `BATTLE.farPlace` (numbers: `PLACE`) tries the 4 nearest nodes within 1 km to the spot
+  nearest the place each can reach (25–240 m short of it on the line from the node: the shore, a forest's edge; 8 field routes at
+  most, cached 20 s per 60 m square), and a column sent there comes in along that way across the field, 150–250 m before its end
+  (`columnOnTail`, `columnPath`), not from the road. Seed 5: first enemy vehicle in the frame at 34 s, the camera 195 m off its start
+  (`stat.farPlace`, `farTail`). Test: battle.spec "the enemy comes to a camera far from the roads". v=148.
+- The vision property's labels shortened so they fit Wallpaper Engine's combo box and the two autos differ at a glance: **TV camera**,
+  **Thermal: white hot / black hot**, **Night vision**, **Auto: thermal at night**, **Auto: NVG at night** (values unchanged).
 - The air defence fires from further off: `AA_SRC.r` 350 m round the sensor's point (was 230), so a Shilka or a ZU-23-2 near the
-  frame's edge fires up at the aircraft too (a Shilka was seen in the frame and silent). v=148.
+  frame's edge fires up at the aircraft too (a Shilka was seen in the frame and silent). v=150.
 - A roaming squad of the enemy's far off and out of sight is taken away from 10 m short of `FEED.r + FEED.gone` (`roamStep`): the
-  sensor's point drifts between two feeds, and one hovering at the limit was missed three looks running. v=148.
+  sensor's point drifts between two feeds, and one hovering at the limit was missed three looks running. v=150.

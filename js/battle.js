@@ -72,6 +72,11 @@ const ALLY_TOUGH = 0.25, ALLY_TOUGH_K = u => u.side === 'ally' ? ALLY_TOUGH : 1;
    fires on the move and drives on, and the allies' fire does an enemy vehicle out there no harm, so it comes into the frame. Nobody
    fires at all unless the shooter or its target is within FIRE_NEAR m past the frame: out there nobody sees it */
 const COL_ZONE = 60, FIRE_NEAR = 150;
+/* a column's way to a place off the roads (BATTLE.toPlace): a tail across the field to `short` m short of it when the nearest road
+   is over `road` m off (straight from the node, else turned by `turn`); with no way from there (BATTLE.farPlace), from the `nodes`
+   nearest road nodes within `far` m (`apart` m apart at least) to `back` m short of it, the nearest spot any of them reaches;
+   `calls`: field routes at most; cached `keep` s per `cell` m square */
+const PLACE = { road: 70, short: 25, turn: [0, 0.4, -0.4], back: [25, 60, 110, 170, 240], nodes: 4, apart: 60, far: 1000, calls: 8, cell: 60, keep: 20 };
 const NO_GUN = { range: 200 };   // (a vehicle with no gun, a lorry: how near it looks for the enemy, to let its troops out: dismount)
 /* off the road (BATTLE.assault / deploy / scatterNear): an assault from within `near` m past the frame at allies `reach` m off, to
    `short` m of them, at most `assaults` at once, given up after `assaultT` s, looked for every `every` s; positions `deploy` m off
@@ -293,7 +298,7 @@ const SCATTER = { r0: 10, k: 3, d: [8, 16], t: [2.5, 4], v: 3.6, spread: 10, res
 const COOK = { first: 0.6, gap: 0.5, late: 1.6, toss: 0.35 };
 const _bm = new V3(), _bla = new V3(), _bt = new V3(), _bd = new V3(), _bp = new V3(), _bx = new V3(1, 0, 0), _br = new V3(), _bd2 = new V3(), _wobs = [];
 const BATTLE = {
-  base: null, spent: 0, silent: 0, silentRT: 0, ruins: [], cols: [], squads: [], helis: [], focus: null, chase: null, log: [], stat: { in: 0, out: 0, seenIn: 0, seenOut: 0, shots: 0, uShots: 0, uBeat: 0, uBand: 0, uLate: 0, volleys: 0, drops: 0, uDmg: 0, splash: 0, salvos: 0, salvoBeat: 0, salvoLate: 0, subShots: 0, subOff: 0, rush: 0, hops: 0, near: 0, miss: 0, feed: 0, breaks: 0, cooks: 0, tosses: 0, ricochet: 0, dismounts: 0, outOf: 0, bailed: 0, doorMax: 0, allyFeed: 0, scatter: 0, refocus: 0, yield: 0, bypass: 0, ghost: 0, bump: 0, locks: 0, lockShots: 0, spared: 0, steer: 0, shove: 0, quiet: 0, unjam: 0, assaults: 0, deploys: 0, scatterV: 0, rescat: 0, lased: 0, clusters: 0, skeets: 0, skeetHits: 0, cluSalvo: [] }, surgeUntil: 0, rockets: [], forceUntil: 0,
+  base: null, spent: 0, silent: 0, silentRT: 0, ruins: [], cols: [], squads: [], helis: [], focus: null, chase: null, log: [], stat: { in: 0, out: 0, seenIn: 0, seenOut: 0, shots: 0, uShots: 0, uBeat: 0, uBand: 0, uLate: 0, volleys: 0, drops: 0, uDmg: 0, splash: 0, salvos: 0, salvoBeat: 0, salvoLate: 0, subShots: 0, subOff: 0, rush: 0, hops: 0, near: 0, miss: 0, feed: 0, breaks: 0, cooks: 0, tosses: 0, ricochet: 0, dismounts: 0, outOf: 0, bailed: 0, doorMax: 0, allyFeed: 0, scatter: 0, refocus: 0, yield: 0, bypass: 0, ghost: 0, bump: 0, locks: 0, lockShots: 0, spared: 0, steer: 0, shove: 0, quiet: 0, unjam: 0, assaults: 0, deploys: 0, scatterV: 0, rescat: 0, farPlace: 0, farTail: 0, lased: 0, clusters: 0, skeets: 0, skeetHits: 0, cluSalvo: [] }, surgeUntil: 0, rockets: [], forceUntil: 0,
   pend: [], missiles: [], mgBursts: [], was: false, downT: -99, nextWave: 0, nextHeli: 0, nextSquad: 0, nextBase: 0, nextQrf: 0, nextAsq: 0, nextField: 0, spots: [], wantGo: null, waitT: 0, nextCall: 0, autoTick: 0, seekT: 0, fTick: 0, lastShot: -9, shotRT: -9, fedT: 0, rushT: 0, gridN: -1, manualUntil: 0, nextSwitch: 0, laserUntil: 0, lasTick: 0, beam: null, offT: 0, cooks: [], tosses: [], nextFeed: 0, nextAllyFeed: 0, nextAllyCol: 0, allyFrameT: 0, feedT: 0, breakUntil: 0, armT: -99, ricoN: 0, puffN: 0, lock: null, lase: null, pod: null, subs: [], lockLog: [], atP: new V3(),
   init() {
     const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0.5, 0, 0);
@@ -509,11 +514,24 @@ const BATTLE = {
   columnTo(side, dest, types, near) {
     const N = ROADNET, D = typeof dest === 'number' ? { node: dest, tail: null } : dest, node = D.node; if (node < 0) return false;   // (dest: a node, or a place: toPlace)
     if (side === 'ally' && !this.allyRoom()) return false;
+    if (D.tail && D.tail.length > 1 && this.columnOnTail(side, D.tail, types, near)) return true;   // (a place far off the road: in along the way across the field, not from the road 500 m off)
     for (let t = 0; t < 80; t++) {
       const c = randi(0, N.n - 1), x = N.X[c], z = N.Z[c], d = Math.hypot(x - N.X[node], z - N.Z[node]);
       if (d < (near ? 150 : 180) || d > (near ? 250 : 420) || N.BR[c] || !(near ? this.hiddenNear(x, z) : this.hidden(x, z, 0.8)) || UNITS.some(u => u.side !== side && Math.hypot(u.pos.x - x, u.pos.z - z) < 110)) continue;
       const nodes = N.route(c, node); if (!nodes || nodes.length < (near ? 20 : 30) || nodes.length > 220) continue;
       if (this.columnOn(side, nodes, types, near, D.tail)) return true;
+    }
+    return false;
+  },
+  /* a column of a side placed on a place's way across the field (toPlace's tail), 150–250 m (near) or 180–420 m before its end and
+     out of sight there, when the way is that long: a column sent from the road node had the whole of it to drive (up to 1 km) */
+  columnOnTail(side, tail, types, near) {
+    const lo = near ? 150 : 180, hi = near ? 250 : 420, c = []; let s = 0;
+    for (let i = tail.length - 1; i > 0; i--) { s += Math.hypot(tail[i].x - tail[i - 1].x, tail[i].z - tail[i - 1].z); if (s > hi) break; if (s >= lo) c.push(i - 1); }
+    for (let t = 0; t < 6 && c.length; t++) {
+      const i = c.splice(randi(0, c.length - 1), 1)[0], q = tail[i];
+      if (UNITS.some(u => u.side !== side && Math.hypot(u.pos.x - q.x, u.pos.z - q.z) < 110)) continue;
+      if (this.columnPath(side, new Path(tail.slice(i)), types, near)) return true;
     }
     return false;
   },
@@ -523,8 +541,9 @@ const BATTLE = {
     return true;
   },
   /* a column of a side placed at the start of a run of road nodes, if that is out of sight */
-  columnOn(side, nodes, types, near, tail) {
-    const path = Path.fromNodes(nodes, null, tail), q = path.p[Math.min(path.p.length - 1, 14)], H = near ? (x, z) => this.hiddenNear(x, z) : (x, z) => this.hidden(x, z, 0.8); if (!H(path.p[0].x, path.p[0].z) || !H(q.x, q.z) || !this.roadFree(path, types.length)) return false;
+  columnOn(side, nodes, types, near, tail) { return this.columnPath(side, Path.fromNodes(nodes, null, tail), types, near); },
+  columnPath(side, path, types, near) {
+    const q = path.p[Math.min(path.p.length - 1, 14)], H = near ? (x, z) => this.hiddenNear(x, z) : (x, z) => this.hidden(x, z, 0.8); if (!H(path.p[0].x, path.p[0].z) || !H(q.x, q.z) || !this.roadFree(path, types.length)) return false;
     const col = new Column(types.map(k => new Vehicle(k, side))); col.place(path);
     for (const v of col.u) this.seen('in', v.pos);
     this.cols.push({ col, hold: false, retreat: false, ally: side === 'ally' }); return true;
@@ -639,13 +658,32 @@ const BATTLE = {
     const h = this.toPlace(L.x, L.z); if (h.node >= 0 && !(at(h.node) && !h.tail) && c.reroute(h.node, h.tail)) this.stat.steer++;   // (already bound for that road: on)
   },
   /* where a column goes for a place: { node: the road node (ROADNET.toward), tail: the way on across the field (fieldRoute) to 25 m
-     short of it, when the road is over 70 m away; null where there is no way } (cached a few seconds per 20 m square) */
+     short of it, when the road is over 70 m away; null where there is no way } (cached a few seconds per 20 m square). With no way
+     from that node, or no road within 700 m (a lake, a forest: seed 5 starts over a lake 700 m from the nearest road), farPlace.
+     Before, the column was sent to that road node alone, 500–700 m off, and stood there out of sight until the camera drifted to it */
   toPlace(x, z, r = 250) {
     const C = this.placeC || (this.placeC = new Map()), key = Math.round(x / 20) + ',' + Math.round(z / 20) + ',' + r, c = C.get(key); if (c && T < c.t) return c.P;
     if (C.size > 64) C.clear();
     const N = ROADNET, k = N.toward(x, z, r); let tail = null;
-    if (k >= 0) { const d = Math.hypot(N.X[k] - x, N.Z[k] - z); if (d > 70) { const f = (d - 25) / d; for (const a of [0, 0.4, -0.4]) { const ca = Math.cos(a), sa = Math.sin(a), dx = (x - N.X[k]) * f, dz = (z - N.Z[k]) * f, p = fieldRoute(N.X[k], N.Z[k], N.X[k] + dx * ca - dz * sa, N.Z[k] + dx * sa + dz * ca, 700); if (p) { tail = p.slice(1); break; } } } }
-    const P = { node: k, tail }; C.set(key, { t: T + 5, P }); return P;
+    if (k >= 0) { const d = Math.hypot(N.X[k] - x, N.Z[k] - z); if (d > PLACE.road) { const f = (d - PLACE.short) / d; for (const a of PLACE.turn) { const ca = Math.cos(a), sa = Math.sin(a), dx = (x - N.X[k]) * f, dz = (z - N.Z[k]) * f, p = fieldRoute(N.X[k], N.Z[k], N.X[k] + dx * ca - dz * sa, N.Z[k] + dx * sa + dz * ca, 700); if (p) { tail = p.slice(1); break; } } } }
+    const P = k >= 0 && (tail || Math.hypot(N.X[k] - x, N.Z[k] - z) <= PLACE.road) ? { node: k, tail } : this.farPlace(x, z, k);
+    C.set(key, { t: T + 5, P }); return P;
+  },
+  /* toPlace with no way from the nearest road (PLACE): from the `nodes` nearest nodes within `far` m, to the spot nearest the place
+     each can reach (`back` m short of it on the line from the node: the shore, the forest's edge); cached `keep` s per `cell` m */
+  farPlace(x, z, k0) {
+    const C = this.farC || (this.farC = new Map()), Q = PLACE, key = Math.round(x / Q.cell) + ',' + Math.round(z / Q.cell), c = C.get(key); if (c && T < c.t) return c.P;
+    if (C.size > 32) C.clear();
+    const N = ROADNET, cand = [], dist = j => Math.hypot(N.X[j] - x, N.Z[j] - z); N.near(x, z, Q.far, j => { if (!N.BR[j] && dist(j) > Q.road) cand.push(j); }); cand.sort((a, b) => dist(a) - dist(b));
+    const nodes = []; for (const j of cand) { if (nodes.length >= Q.nodes) break; if (!nodes.some(i => Math.hypot(N.X[i] - N.X[j], N.Z[i] - N.Z[j]) < Q.apart)) nodes.push(j); }
+    let P = { node: k0, tail: null }, calls = 0;
+    out: for (const s of Q.back) for (const j of nodes) {   // (the nearest spot first, from whichever node reaches it)
+      if (calls >= Q.calls) break out; const d = dist(j); if (d - s < Q.road) continue; const f = (d - s) / d, tx = N.X[j] + (x - N.X[j]) * f, tz = N.Z[j] + (z - N.Z[j]) * f;
+      if (fieldBlocked(tx, tz)) continue; calls++; const p = fieldRoute(N.X[j], N.Z[j], tx, tz, Q.far + 100);
+      if (p) { P = { node: j, tail: p.slice(1) }; break out; }
+    }
+    this.stat.farPlace++; if (P.tail) this.stat.farTail++;
+    C.set(key, { t: T + Q.keep, P }); return P;
   },
   dests() {
     const opts = [], h = this.toPlace(GUNSHIP.look.x, GUNSHIP.look.z); if (h.node >= 0) opts.push(h, h, h);   // (mostly into the camera's zone: they come to the aircraft, across the field if it is there)
