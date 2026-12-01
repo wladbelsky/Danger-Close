@@ -93,11 +93,11 @@ Object.assign(BATTLE, {
      moves on, they go on round it (a new loop where it is, one squad every 0.5 s, running: `reT` 4 s apart); one far out of the fight
      and out of sight is taken away */
   roamStep(C) {
-    let re = false;   // (one new loop a tick; the far ones are taken away all the same)
+    let re = false;   // (one new loop a tick; the far ones are taken away all the same, from 10 m short of the limit: the sensor's point drifts between two feeds)
     for (let i = this.squads.length - 1; i >= 0; i--) {
       const q = this.squads[i], L0 = q.m[0]; if (!q.roam || q.flee || !L0 || L0.scatter) continue;
       const dl = Math.hypot(L0.position.x - C.x, L0.position.z - C.z);
-      if (dl > FEED.r + FEED.gone) { if (q.m.every(s => this.hidden(s.position.x, s.position.z, 0.3))) { for (const s of q.m.slice()) { this.seen('out', s.position); s.remove(); } this.squads.splice(i, 1); this.stat.roamGone = (this.stat.roamGone || 0) + 1; } continue; }
+      if (dl > FEED.r + FEED.gone - 10) { if (q.m.every(s => this.hidden(s.position.x, s.position.z, 0.3))) { for (const s of q.m.slice()) { this.seen('out', s.position); s.remove(); } this.squads.splice(i, 1); this.stat.roamGone = (this.stat.roamGone || 0) + 1; } continue; }
       if (re || T < (q.reT || 0) || q.moved) continue;
       const c = q.loopC || q.wps[0]; if (Math.hypot(c[0] - C.x, c[1] - C.z) < ALLY_FEED.move || dl < 40) continue;
       const loop = patrolLoop(C.x, C.z, 15, 45, [L0.position.x, L0.position.z]); if (loop.length < 3) continue;

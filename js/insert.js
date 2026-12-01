@@ -10,7 +10,7 @@ const INSERT_CFG = { every: [30, 50], first: [12, 25], r: [70, 130], clear: 55, 
 const INS_RNG = mulberry32(0x1a5e27), inRand = (a, b) => a + (b - a) * INS_RNG();
 const _insQ = new V3();
 const INSERT = {
-  next: { ally: 0, enemy: 0 }, stat: { sent: 0, landed: 0, out: 0, lost: 0, aborted: 0 },
+  next: { ally: 0, enemy: 0 }, stat: { sent: 0, landed: 0, out: 0, lost: 0, aborted: 0, moved: 0 },
   update(dt) {
     if (!AUD.fighting || AUD.calm) { for (const s of ['ally', 'enemy']) this.next[s] = Math.max(this.next[s], T + inRand(...INSERT_CFG.first)); return; }
     for (const side of ['ally', 'enemy']) {
@@ -38,6 +38,13 @@ const INSERT = {
     const I = INSERT_CFG, L = h.lz, p = h.pos, g = groundH(L.x, L.z);
     if (h.retreat || (!AUD.fighting && L.phase === 'in' && !L.peace)) { h.lz = null; this.stat.aborted++; h.wps = h.round(); return false; }
     const dx = L.x - p.x, dz = L.z - p.z, d = Math.hypot(dx, dz), agl = p.y - groundH(p.x, p.z);
+    if (L.phase === 'in' && !L.peace && T > (L.chk || 0)) {   // (a fight's drop on the way in, once a second: one of theirs come up to the spot, it lands elsewhere, or not at all)
+      L.chk = T + 1;
+      if (UNITS.some(u => u.side !== h.side && u.alive && u.kind !== 'heli' && u.kind !== 'struct' && Math.hypot(u.pos.x - L.x, u.pos.z - L.z) < I.clear)) {
+        const n = this.pick(h.side); if (!n) { h.lz = null; this.stat.aborted++; h.wps = h.round(); return false; }
+        L.x = n.x; L.z = n.z; this.stat.moved++; return true;
+      }
+    }
     if (L.phase === 'in') {
       const want = Math.atan2(dz, dx), turn = clamp(angleWrap(want - h.yaw), -0.6 * dt, 0.6 * dt); h.yaw += turn; h.cv = approachAngle(h.cv, h.yaw, HELI_ATK.course * dt);
       const vt = Math.min(I.fast, Math.max(1.5, d * I.fast / I.brake)) * clamp(1.2 - Math.abs(angleWrap(want - h.yaw)), 0.2, 1);

@@ -671,3 +671,9 @@ mechanism or the numbers it was measured at.
   the camera in a fight, auto-switching). Each later file adds its methods with `Object.assign(BATTLE, {…})`; lines moved as they were.
   Checked: every `BATTLE` method's source and every constant the same as before in the page. BATTLE had two `pace()`; the feed's was
   already shadowed by the units' one and still is (load order). v=152.
+- The air defence fires from further off: `AA_SRC.r` 350 m round the sensor's point (was 230), so a Shilka or a ZU-23-2 near the
+  frame's edge fires up at the aircraft too (a Shilka was seen in the frame and silent). v=153.
+- A roaming squad of the enemy's far off and out of sight is taken away from 10 m short of `FEED.r + FEED.gone` (`roamStep`): the
+  sensor's point drifts between two feeds, and one hovering at the limit was missed three looks running. v=153.
+- A transport on its way in to a landing zone looks again once a second: one of the other side within `INSERT_CFG.clear` (55 m) of
+  the spot, it picks another (`INSERT.stat.moved`) or gives up. It had landed 30 m from an ally that walked up while it flew in. v=153.
