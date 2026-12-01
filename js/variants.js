@@ -98,7 +98,7 @@ const UNIT_VARIANTS = {
   bmp2:      { side: 'enemy', kind: 'apc',  build: buildBMP2, w: 2, speed: 9, troops: [5, 7], lamp: [3.1, 1.1, 1.4] },
   mtlb:      { side: 'enemy', kind: 'apc',  build: buildMTLB, hp: 5, speed: 8, troops: [0, 4], lamp: [3.1, 1.1, 1.4], aa: { n: [8, 13], w: 4 }, air: 2,   // twin 23 mm on the roof: up at the aircraft too
                fire: { n: 4, reload: [1.8, 3.4], dmg: 1.1, len: 5, w: 0.22 }, vs: { heli: 1.3 } },
-  shilka:    { side: 'enemy', kind: 'apc',  build: buildShilka, w: 0.5, max: 2, hp: 6, troops: null, mg: false, lamp: [3.1, 1.2, 1.35], aa: { n: [14, 20], w: 8 }, air: 8,   // four 23 mm guns: the sensor goes for it first
+  shilka:    { side: 'enemy', kind: 'apc',  build: buildShilka, w: 0.5, max: 2, hp: 6, troops: null, mg: false, lamp: [3.1, 1.2, 1.35], aa: { n: [14, 20], w: 8, vol: 4, spread: 4.5 }, air: 8,   // four 23 mm guns (aa.vol: a round from each a volley): the sensor goes for it first
                fire: { n: 6, reload: [1.6, 3], dmg: 1.0, range: 220, len: 5, w: 0.22 }, vs: { heli: 1.5 },
                pref: { g25: 0.5, g30: 3, h105: 3.5, b40: 3, hf: 3.5, apk: 3, gbu: 3, cbu: 4, las: 2.5, rail: 3 } },
   technical: { side: 'enemy', kind: 'car',  build: buildTechnical, w: 2 },   // a heavy machine gun
