@@ -170,7 +170,7 @@ function vegKinds(season) {
 }
 const _tm = new THREE.Matrix4(), _tq = new THREE.Quaternion(), _ts = new V3(), _tp = new V3(), _tc = new THREE.Color(), _tup = new V3(0, 1, 0);
 const TERRAIN = {
-  season: null, chunks: [], veg: [], kinds: null, trees: 0, lo: false, uHeat: { value: 0.13 }, u: null, mat: null,
+  season: null, chunks: [], veg: [], kinds: null, trees: 0, lo: false, uHeat: { value: 0.13 }, uSnow: { value: 0 }, u: null, mat: null,
   /* the world's ground, once per map */
   *buildGround() {
     const V = CHUNK_CELLS + 1, idx = new Uint16Array(CHUNK_CELLS * CHUNK_CELLS * 6);
@@ -224,7 +224,7 @@ const TERRAIN = {
   },
   setSeason(season) {
     const P = GROUND_PAL[season], u = this.u;
-    u.uA.value.setHex(P.a); u.uB.value.setHex(P.b); u.uFld.value.setHex(P.fld); u.uFrs.value.setHex(P.frs); u.uYard.value.setHex(P.yard); P.crops.forEach((c, i) => u['uC' + i].value.setHex(c)); this.uHeat.value = P.heat;
+    u.uA.value.setHex(P.a); u.uB.value.setHex(P.b); u.uFld.value.setHex(P.fld); u.uFrs.value.setHex(P.frs); u.uYard.value.setHex(P.yard); P.crops.forEach((c, i) => u['uC' + i].value.setHex(c)); this.uHeat.value = P.heat; this.uSnow.value = season === 'winter' ? 1 : 0;
     seasonMats(season);
   },
   /* the vegetation: positions depend only on the map's seed, so a season keeps every tree where it was */
