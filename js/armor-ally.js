@@ -2,7 +2,8 @@
 /* ===== The allies' second line of vehicles, facing +x, wheels on y = 0, in model units (×ARMOR_SCALE = metres) =====
    Each a tree of named nodes ('running', 'hull', 'cab', 'bed', 'engine', 'turret', 'mg'…) built from the parts in js/armor-kit.js
    and the allies' own mounts below. Their roles and numbers are js/variants.js's: Stryker, M-SHORAD (apc), JLTV, M-ATV, HEMTT gun
-   truck (car), M1A2 TUSK, M88 (tank: the recovery vehicle, js/recovery.js). */
+   truck (car), M1A2 TUSK, M88 (tank: the recovery vehicle, js/recovery.js);
+   the HEMTT fueler (car, weight 0: never drawn into a fight, js/peace.js only). */
 
 /* the allies' paint: the Abrams' sandy olive (body C, a shade darker C2, lighter C3), dark steel D, road wheels W, tyres K, the
    engine deck E and exhausts X (hot), glass G, lamps L, tarpaulin T and timber B */
@@ -203,6 +204,35 @@ function buildHEMTT() {
   tyres(r, [1.22, 0.8, -0.74, -1.14], 0.36, 0.2, 0.15, P);
   for (const x of [1.01, -0.94]) bothSides(s => box(r, 0.62, 0.025, 0.16, P.C2, x, 0.44, s * 0.38));   // fenders
   ringMount(g, 1.3, 0.94, 0.18, P);
+  return modelDone(g);
+}
+
+/* HEMTT fueler — the HEMTT's cab and engine with a tank of fuel on its frame in place of the bed: a cylinder with dished ends, a
+   catwalk and manholes on top, a pump cabinet and two hose reels at the back. No gun: it fills up the helicopters on the outposts'
+   pads and runs in the supply convoys (js/peace.js) */
+function buildHEMTTFuel() {
+  const g = new THREE.Group(), P = allyPaint();
+  const h = node(g, 'hull');
+  box(h, 3.2, 0.08, 0.46, P.D, -0.05, 0.3, 0);                                                 // the frame
+  hemttCab(g, P);
+  const e = engineNode(g, 0.95, 0.75);
+  box(e, 0.32, 0.4, 0.8, P.E, 0.95, 0.55, 0);                                                  // the engine behind the cab
+  cyl(e, 0.025, 0.03, 0.45, 6, P.X, 0.95, 0.96, 0.35); cyl(e, 0.05, 0.05, 0.2, 8, P.C2, 0.95, 0.85, -0.33);   // exhaust stack, air intake
+  const t = node(g, 'tank');
+  box(t, 1.95, 0.06, 0.7, P.D, -0.5, 0.37, 0);                                                 // its cradle
+  tube(t, -1.42, 0.5, 0.36, 0.36, P.C, 0.76, 0, 14);                                           // the tank
+  for (const x of [0.5, -1.42]) { const d = cyl(t, 0.33, 0.36, 0.06, 14, P.C2, x + (x > 0 ? 0.03 : -0.03), 0.76, 0); d.rotation.z = x > 0 ? -Math.PI / 2 : Math.PI / 2; }   // its dished ends
+  for (const x of [-0.05, -0.8]) box(t, 0.05, 0.74, 0.76, P.C2, x, 0.74, 0);                 // its bands
+  box(t, 1.7, 0.02, 0.22, P.D, -0.46, 1.13, 0);                                                // the catwalk on top
+  for (const x of [0.2, -0.45, -1.1]) cyl(t, 0.07, 0.07, 0.04, 10, P.C3, x, 1.15, 0.12);      // manholes
+  bothSides(s => { for (let i = 0; i < 4; i++) cyl(t, 0.008, 0.008, 0.1, 4, P.D, 0.25 - i * 0.5, 1.18, s * 0.11); box(t, 1.6, 0.01, 0.01, P.D, -0.47, 1.23, s * 0.11); });   // the catwalk's rails
+  box(t, 0.26, 0.42, 0.76, P.C3, -1.6, 0.6, 0);                                                // the pump cabinet at the back
+  bothSides(s => { cyl(t, 0.12, 0.12, 0.1, 10, P.K, -1.6, 0.66, s * 0.43).rotation.x = Math.PI / 2; });   // hose reels, either side
+  box(t, 0.02, 0.24, 0.5, P.D, -1.735, 0.6, 0);                                                // its doors' frame
+  cyl(h, 0.11, 0.11, 0.5, 10, P.C2, 0.6, 0.36, 0.33).rotation.z = Math.PI / 2;                 // its own fuel tank
+  const r = node(g, 'running');
+  tyres(r, [1.22, 0.8, -0.74, -1.14], 0.36, 0.2, 0.15, P);
+  for (const x of [1.01, -0.94]) bothSides(s => box(r, 0.62, 0.025, 0.16, P.C2, x, 0.44, s * 0.38));   // fenders
   return modelDone(g);
 }
 

@@ -657,9 +657,23 @@ mechanism or the numbers it was measured at.
   there (js/damage.js), not from a point 0.6 of the way back along the hull: the BMP-2's, the 2S1's, the MT-LB's, the Stryker's and
   the M-SHORAD's engines are at the front, the Bradley's front right. Test: tests/units.spec.js (only moving nodes left, the engine
   marked on the model). v=150.
+- Quiet time livelier (js/peace.js, `PEACE`, `PEACE_CFG`): in silence (no music, no enemy left) supply convoys run between the outposts
+  and out to roads' ends at the map's edge (an escort, 1–3 HEMTTs / fuelers, an escort; of the ways drawn, the one passing nearest
+  the sensor's point; out of sight in and out); every outpost's pad has a HEMTT fueler (new model `buildHEMTTFuel`, variant `fueler`,
+  weight 0) and a crew of three who walk out to the helicopter once its rotor stops, one holding a hose from the reel at its fuel
+  point; an allied transport on its round drops a patrol in the frame, idles (`lz.peace`, phases `wait` / `board` in js/insert.js,
+  the rotor at 9) while the squad walks a loop, takes it back aboard at its doors and lifts off; IR strobes blink on the allies'
+  soldiers and vehicles at night, seen only in night vision (a pool's gain 0 in the other modes). Its own random stream
+  (`PC_RNG`, `pcOwn`): the fights' scenarios are unchanged; a convoy caught by a fight drives on through it and is taken away once out of sight (one lingering by the enemy's base site had its guns shot up). `?peace=0` without. tests/peace.spec.js. v=151.
+- **battle.js split into five files, no change in behaviour**: `js/battle.js` (state, life cycle, `update`, wrecks, hit effects), `js/battle-base.js`
+  (the enemy's base), `js/battle-arrivals.js` (the feed, waves, columns' ways, off the road), `js/battle-units.js` (units' fire, machine
+  guns, dismounting, cook-offs, rockets, BM-21, Stingers, RPGs), `js/battle-gunship.js` (the gunship's fire, splash, scatter, laser, railgun,
+  the camera in a fight, auto-switching). Each later file adds its methods with `Object.assign(BATTLE, {…})`; lines moved as they were.
+  Checked: every `BATTLE` method's source and every constant the same as before in the page. BATTLE had two `pace()`; the feed's was
+  already shadowed by the units' one and still is (load order). v=152.
 - The air defence fires from further off: `AA_SRC.r` 350 m round the sensor's point (was 230), so a Shilka or a ZU-23-2 near the
-  frame's edge fires up at the aircraft too (a Shilka was seen in the frame and silent). v=151.
+  frame's edge fires up at the aircraft too (a Shilka was seen in the frame and silent). v=153.
 - A roaming squad of the enemy's far off and out of sight is taken away from 10 m short of `FEED.r + FEED.gone` (`roamStep`): the
-  sensor's point drifts between two feeds, and one hovering at the limit was missed three looks running. v=151.
+  sensor's point drifts between two feeds, and one hovering at the limit was missed three looks running. v=153.
 - A transport on its way in to a landing zone looks again once a second: one of the other side within `INSERT_CFG.clear` (55 m) of
-  the spot, it picks another (`INSERT.stat.moved`) or gives up. It had landed 30 m from an ally that walked up while it flew in. v=151.
+  the spot, it picks another (`INSERT.stat.moved`) or gives up. It had landed 30 m from an ally that walked up while it flew in. v=153.

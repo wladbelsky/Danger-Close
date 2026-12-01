@@ -21,7 +21,7 @@ for (const seed of [3, 11, 29]) test(`the allies patrol without standing in wate
       }
       for (const P of ALLIES.posts) { const U = P.col.u; for (let i = 0; i < U.length; i++) for (let j = i + 1; j < U.length; j++) { const d = U[i].obj.position.distanceTo(U[j].obj.position); if (d < out.close) { out.close = d; out.when = [P.state, s, U.map(v => v.s.toFixed(1) + '/' + v.v.toFixed(1)).join(' '), P.col.path.L.toFixed(0)]; } } }
       for (const sd of INF.list) { const p = sd.position, w = waterAt(p.x, p.z); if (w === 1 || w === 2 || (occAt(p.x, p.z) & OCC_WATER)) out.wet++; if (occAt(p.x, p.z) & OCC_BUILD) out.inWall++; }
-      for (const h of ALLIES.helis) if (h.state === 'fly' && h.pos.y - groundH(h.pos.x, h.pos.z) < 20) out.lowHeli++;
+      for (const h of ALLIES.helis) if (h.state === 'fly' && !h.lz && h.pos.y - groundH(h.pos.x, h.pos.z) < 20) out.lowHeli++;
     }
     out.states = [...out.states].sort(); out.heli = [...out.heli].sort(); return out;
   });
@@ -62,7 +62,7 @@ test('every unit model has a sensible size and goes through the sensor', async (
     INF.add('ally', 0, 0); b.setFromObject(INF.body); out.soldier = { h: +(INF_BODY_GEO.boundingBox || (INF_BODY_GEO.computeBoundingBox(), INF_BODY_GEO.boundingBox)).max.y.toFixed(2) };
     return out;
   });
-  const range = { tank: [6.5, 11], apc: [5.5, 8], car: [4.2, 6], heli: [12, 21], buildMi8: [20, 26], buildUral: [6.8, 8], buildGrad: [6.8, 8], buildTigr: [5.4, 6.4], buildJLTV: [5.5, 6.8], buildMATV: [5.5, 6.8], buildHEMTT: [9.5, 11] };   // (the Mi-8: some 24 m over its rotor tips; every other helicopter still within 21; the lorry, the Tigr with its winch and spare wheel)
+  const range = { tank: [6.5, 11], apc: [5.5, 8], car: [4.2, 6], heli: [12, 21], buildMi8: [20, 26], buildUral: [6.8, 8], buildGrad: [6.8, 8], buildTigr: [5.4, 6.4], buildJLTV: [5.5, 6.8], buildMATV: [5.5, 6.8], buildHEMTT: [9.5, 11], buildHEMTTFuel: [9.5, 11] };   // (the Mi-8: some 24 m over its rotor tips; every other helicopter still within 21; the lorry, the Tigr with its winch and spare wheel)
   for (const [k, v] of Object.entries(r)) {
     if (k === 'soldier') continue;
     const [lo, hi] = range[k.split(':')[2]] || range[k.split(':')[1]];

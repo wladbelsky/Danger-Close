@@ -36,9 +36,9 @@ const INSERT = {
   /* a transport's step on its way to a landing zone, on it and off it (from Heli.update; false: its normal round again) */
   step(h, dt) {
     const I = INSERT_CFG, L = h.lz, p = h.pos, g = groundH(L.x, L.z);
-    if (h.retreat || (!AUD.fighting && L.phase === 'in')) { h.lz = null; this.stat.aborted++; h.wps = h.round(); return false; }
+    if (h.retreat || (!AUD.fighting && L.phase === 'in' && !L.peace)) { h.lz = null; this.stat.aborted++; h.wps = h.round(); return false; }
     const dx = L.x - p.x, dz = L.z - p.z, d = Math.hypot(dx, dz), agl = p.y - groundH(p.x, p.z);
-    if (L.phase === 'in' && T > (L.chk || 0)) {   // (on the way in, once a second: one of theirs come up to the spot, it lands elsewhere, or not at all)
+    if (L.phase === 'in' && !L.peace && T > (L.chk || 0)) {   // (a fight's drop on the way in, once a second: one of theirs come up to the spot, it lands elsewhere, or not at all)
       L.chk = T + 1;
       if (UNITS.some(u => u.side !== h.side && u.alive && u.kind !== 'heli' && u.kind !== 'struct' && Math.hypot(u.pos.x - L.x, u.pos.z - L.z) < I.clear)) {
         const n = this.pick(h.side); if (!n) { h.lz = null; this.stat.aborted++; h.wps = h.round(); return false; }
@@ -60,7 +60,8 @@ const INSERT = {
     } else if (L.phase === 'unload') {
       L.t += dt; h.v = 0;
       if (h.cargo > 0 && L.t >= L.k * I.gap) { this.out(h, L); L.k++; }
-      else if (h.cargo <= 0 && L.t > L.k * I.gap + I.wait) L.phase = 'up';
+      else if (h.cargo <= 0 && L.t > L.k * I.gap + I.wait) L.phase = L.peace ? 'wait' : 'up';   // (a patrol dropped in silence: waited for, js/peace.js)
+    } else if (L.phase === 'wait' || L.phase === 'board') { h.v = 0;   // (idling on the ground while they walk their loop, then taking them back aboard: PEACE.drops)
     } else if (L.phase === 'up') {
       p.y += Math.min(5, 1.5 + (p.y - g) * 0.3) * dt;
       if (p.y > g + 25) { h.lz = null; h.wps = h.round(); h.atkNext = T + inRand(...HELI_ATK.every); return false; }
@@ -78,9 +79,9 @@ const INSERT = {
     if (!walkable(x, z, x, z)) return;
     if (!L.q) {
       const loop = patrolLoop(h.pos.x, h.pos.z, 20, 45, [x, z]); if (loop.length < 3) { h.cargo = 0; return; }
-      const q = L.q = new Squad(h.side, 0, x, z, loop); q.from = 'heli'; q.wi = 1; q.wait = 0; q.gap = 2; q.go = T + h.cargo * I.gap + 5; BATTLE.squads.push(q);
+      const q = L.q = new Squad(h.side, 0, x, z, loop); q.from = 'heli'; q.wi = 1; q.wait = 0; q.gap = 2; q.go = T + h.cargo * I.gap + 5; q.home = [x, z]; (L.peace ? PEACE.squads : BATTLE.squads).push(q);
     }
-    const q = L.q; if (!BATTLE.squads.includes(q) || q.flee) { h.cargo = 0; return; }
+    const q = L.q; if (!(L.peace ? PEACE.squads : BATTLE.squads).includes(q) || q.flee) { h.cargo = 0; return; }
     const k = q.m.length; q.join(x, z); if (q.m.length === k) return;
     q.m[k].a = h.yaw + sd * Math.PI / 2; this.stat.out++;
   }
