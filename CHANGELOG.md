@@ -661,3 +661,5 @@ mechanism or the numbers it was measured at.
   frame's edge fires up at the aircraft too (a Shilka was seen in the frame and silent). v=151.
 - A roaming squad of the enemy's far off and out of sight is taken away from 10 m short of `FEED.r + FEED.gone` (`roamStep`): the
   sensor's point drifts between two feeds, and one hovering at the limit was missed three looks running. v=151.
+- A transport on its way in to a landing zone looks again once a second: one of the other side within `INSERT_CFG.clear` (55 m) of
+  the spot, it picks another (`INSERT.stat.moved`) or gives up. It had landed 30 m from an ally that walked up while it flew in. v=151.
