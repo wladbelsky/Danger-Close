@@ -697,7 +697,8 @@ mechanism or the numbers it was measured at.
   the clouds and k × the height off the unit; on a 600 m square round eight clouds it turned away 99 % of the points, none covered).
   Every Wallpaper Engine property an order of its own (`intensity` had `enemies`' 32; `w_gbu`/`w_cbu` and `autoarms`/`sens` shared
   one too): renumbered 27–39, a check in tests/properties.spec.js. v=158.
-- The Shilka's bursts denser: a spec's `aa.rate` (rounds a second) lets a fast gun fire several rounds a step (js/weather.js, `AA.update`),
-  each one moved on along its way by the time since it left, barrel by barrel; `aa.spread` the scatter round the aim (m). The Shilka:
-  `n` 50–70 at 50 a second (was 14–20 at about 10), spread 4.5 (its scatter from a stream of its own, `AA_SPRAY`: `AA_RNG` draws as before, so no scenario shifts); a muzzle flash every sixth round. The others as they were (one a step at
-  most). Looks only: the AA does no damage. v=159.
+- The Shilka's bursts denser: a spec's `aa.vol` (rounds a volley) fires that many rounds on every tick of an AA burst (js/weather.js,
+  `AA.update`), one from each barrel, spread over the time since the last volley (moved on along their way), `aa.spread` the scatter
+  round the aim (m). The Shilka: `vol` 4 (some 40 rounds a second, was 10), spread 4.5. The bursts keep their ticks, length and draws
+  from `AA_RNG` (the volley's other rounds scatter from `AA_SPRAY`, a stream of its own): a first try at 50 rounds a second with longer
+  bursts shifted the fights (the gunship's picks follow `aaShotT`) and broke five scenario tests. Looks only: the AA does no damage. v=159.
