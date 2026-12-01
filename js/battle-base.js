@@ -3,21 +3,26 @@
 /* the base's ground: a worn dirt yard laid on the levelled site (a decal, PAD.w × PAD.d m, its edge frayed into the grass), drawn
    once into a canvas: gravel, patches, the vehicles' ruts from the gate, footpaths, oil and puddles; and a heat map of its own for
    the thermal sensor (a vehicle's warm spot where it stood, the generator's exhaust, heat leaking round the tents, cold puddles).
-   Its heat follows the ground's (TERRAIN.uHeat) so it is no darker than the grass round it */
-const PAD = { w: 64, d: 54, core: [29, 24], fray: 3, px: 16, hpx: 4, heatK: 0.55 };
+   Its heat follows the ground's (TERRAIN.uHeat) so it is no darker than the grass round it. In winter (TERRAIN.uSnow) snow lies over
+   it in the shader, the ground's own snow colour (TERRAIN.u.uA), patchy, but not in the ruts, on the footpaths, where the vehicles
+   stand or in the puddles: a mask of its own (r bare ground, g the snow's grain), trodden in by how worn each track is (PAD.snow) */
+const PAD = { w: 64, d: 54, core: [29, 24], fray: 3, px: 16, hpx: 4, heatK: 0.55, spx: 8, snow: { heat: 0.03, wet: 0.18 } };
 let PAD_MAT = null;
 function padMat() {
   if (PAD_MAT) return PAD_MAT;
   const rng = mulberry32(0xBA5E), W = PAD.w * PAD.px, H = PAD.d * PAD.px, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const hc = document.createElement('canvas'); hc.width = PAD.w * PAD.hpx; hc.height = PAD.d * PAD.hpx;
-  const g = cv.getContext('2d'), h = hc.getContext('2d'), r = (a, b) => a + (b - a) * rng();
-  for (const [c, k] of [[g, PAD.px], [h, PAD.hpx]]) c.setTransform(k, 0, 0, k, PAD.w / 2 * k, PAD.d / 2 * k);   // (both in the model's metres: u across, v down)
+  const sc = document.createElement('canvas'); sc.width = PAD.w * PAD.spx; sc.height = PAD.d * PAD.spx;   // (the snow's mask)
+  const g = cv.getContext('2d'), h = hc.getContext('2d'), sn = sc.getContext('2d'), r = (a, b) => a + (b - a) * rng();
+  sn.fillStyle = '#000'; sn.fillRect(0, 0, sc.width, sc.height);
+  for (const [c, k] of [[g, PAD.px], [h, PAD.hpx], [sn, PAD.spx]]) c.setTransform(k, 0, 0, k, PAD.w / 2 * k, PAD.d / 2 * k);   // (both in the model's metres: u across, v down)
   const blob = (c, x, z, rad, col, a) => { const gr = c.createRadialGradient(x, z, 0, x, z, rad); gr.addColorStop(0, `rgba(${col},${a})`); gr.addColorStop(1, `rgba(${col},0)`); c.fillStyle = gr; c.fillRect(x - rad, z - rad, rad * 2, rad * 2); };
   /* a pair of ruts (or a footpath: one line) along a smooth curve through pts */
   const curve = (pts, n) => { const out = []; for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < n; k++) { const t = k / n, p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)], t2 = t * t, t3 = t2 * t;
     out.push([0, 1].map(j => 0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t2 + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t3))); } out.push(pts[pts.length - 1]); return out; };
   const line = (c, pl, off, w, style) => { c.beginPath(); pl.forEach((p, i) => { const q = pl[Math.min(i + 1, pl.length - 1)], o = pl[Math.max(i - 1, 0)], dx = q[0] - o[0], dz = q[1] - o[1], L = Math.hypot(dx, dz) || 1, x = p[0] - dz / L * off, z = p[1] + dx / L * off; i ? c.lineTo(x, z) : c.moveTo(x, z); }); c.lineWidth = w; c.strokeStyle = style; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke(); };
-  const ruts = (pts, gauge, w, a, heat) => { const pl = curve(pts, 12); for (const s of [-1, 1]) { line(g, pl, s * gauge / 2, w * 1.6, `rgba(70,62,48,${a * 0.5})`); line(g, pl, s * gauge / 2, w, `rgba(52,46,36,${a})`); line(h, pl, s * gauge / 2, w * 1.4, `rgba(255,255,255,${heat})`); } };
+  const ruts = (pts, gauge, w, a, heat) => { const pl = curve(pts, 12); for (const s of [-1, 1]) { line(g, pl, s * gauge / 2, w * 1.6, `rgba(70,62,48,${a * 0.5})`); line(g, pl, s * gauge / 2, w, `rgba(52,46,36,${a})`); line(h, pl, s * gauge / 2, w * 1.4, `rgba(255,255,255,${heat})`);
+    line(sn, pl, s * gauge / 2, w * 2.4, `rgba(255,255,255,${Math.min(1, a * 0.9)})`); line(sn, pl, s * gauge / 2, w * 1.3, `rgba(255,255,255,${Math.min(1, a * 1.8)})`); } };   // (snow: trodden wider than the dirt shows, bare in the middle)
   // the ground: dirt, patches of dust, darker earth, the last of the grass
   g.fillStyle = '#5b5444'; g.fillRect(-PAD.w / 2, -PAD.d / 2, PAD.w, PAD.d); h.fillStyle = 'rgb(128,128,128)'; h.fillRect(-PAD.w / 2, -PAD.d / 2, PAD.w, PAD.d);
   for (let i = 0; i < 420; i++) { const x = r(-32, 32), z = r(-27, 27), k = rng(); blob(g, x, z, r(0.8, 6), k < 0.4 ? '112,102,80' : k < 0.75 ? '70,64,50' : '78,82,52', r(0.12, 0.35)); }
@@ -30,12 +35,12 @@ function padMat() {
   ruts([[1, -16], [12, -12], [19, -8], [21, -3]], 1.9, 0.3, 0.3, 0.03);   // (to the fuel)
   // footpaths: the HQ, the tents, the dumps, the bunkers and the guns
   const paths = [[[-16, 9], [-8, 12], [2, 13.5], [12, 13.5], [22, 13.5]], [[-16, 9], [-18, 1], [-21, -3], [-21, -10]], [[-12, 8], [-9, -6], [-9, -16]], [[4, 12], [8, -6], [9, -16]], [[-10, 15], [-7, 20]], [[20, 13], [24, 10]], [[-20, 12], [-25, 17]]];
-  for (const p of paths) { const pl = curve(p.map(([x, z]) => [x + r(-0.6, 0.6), z + r(-0.6, 0.6)]), 10); line(g, pl, 0, 1.4, 'rgba(118,108,86,0.35)'); line(g, pl, 0, 0.7, 'rgba(124,114,92,0.4)'); line(h, pl, 0, 1, 'rgba(255,255,255,0.03)'); }
+  for (const p of paths) { const pl = curve(p.map(([x, z]) => [x + r(-0.6, 0.6), z + r(-0.6, 0.6)]), 10); line(g, pl, 0, 1.4, 'rgba(118,108,86,0.35)'); line(g, pl, 0, 0.7, 'rgba(124,114,92,0.4)'); line(h, pl, 0, 1, 'rgba(255,255,255,0.03)'); line(sn, pl, 0, 1.1, 'rgba(255,255,255,0.5)'); }
   // oil under the trucks and the generator, a spill by the fuel, puddles in the ruts
-  for (const [x, z, rad] of [[-9, 3, 1.6], [9, -1, 1.6], [-22, 13, 1.2], [0, 2, 2], [21, -3, 2.6]]) for (let i = 0; i < 4; i++) blob(g, x + r(-1, 1), z + r(-1, 1), rad * r(0.5, 1.1), '30,28,24', 0.45);
-  for (const [x, z, rad] of [[1.3, -19, 1.4], [-1.2, -23, 1], [-6, -6, 1.2], [23, -1, 2.4]]) { blob(g, x, z, rad, '38,40,38', 0.85); blob(h, x, z, rad * 1.2, '0,0,0', 0.5); }
+  for (const [x, z, rad] of [[-9, 3, 1.6], [9, -1, 1.6], [-22, 13, 1.2], [0, 2, 2], [21, -3, 2.6]]) for (let i = 0; i < 4; i++) { blob(g, x + r(-1, 1), z + r(-1, 1), rad * r(0.5, 1.1), '30,28,24', 0.45); blob(sn, x + r(-1, 1), z + r(-1, 1), rad * r(0.9, 1.5), '255,255,255', 0.5); }
+  for (const [x, z, rad] of [[1.3, -19, 1.4], [-1.2, -23, 1], [-6, -6, 1.2], [23, -1, 2.4]]) { blob(g, x, z, rad, '38,40,38', 0.85); blob(h, x, z, rad * 1.2, '0,0,0', 0.5); blob(sn, x, z, rad * 1.3, '255,255,255', 0.9); }
   // heat: where the vehicles stand (the engine's warmth in the ground), the generator's exhaust downwind, round the tents and the HQ
-  for (const [x, z, rad, a] of [[0, 3, 4, 0.35], [0, -4, 3.5, 0.3], [-9, 3, 3, 0.35], [9, -1, 3, 0.35], [-22, 12, 2.5, 0.6], [-24, 10, 3.5, 0.3], [-16, 14, 8, 0.12]]) blob(h, x, z, rad, '255,255,255', a);
+  for (const [x, z, rad, a] of [[0, 3, 4, 0.35], [0, -4, 3.5, 0.3], [-9, 3, 3, 0.35], [9, -1, 3, 0.35], [-22, 12, 2.5, 0.6], [-24, 10, 3.5, 0.3], [-16, 14, 8, 0.12]]) { blob(h, x, z, rad, '255,255,255', a); blob(sn, x, z, rad * 0.9, '255,255,255', Math.min(1, a * 1.6)); }   // (melted where it is warm)
   for (const x of [2, 12, 22]) { h.fillStyle = 'rgba(255,255,255,0.1)'; h.fillRect(x - 5, 15, 10, 6.5); }
   // gravel, and the frayed edge (alpha): the yard fades into the grass over PAD.fray m, the line broken by noise
   const im = g.getImageData(0, 0, W, H), d = im.data, s = 1 / PAD.px;
@@ -46,10 +51,26 @@ function padMat() {
     d[k + 3] = 255 * (1 - smoothstep(-PAD.fray, 0.5, out));
   }
   g.putImageData(im, 0, 0);
-  const tex = srgbTex(new THREE.CanvasTexture(cv)); tex.anisotropy = 4; const htx = new THREE.CanvasTexture(hc);
+  // the snow's mask: r bare ground (the tracks drawn above, broken by noise: drifts and thin spots), g the grain of the snow
+  const sm = sn.getImageData(0, 0, sc.width, sc.height), q = sm.data, ss = 1 / PAD.spx;
+  for (let j = 0, k = 0; j < sc.height; j++) for (let i = 0; i < sc.width; i++, k += 4) {
+    const x = (i + 0.5) * ss - PAD.w / 2, z = (j + 0.5) * ss - PAD.d / 2;
+    q[k] = clamp(q[k] + (vnoise(x * 0.45, z * 0.45, 21) - 0.5) * 150 + (vnoise(x * 2.2, z * 2.2, 22) - 0.5) * 60, 0, 255);
+    q[k + 1] = clamp(128 + (vnoise(x * 0.9, z * 0.9, 23) - 0.5) * 140 + (rng() - 0.5) * 50, 0, 255); q[k + 3] = 255;
+  }
+  sn.putImageData(sm, 0, 0);
+  const tex = srgbTex(new THREE.CanvasTexture(cv)); tex.anisotropy = 4; const htx = new THREE.CanvasTexture(hc), stx = new THREE.CanvasTexture(sc); stx.anisotropy = 4;
   const m = PAD_MAT = sensorMat(new THREE.MeshPhongMaterial({ map: tex, transparent: true, depthWrite: false, shininess: 0, specular: 0, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -6 }));
   m.userData.shared = true;
-  m.userData.extend = sh => { sh.uniforms.uMatHeat = TERRAIN.uHeat; sh.uniforms.tPadHeat = { value: htx }; sh.fragmentShader = 'uniform sampler2D tPadHeat;\n' + sh.fragmentShader.replace('uMatHeat + vHeat * uBaked', `uMatHeat + vHeat * uBaked + (texture2D(tPadHeat, vMapUv).r - 0.5) * ${PAD.heatK.toFixed(2)}`); };
+  m.userData.extend = sh => {
+    Object.assign(sh.uniforms, { uMatHeat: TERRAIN.uHeat, tPadHeat: { value: htx }, tPadSnow: { value: stx }, uPadSnow: TERRAIN.uSnow, uSnowCol: TERRAIN.u.uA });
+    sh.fragmentShader = 'uniform sampler2D tPadHeat, tPadSnow; uniform float uPadSnow; uniform vec3 uSnowCol;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      vec2 padSm = texture2D(tPadSnow, vMapUv).rg; float padCov = uPadSnow * (1.0 - smoothstep(0.3, 0.7, padSm.r));
+      diffuseColor.rgb *= 1.0 - ${PAD.snow.wet.toFixed(2)} * uPadSnow * (1.0 - padCov);   // (wet, churned earth in the tracks)
+      diffuseColor.rgb = mix(diffuseColor.rgb, uSnowCol * (0.9 + 0.2 * padSm.g), padCov);`)
+      .replace('uMatHeat + vHeat * uBaked', `uMatHeat + vHeat * uBaked + (texture2D(tPadHeat, vMapUv).r - 0.5) * ${PAD.heatK.toFixed(2)} + padCov * ${PAD.snow.heat.toFixed(2)}`);
+  };
   m.customProgramCacheKey = () => 'basepad';
   return m;
 }
