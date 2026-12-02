@@ -705,8 +705,9 @@ mechanism or the numbers it was measured at.
 - The gunship's shadow: no model at all. The aircraft's outline seen from above (fuselage, wing, four nacelles, tailplane; the span
   shortened by the bank) is drawn once into a 256² mask of 64 m (`PLANE_SHADOW` in js/gunship.js, `PSH`), blurred by `PSH.blur` 1.6 m
   (from this far up the sun's disc softens the edges and thins the narrow parts), and every lit material dims the direct light by it
-  where the sunbeam through the fragment meets the aircraft's height (`PLANE_SHADE_FS` in `sensorHook`, js/sensor.js; `SU.uPlaneMap`,
-  `uPlaneA`, `uPlaneB`; depth 0.8). It sits over the aircraft's place on the orbit, nose along the left turn, at the height that lays
+  where the sunbeam through the fragment meets the plane of the wings, banked 30° into the left turn (`PLANE_SHADE_FS` in `sensorHook`,
+  js/sensor.js; `SU.uPlaneMap`, `uPlaneA` place and depth 0.8, `uPlaneB` nose, `uPlaneC` right wing, `uPlaneS` sun): crossing the frame
+  the sun is behind the raised outer wing, so the wings' shadow shortens by cos b − sin b·cot(elevation), down to a line at 30°. It sits over the aircraft's place on the orbit, nose along the left turn, at the height that lays
   the shadow through the sensor's point (its distance across × tan of the sun's elevation), so it crosses the frame once an orbit
   whatever the sun's height; none under `PSH.minEl` (12°), faint by moonlight. Property `planeshadow` (on), `?pshadow=0`. Tried first:
   an invisible caster in the sun's shadow map (too sharp: the map has no blur to give), and cloud shadows (taken out at the user's

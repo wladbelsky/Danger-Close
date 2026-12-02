@@ -104,19 +104,19 @@ const GUNSHIP = {
 const TRACKS = [];
 
 /* ===== The gunship's own shadow sweeping over the ground =====
-   No model at all: the aircraft's outline seen from above (fuselage, wing, four nacelles, tailplane; the span shortened by the bank)
-   is drawn once into a small mask, blurred by PSH.blur m (the sun is a disc, not a point: from this far up the edges go soft and the
-   thin parts fade), and every lit material dims the direct light by it where the sunbeam through the fragment meets the aircraft's
-   height (`PLANE_SHADE_FS`, js/sensor.js; uniforms `SU.uPlaneMap`, `uPlaneA`, `uPlaneB`). It flies over the aircraft's place on the
+   No model at all: the aircraft's outline seen from above (fuselage, wing, four nacelles, tailplane) is drawn once into a small mask, blurred by PSH.blur m (the sun is a disc, not a point: from this far up the edges go soft and the
+   thin parts fade), and every lit material dims the direct light by it where the sunbeam through the fragment
+   meets the plane of its wings, banked PSH.bank into the left turn (`PLANE_SHADE_FS`, js/sensor.js; uniforms `SU.uPlaneMap`,
+   `uPlaneA`, `uPlaneB`, `uPlaneC`, `uPlaneS`): the low wing's shadow and the high one's skew as the sun comes round. It flies over the aircraft's place on the
    orbit, nose along the left turn, at the height that lays the shadow through the sensor's point (its distance across × tan of the
    sun's elevation): once an orbit it crosses the frame, whatever the sun's height; none under PSH.minEl, faint by moonlight.
    Property `planeshadow` (`CFG.planeShadow`). */
-const PSH = { size: PSH_SIZE, px: 256, blur: 1.6, depth: 0.8, bank: 22 * DEG, minEl: 12 * DEG, maxH: 2000 };   // the mask's side, m, and pixels; the blur, m; how much of the sun it takes at its darkest
+const PSH = { size: PSH_SIZE, px: 256, blur: 1.6, depth: 0.8, bank: 30 * DEG, minEl: 12 * DEG, maxH: 2000 };   // the mask's side, m, and pixels; the blur, m; how much of the sun it takes at its darkest
 const PLANE_SHADOW = {
   tex: null,
   init() {
-    const N = PSH.px, k = N / PSH.size, cb = Math.cos(PSH.bank), c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
-    const poly = pts => { g.beginPath(); pts.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](N / 2 + x * k, N / 2 + z * cb * k)); g.closePath(); g.fill(); };   // (metres: x to the nose, z to the right wing)
+    const N = PSH.px, k = N / PSH.size, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+    const poly = pts => { g.beginPath(); pts.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](N / 2 + x * k, N / 2 + z * k)); g.closePath(); g.fill(); };   // (metres: x to the nose, z to the right wing)
     const rect = (x0, x1, w, z = 0) => poly([[x0, z - w / 2], [x1, z - w / 2], [x1, z + w / 2], [x0, z + w / 2]]);
     g.fillStyle = '#fff';
     poly([[17, -0.6], [16, -1.6], [13, -2.1], [-11, -2.1], [-18, -1.4], [-23, -0.6], [-23, 0.6], [-18, 1.4], [-11, 2.1], [13, 2.1], [16, 1.6], [17, 0.6]]);   // fuselage, nose and the tail's taper
@@ -133,6 +133,7 @@ const PLANE_SHADOW = {
     if (!CFG.planeShadow || !this.tex || el < PSH.minEl) { A.w = 0; return; }
     const x = camera.position.x, z = camera.position.z, d = Math.hypot(x - CAM_TGT.x, z - CAM_TGT.z), h = Math.min(d * Math.tan(el), PSH.maxH);   // (the shadow through the frame's centre)
     A.set(x, CAM_TGT.y + h, z, PSH.depth * smoothstep(PSH.minEl, PSH.minEl + 6 * DEG, el));
-    B.set(Math.sin(camAz), -Math.cos(camAz), SUN_DIR.x / SUN_DIR.y, SUN_DIR.z / SUN_DIR.y);   // (the nose along the left orbit's tangent; the sun's slope)
+    const cb = Math.cos(PSH.bank), sb = Math.sin(PSH.bank);
+    B.set(Math.sin(camAz), 0, -Math.cos(camAz)); SU.uPlaneC.value.set(Math.cos(camAz) * cb, sb, Math.sin(camAz) * cb); SU.uPlaneS.value.copy(SUN_DIR);   // (the nose along the left orbit's tangent; the right wing, outside the turn, up)
   }
 };

@@ -6,14 +6,15 @@
 const SENSOR_MODES = ['tv', 'wh', 'bh', 'nv'];
 const SENSOR_LABEL = { tv: 'TV', wh: 'IR WHT', bh: 'IR BLK', nv: 'NVG' };
 const SENSOR_INDEX = { tv: 0, wh: 1, bh: 2, nv: 3 };
-const SU = { uThermal: { value: 0 }, uGain: { value: 1 }, uAmbHeat: { value: 0.36 }, uLit: { value: 1 }, uLampMap: { value: null }, uLampRect: { value: new THREE.Vector3(0, 0, 0) }, uCamW: { value: new THREE.Matrix4() }, uPlaneMap: { value: null }, uPlaneA: { value: new THREE.Vector4() }, uPlaneB: { value: new THREE.Vector4() } };   // (uLit: how much light there is, for what is not lit by the lights: smoke, dust, clouds)   // shared by every material
+const SU = { uThermal: { value: 0 }, uGain: { value: 1 }, uAmbHeat: { value: 0.36 }, uLit: { value: 1 }, uLampMap: { value: null }, uLampRect: { value: new THREE.Vector3(0, 0, 0) }, uCamW: { value: new THREE.Matrix4() }, uPlaneMap: { value: null }, uPlaneA: { value: new THREE.Vector4() }, uPlaneB: { value: new THREE.Vector3() }, uPlaneC: { value: new THREE.Vector3() }, uPlaneS: { value: new THREE.Vector3(0, 1, 0) } };   // (uLit: how much light there is, for what is not lit by the lights: smoke, dust, clouds)   // shared by every material
 
 const PSH_SIZE = 64;   // the gunship's shadow mask's side, m (PSH.size in js/gunship.js)
-/* the gunship's shadow (PLANE_SHADOW, js/gunship.js): the sunbeam through the fragment, followed up to the aircraft's height, read in
-   its soft outline; it dims the direct light only. uPlaneA: the aircraft's place (xyz), depth (0: none); uPlaneB: its nose (xz), sun.xz / sun.y */
+/* the gunship's shadow (PLANE_SHADOW, js/gunship.js): the sunbeam through the fragment, followed up to the plane of the aircraft's
+   wings (banked: the low wing's shadow and the high one's fall differently), read in its soft outline there; it dims the direct light
+   only. uPlaneA: the aircraft's place (xyz), depth (0: none); uPlaneB: its nose, uPlaneC: its right wing (unit vectors); uPlaneS: the sun */
 const PLANE_SHADE_FS = `if (uPlaneA.w > 0.0) {
-      vec3 pw = (uCamW * vec4(-vViewPosition, 1.0)).xyz; vec2 pd = pw.xz + uPlaneB.zw * (uPlaneA.y - pw.y) - uPlaneA.xz;
-      vec2 puv = vec2(dot(pd, uPlaneB.xy), dot(pd, vec2(-uPlaneB.y, uPlaneB.x))) / ${PSH_SIZE.toFixed(1)} + 0.5;
+      vec3 pw = (uCamW * vec4(-vViewPosition, 1.0)).xyz, pn = cross(uPlaneB, uPlaneC), pq = pw + uPlaneS * (dot(uPlaneA.xyz - pw, pn) / dot(uPlaneS, pn)) - uPlaneA.xyz;
+      vec2 puv = vec2(dot(pq, uPlaneB), dot(pq, uPlaneC)) / ${PSH_SIZE.toFixed(1)} + 0.5;
       if (all(greaterThan(puv, vec2(0.0))) && all(lessThan(puv, vec2(1.0)))) { float psh = 1.0 - uPlaneA.w * texture2D(uPlaneMap, puv).a; reflectedLight.directDiffuse *= psh; reflectedLight.directSpecular *= psh; }
     }
     `;
@@ -27,9 +28,9 @@ function sensorHook(shader) {
   let fs = shader.fragmentShader;
   if (this.isMeshPhongMaterial && !this.userData.noLamp) {   // the lamps' light (js/lights.js): a map of it seen from above, read at the fragment's place in the world
     shader.uniforms.uLampMap = SU.uLampMap; shader.uniforms.uLampRect = SU.uLampRect; shader.uniforms.uCamW = SU.uCamW;
-    shader.uniforms.uPlaneMap = SU.uPlaneMap; shader.uniforms.uPlaneA = SU.uPlaneA; shader.uniforms.uPlaneB = SU.uPlaneB;
+    shader.uniforms.uPlaneMap = SU.uPlaneMap; shader.uniforms.uPlaneA = SU.uPlaneA; shader.uniforms.uPlaneB = SU.uPlaneB; shader.uniforms.uPlaneC = SU.uPlaneC; shader.uniforms.uPlaneS = SU.uPlaneS;
     fs = fs.replace('#include <aomap_fragment>', PLANE_SHADE_FS + '#include <aomap_fragment>');   // the gunship's shadow on the sun's light (js/gunship.js: PLANE_SHADOW)
-    fs = 'uniform sampler2D uLampMap, uPlaneMap; uniform vec3 uLampRect; uniform mat4 uCamW; uniform vec4 uPlaneA, uPlaneB;\n' + fs.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * texture2D(uLampMap, ((uCamW * vec4(-vViewPosition, 1.0)).xz - uLampRect.xy) * uLampRect.z + 0.5).rgb;\n#include <opaque_fragment>');
+    fs = 'uniform sampler2D uLampMap, uPlaneMap; uniform vec3 uLampRect; uniform mat4 uCamW; uniform vec4 uPlaneA; uniform vec3 uPlaneB, uPlaneC, uPlaneS;\n' + fs.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * texture2D(uLampMap, ((uCamW * vec4(-vViewPosition, 1.0)).xz - uLampRect.xy) * uLampRect.z + 0.5).rgb;\n#include <opaque_fragment>');
   }
   shader.fragmentShader = 'uniform float uThermal, uGain, uAmbHeat, uMatHeat, uBaked, uAlbK; varying float vHeat;\n' + fs.replace('#include <opaque_fragment>', `#include <opaque_fragment>
     if (uThermal > 0.5) {
