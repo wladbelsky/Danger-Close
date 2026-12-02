@@ -702,3 +702,11 @@ mechanism or the numbers it was measured at.
   round the aim (m). The Shilka: `vol` 4 (some 40 rounds a second, was 10), spread 4.5. The bursts keep their ticks, length and draws
   from `AA_RNG` (the volley's other rounds scatter from `AA_SPRAY`, a stream of its own): a first try at 50 rounds a second with longer
   bursts shifted the fights (the gunship's picks follow `aaShotT`) and broke five scenario tests. Looks only: the AA does no damage. v=159.
+- Cloud shadows: the shadows of clouds high overhead (none drawn: only the ones under the aircraft are) slide over the land on the
+  wind. In every lit material (`sensorHook`, js/sensor.js: `CLOUD_SHADE_FS` before `aomap_fragment`) the direct light (sun or moon) is
+  dimmed by a tiling, equalised noise texture (`CLOUD_SHADE.tex`, 256², js/weather.js) read in world xz at two scales (`CS_TILE` 1600 /
+  620 m) drifting with `WIND` at `CS_CFG.speed` (11 m/s), the upper layer 12° off; the point is taken along the sun's direction, so a
+  tree top and the ground under it share a shadow. Uniforms `SU.uCloudMap`, `uCloudA` (offsets), `uCloudB` (depth, threshold, sun
+  slope). The cover is property `cloudshadows` (%, default 40; `?cshade=N`; threshold from the two layers' mix measured once,
+  `CLOUD_SHADE.cut`), depth `CS_CFG.depth` 0.72, faded out under overcast and fog. The sky light stays, so thermal barely shows it.
+  Two texture reads per lit fragment, no new geometry or programs. Sheets: `-g "cloud shadows"` → cloud-shadows.png / .gif. v=160.

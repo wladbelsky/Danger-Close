@@ -6,8 +6,20 @@
 const SENSOR_MODES = ['tv', 'wh', 'bh', 'nv'];
 const SENSOR_LABEL = { tv: 'TV', wh: 'IR WHT', bh: 'IR BLK', nv: 'NVG' };
 const SENSOR_INDEX = { tv: 0, wh: 1, bh: 2, nv: 3 };
-const SU = { uThermal: { value: 0 }, uGain: { value: 1 }, uAmbHeat: { value: 0.36 }, uLit: { value: 1 }, uLampMap: { value: null }, uLampRect: { value: new THREE.Vector3(0, 0, 0) }, uCamW: { value: new THREE.Matrix4() } };   // (uLit: how much light there is, for what is not lit by the lights: smoke, dust, clouds)   // shared by every material
+const SU = { uThermal: { value: 0 }, uGain: { value: 1 }, uAmbHeat: { value: 0.36 }, uLit: { value: 1 }, uLampMap: { value: null }, uLampRect: { value: new THREE.Vector3(0, 0, 0) }, uCamW: { value: new THREE.Matrix4() }, uCloudMap: { value: null }, uCloudA: { value: new THREE.Vector4() }, uCloudB: { value: new THREE.Vector4() } };   // (uLit: how much light there is, for what is not lit by the lights: smoke, dust, clouds)   // shared by every material
 
+/* the shadows of clouds high overhead (none of them in the frame: only the ones under the aircraft are drawn) sliding over the land on the
+   wind: a tiling noise in the world's xz read twice at two scales (CLOUD_SHADE in js/weather.js moves them, sets the cover and the depth),
+   the point taken along the sun's direction to the cloud layer (a tree top and the ground under it in the same shadow); it dims the
+   direct light only, the sky's stays. uCloudA: the two layers' offsets; uCloudB: depth (0: none), threshold, -sun.xz / sun.y */
+const CS_TILE = [1600, 620];   // the two layers' tiles, m (js/weather.js moves them)
+const CLOUD_SHADE_FS = `if (uCloudB.x > 0.0) {
+      vec3 cw = (uCamW * vec4(-vViewPosition, 1.0)).xyz; vec2 cp = cw.xz + uCloudB.zw * cw.y;
+      float cn = texture2D(uCloudMap, cp * ${(1 / CS_TILE[0]).toFixed(7)} + uCloudA.xy).r * 0.68 + texture2D(uCloudMap, cp * ${(1 / CS_TILE[1]).toFixed(7)} + uCloudA.zw).r * 0.32;
+      float csh = 1.0 - uCloudB.x * smoothstep(uCloudB.y - 0.045, uCloudB.y + 0.045, cn);
+      reflectedLight.directDiffuse *= csh; reflectedLight.directSpecular *= csh;
+    }
+    `;
 /* the one hook every material uses (a single function source: one program per material kind, no variants) */
 function sensorHook(shader) {
   shader.uniforms.uThermal = SU.uThermal; shader.uniforms.uGain = SU.uGain; shader.uniforms.uAmbHeat = SU.uAmbHeat;
@@ -18,7 +30,9 @@ function sensorHook(shader) {
   let fs = shader.fragmentShader;
   if (this.isMeshPhongMaterial && !this.userData.noLamp) {   // the lamps' light (js/lights.js): a map of it seen from above, read at the fragment's place in the world
     shader.uniforms.uLampMap = SU.uLampMap; shader.uniforms.uLampRect = SU.uLampRect; shader.uniforms.uCamW = SU.uCamW;
-    fs = 'uniform sampler2D uLampMap; uniform vec3 uLampRect; uniform mat4 uCamW;\n' + fs.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * texture2D(uLampMap, ((uCamW * vec4(-vViewPosition, 1.0)).xz - uLampRect.xy) * uLampRect.z + 0.5).rgb;\n#include <opaque_fragment>');
+    shader.uniforms.uCloudMap = SU.uCloudMap; shader.uniforms.uCloudA = SU.uCloudA; shader.uniforms.uCloudB = SU.uCloudB;
+    fs = fs.replace('#include <aomap_fragment>', CLOUD_SHADE_FS + '#include <aomap_fragment>');   // the clouds' shadows on the sun's light (js/weather.js: CLOUD_SHADE)
+    fs = 'uniform sampler2D uLampMap, uCloudMap; uniform vec3 uLampRect; uniform mat4 uCamW; uniform vec4 uCloudA, uCloudB;\n' + fs.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * texture2D(uLampMap, ((uCamW * vec4(-vViewPosition, 1.0)).xz - uLampRect.xy) * uLampRect.z + 0.5).rgb;\n#include <opaque_fragment>');
   }
   shader.fragmentShader = 'uniform float uThermal, uGain, uAmbHeat, uMatHeat, uBaked, uAlbK; varying float vHeat;\n' + fs.replace('#include <opaque_fragment>', `#include <opaque_fragment>
     if (uThermal > 0.5) {

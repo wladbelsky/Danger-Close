@@ -16,7 +16,7 @@ const WEATHER = {
       for (let k = 0; k < randi(6, 9); k++) { const it = this.fx.items[i * 9 + k], a = rand(0, TAU), r = rand(0, 34); c.puffs.push({ it, ox: Math.cos(a) * r * 1.5, oy: rand(-5, 5), oz: Math.sin(a) * r, s: rand(22, 40), a: rand(0.3, 0.55) }); it.rot = rand(0, TAU); }
       this.clouds.push(c);
     }
-    this.pick(true);
+    this.pick(true); CLOUD_SHADE.init();
   },
   /* the weather now: the setting, or one drawn for the season */
   pick(first) {
@@ -38,7 +38,7 @@ const WEATHER = {
     let moving = false;
     for (const n in this.k) { const t = n === this.kind ? 1 : 0, v = this.k[n]; if (v !== t) { this.k[n] = v + clamp(t - v, -dt / 25, dt / 25); moving = true; } }
     if (moving) envTimer = Math.min(envTimer, 0.5);   // (the light follows the change)
-    this.precip(dt); this.drift(dt);
+    this.precip(dt); this.drift(dt); CLOUD_SHADE.update(dt);
   },
   /* rain and snow: streaks falling through the air round the point the sensor is on */
   precip(dt) {
@@ -72,6 +72,40 @@ const WEATHER = {
   }
 };
 const _wcol = new THREE.Color();
+
+/* ===== The shadows of clouds high overhead sliding over the land (drawn in every lit material: CLOUD_SHADE_FS, js/sensor.js) =====
+   A tiling noise (CS_N² texels, equalised: its values spread evenly over 0..1) read at two scales that drift on the wind at slightly
+   different speeds and headings, so the shapes change as they pass. The cover is the share of the land in shadow (property
+   `cloudshadows`, %), the threshold for it measured once on the two layers' mix (`cut`). They fade out under overcast and fog (the sky is
+   one cloud then) and are as deep in moonlight as in sunlight. Its own random stream: the map's draws are untouched. */
+const CS_N = 256, CS_CFG = { depth: 0.72, speed: 11, edge: 0.045 };   // how much of the direct light a cloud takes; the clouds' speed, m/s
+const CLOUD_SHADE = {
+  tex: null, q: null, a: [0, 0, 0, 0],
+  init() {
+    const rng = mulberry32(0xc10d5ade), N = CS_N, v = new Float32Array(N * N);
+    for (const [g, w] of [[4, 1], [8, 0.5], [16, 0.27], [32, 0.13], [64, 0.06]]) {   // value noise on periodic lattices: it tiles
+      const L = new Float32Array(g * g).map(() => rng()), c = N / g;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const fx = x / c, fy = y / c, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = smoothstep(0, 1, fx - x0), ty = smoothstep(0, 1, fy - y0), x1 = (x0 + 1) % g, y1 = (y0 + 1) % g;
+        v[y * N + x] += w * lerp(lerp(L[y0 * g + x0], L[y0 * g + x1], tx), lerp(L[y1 * g + x0], L[y1 * g + x1], tx), ty);
+      }
+    }
+    const ord = Array.from(v.keys()).sort((i, j) => v[i] - v[j]), d = new Uint8Array(N * N * 4), e = new Float32Array(N * N);
+    ord.forEach((k, r) => { e[k] = r / (N * N - 1); d[k * 4] = Math.round(e[k] * 255); d[k * 4 + 3] = 255; });   // (equalised)
+    const t = this.tex = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+    const q = this.q = new Float32Array(4096); for (let i = 0; i < q.length; i++) q[i] = e[(rng() * N * N) | 0] * 0.68 + e[(rng() * N * N) | 0] * 0.32; q.sort();
+    SU.uCloudMap.value = t; for (let i = 0; i < 4; i++) this.a[i] = rng();
+  },
+  cut(cover) { return this.q[clamp(Math.round((1 - cover) * (this.q.length - 1)), 0, this.q.length - 1)]; },   // the threshold that leaves `cover` of the land in shadow
+  update(dt) {
+    const cover = clamp(CFG.cloudShadows / 100, 0, 1), k = CS_CFG.depth * (1 - Math.max(WEATHER.overcast, WEATHER.k.fog)) * (cover > 0 ? 1 : 0), B = SU.uCloudB.value;
+    const wl = Math.hypot(WIND.x, WIND.z) || 1, ux = -WIND.x / wl, uz = -WIND.z / wl, sp = CS_CFG.speed * dt, a = this.a, r = 0.21;   // (the offsets go against the wind: the pattern moves with it; the upper layer a little off its heading)
+    a[0] = (a[0] + ux * sp / CS_TILE[0]) % 1; a[1] = (a[1] + uz * sp / CS_TILE[0]) % 1;
+    a[2] = (a[2] + (ux * Math.cos(r) - uz * Math.sin(r)) * sp * 0.8 / CS_TILE[1]) % 1; a[3] = (a[3] + (ux * Math.sin(r) + uz * Math.cos(r)) * sp * 0.8 / CS_TILE[1]) % 1;
+    SU.uCloudA.value.set(a[0], a[1], a[2], a[3]);
+    const sy = Math.max(SUN_DIR.y, 0.25); B.set(k, this.cut(cover), -SUN_DIR.x / sy, -SUN_DIR.z / sy);
+  }
+};
 
 /* ===== Anti-aircraft fire and flares =====
    In a fight the enemy's air defence near the sensor's point fires up at the aircraft: bursts of tracers from the guns that are made

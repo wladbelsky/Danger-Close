@@ -822,3 +822,41 @@ test('road craters', async ({ wp }) => {
   }
   await sheet(wp, shots.concat(det.slice(1)), 2, 'road-craters.png');
 });
+
+/* ===== the shadows of clouds overhead (CLOUD_SHADE, js/weather.js) =====
+   -g "cloud shadows" → test-results/cloud-shadows.png (each row off / on: TV by day, white-hot by day, night vision at night, TV at
+   sunset) and cloud-shadows.gif (TV by day, the clouds sped up ×CS_GIF.fast so they cross the frame in the clip). */
+const CS_GIF = { w: 480, h: 270, frames: 60, fps: 10, colors: 64, fast: 8 };
+const CS_Q = '?seed=11&season=summer&weather=clear&clouds=0&transit=0&hud=0&az=135&peace=0&weapons=g25';
+test('cloud shadows', async ({ wp }) => {
+  await wp.page.setViewportSize({ width: 960, height: 540 });
+  await wp.boot({ query: CS_Q + '&hour=11&zoom=45' });
+  const shots = [];
+  for (const [m, h] of [['tv', 11], ['wh', 11], ['nv', 23.5], ['tv', 19.2]]) for (const on of [0, 45]) {
+    await wp.run(([m, h, on]) => { CFG.fixedHour = h; CFG.cloudShadows = on; (SENSOR.manual = true, SENSOR).set(m); updateEnvironment(); CLOUD_SHADE.update(0); __t.render(); }, [m, h, on]);
+    shots.push((await wp.page.screenshot()).toString('base64'));
+  }
+  await sheet(wp, shots, 2, 'cloud-shadows.png');
+});
+test('cloud shadows gif', async ({ wp }) => {
+  test.setTimeout(6 * 60 * 1000);
+  await wp.page.setViewportSize({ width: 960, height: 540 });
+  await wp.boot({ query: CS_Q + '&hour=11&zoom=30' });
+  await wp.run((k) => { CS_CFG.speed *= k; CFG.cloudShadows = 45; GUNSHIP.nextWander = 1e9; }, CS_GIF.fast);
+  const frames = [];
+  for (let i = 0; i < CS_GIF.frames; i++) {
+    await wp.sim(1 / CS_GIF.fps);
+    const b64 = await wp.run(([w, h]) => {
+      __t.render(); const c = window.__csC || (window.__csC = Object.assign(document.createElement('canvas'), { width: w, height: h })), g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high'; g.drawImage(renderer.domElement, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data; let s = ''; for (let j = 0; j < d.length; j += 0x8000) s += String.fromCharCode.apply(null, d.subarray(j, j + 0x8000));
+      return btoa(s);
+    }, [CS_GIF.w, CS_GIF.h]);
+    frames.push(new Uint8Array(Buffer.from(b64, 'base64')));
+  }
+  const { GIFEncoder, quantize, applyPalette } = require('gifenc');
+  const all = new Uint8Array(frames[0].length * Math.ceil(frames.length / 3)); frames.filter((f, i) => i % 3 === 0).forEach((f, i) => all.set(f, i * f.length));
+  const palette = quantize(all, CS_GIF.colors), gif = GIFEncoder();
+  frames.forEach((f, i) => gif.writeFrame(applyPalette(f, palette), CS_GIF.w, CS_GIF.h, i ? { delay: 1000 / CS_GIF.fps } : { palette, delay: 1000 / CS_GIF.fps, repeat: 0 }));
+  gif.finish(); fs.mkdirSync(OUT, { recursive: true }); fs.writeFileSync(path.join(OUT, 'cloud-shadows.gif'), gif.bytes());
+});

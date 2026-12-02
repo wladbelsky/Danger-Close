@@ -188,6 +188,14 @@ const WE_PROPERTIES = {
   "min": 0,
   "max": 100
  },
+ "cloudshadows": {
+  "order": 15,
+  "text": "Cloud shadows on the ground, %",
+  "type": "slider",
+  "value": 40,
+  "min": 0,
+  "max": 100
+ },
  "w_g25": {
   "order": 20,
   "text": "25 mm Gatling (GAU-12)",
