@@ -267,7 +267,6 @@ function fitShadow() {
   _shp.copy(CAM_TGT).applyMatrix4(_shi); _shp.x = Math.round(_shp.x / texel) * texel; _shp.y = Math.round(_shp.y / texel) * texel; _shp.applyMatrix4(_shm);
   sunLight.target.position.copy(_shp); sunLight.position.copy(_shp).addScaledVector(SUN_DIR, 800);
   sunLight.target.updateMatrixWorld();
-  PLANE_SHADOW.update();
 }
 
 /* ---- main loop ---- */
@@ -324,7 +323,7 @@ function perfReport(sec = 30) {
     console.log('perfReport ' + JSON.stringify(out)); res(out);
   }, sec * 1000));
 }
-function renderFrame() { frameFx(); INF.update(); if (CFG.shadows) fitShadow(); SENSOR.render(); HUD.draw(); }
+function renderFrame() { frameFx(); INF.update(); PLANE_SHADOW.update(); if (CFG.shadows) fitShadow(); SENSOR.render(); HUD.draw(); }
 /* the effects' buffers from the state the steps left, once a frame (a slow frame runs several steps: built and sorted once, not each) */
 function frameFx() {
   for (const f of FX_FLUSH || (FX_FLUSH = [FX.flash, FX.fire, FX.smoke, FX.screen, FX.dust, FX.puff, FX.flare, WEATHER.fx])) f.flush(camera);   // (the sprite pools)

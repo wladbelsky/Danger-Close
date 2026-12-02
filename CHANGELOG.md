@@ -702,10 +702,12 @@ mechanism or the numbers it was measured at.
   round the aim (m). The Shilka: `vol` 4 (some 40 rounds a second, was 10), spread 4.5. The bursts keep their ticks, length and draws
   from `AA_RNG` (the volley's other rounds scatter from `AA_SPRAY`, a stream of its own): a first try at 50 rounds a second with longer
   bursts shifted the fights (the gunship's picks follow `aaShotT`) and broke five scenario tests. Looks only: the AA does no damage. v=159.
-- The gunship's shadow: a plain outline of the aircraft seen from above (fuselage, wing, four nacelles, tailplane, a swept fin; boxes
-  and flat plates, `PLANE_SHADOW` in js/gunship.js) casts the sun's shadow but is never drawn: it is on layer `PSH.layer` (1), which only
-  the shadow camera enables. It flies over the aircraft's place on the orbit, nose along the left turn, banked 22° into it, at the height
-  that lays its shadow through the sensor's point (its distance across × tan of the sun's elevation, kept under the shadow camera:
-  `PSH.maxD`), so the shadow crosses the frame once an orbit whatever the sun's height; none with the sun under `PSH.minEl` (12°);
-  by moonlight the same, faint. Updated from `fitShadow`. Property `planeshadow` (on), `?pshadow=0`. A try at cloud shadows (a noise
-  texture dimming the direct light) was taken out at the user's request. Sheets: `-g "plane shadow"` → plane-shadow.png / .gif. v=160.
+- The gunship's shadow: no model at all. The aircraft's outline seen from above (fuselage, wing, four nacelles, tailplane; the span
+  shortened by the bank) is drawn once into a 256² mask of 64 m (`PLANE_SHADOW` in js/gunship.js, `PSH`), blurred by `PSH.blur` 1.6 m
+  (from this far up the sun's disc softens the edges and thins the narrow parts), and every lit material dims the direct light by it
+  where the sunbeam through the fragment meets the aircraft's height (`PLANE_SHADE_FS` in `sensorHook`, js/sensor.js; `SU.uPlaneMap`,
+  `uPlaneA`, `uPlaneB`; depth 0.8). It sits over the aircraft's place on the orbit, nose along the left turn, at the height that lays
+  the shadow through the sensor's point (its distance across × tan of the sun's elevation), so it crosses the frame once an orbit
+  whatever the sun's height; none under `PSH.minEl` (12°), faint by moonlight. Property `planeshadow` (on), `?pshadow=0`. Tried first:
+  an invisible caster in the sun's shadow map (too sharp: the map has no blur to give), and cloud shadows (taken out at the user's
+  request). Sheets: `-g "plane shadow"` → plane-shadow.png / .gif. v=160.

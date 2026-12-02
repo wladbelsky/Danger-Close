@@ -104,37 +104,35 @@ const GUNSHIP = {
 const TRACKS = [];
 
 /* ===== The gunship's own shadow sweeping over the ground =====
-   A plain outline of the aircraft seen from above (fuselage, wing, nacelles, tailplane, fin: boxes and flat plates, no detail) that
-   only the sun's shadow pass sees: it is on layer PSH.layer, which the shadow camera enables and the sensor's camera does not, so it
-   can never be in the picture. It flies where the aircraft is (over its place on the orbit, nose along the left turn, banked into it),
-   but at the height that lays its shadow through the point the sensor looks at (its distance across × tan of the sun's elevation):
-   once an orbit the shadow crosses the frame, whatever the sun's height. Kept under the shadow camera (`maxD` along the sunbeam from
-   the ground); by moonlight the same, fainter. Property `planeshadow` (`CFG.planeShadow`), shadows on. */
-const PSH = { layer: 1, bank: 22 * DEG, maxD: 760, minEl: 12 * DEG };
-const _psA = new V3(), _psE = new THREE.Euler(0, 0, 0, 'YXZ');
+   No model at all: the aircraft's outline seen from above (fuselage, wing, four nacelles, tailplane; the span shortened by the bank)
+   is drawn once into a small mask, blurred by PSH.blur m (the sun is a disc, not a point: from this far up the edges go soft and the
+   thin parts fade), and every lit material dims the direct light by it where the sunbeam through the fragment meets the aircraft's
+   height (`PLANE_SHADE_FS`, js/sensor.js; uniforms `SU.uPlaneMap`, `uPlaneA`, `uPlaneB`). It flies over the aircraft's place on the
+   orbit, nose along the left turn, at the height that lays the shadow through the sensor's point (its distance across × tan of the
+   sun's elevation): once an orbit it crosses the frame, whatever the sun's height; none under PSH.minEl, faint by moonlight.
+   Property `planeshadow` (`CFG.planeShadow`). */
+const PSH = { size: PSH_SIZE, px: 256, blur: 1.6, depth: 0.8, bank: 22 * DEG, minEl: 12 * DEG, maxH: 2000 };   // the mask's side, m, and pixels; the blur, m; how much of the sun it takes at its darkest
 const PLANE_SHADOW = {
-  obj: null,
+  tex: null,
   init() {
-    const parts = [], plate = (pts, y, t) => { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))), g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.translate(0, y + t / 2, 0); return g; };
-    const bx = (sx, sy, sz, x, y, z) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z);
-    // (metres, nose +x, the left wing -z; the plates drawn in x, z)
-    parts.push(bx(24, 4.2, 4.3, 0.5, 0, 0), bx(3.2, 3.4, 3.4, 14, -0.2, 0), bx(1.6, 2.4, 2.4, 16.2, -0.4, 0), bx(8, 3, 3.2, -15.5, 0.6, 0), bx(4, 1.8, 1.8, -21, 1.2, 0));   // fuselage: body, nose, radome, the tail's taper
-    parts.push(plate([[5.2, 0], [4, 20.2], [1.6, 20.2], [-0.6, 0], [1.6, -20.2], [4, -20.2]], 2.3, 0.6));   // the high wing, both halves in one plate
-    for (const z of [-10.3, -5.1, 5.1, 10.3]) parts.push(bx(7.5, 1.3, 1.4, 5.5, 1.6, z), bx(0.4, 0.3, 4.1, 9.4, 1.6, z));   // four nacelles; the props a thin bar (a spinning disc throws no shadow worth drawing)
-    parts.push(plate([[-17, 0], [-17.6, 7.8], [-19.8, 7.8], [-21.2, 0], [-19.8, -7.8], [-17.6, -7.8]], 1.6, 0.4));   // tailplane
-    { const f = new THREE.ExtrudeGeometry(new THREE.Shape([[-16.5, 1.5], [-23.2, 1.5], [-23.6, 9.6], [-20.6, 9.6]].map(p => new THREE.Vector2(p[0], p[1]))), { depth: 0.5, bevelEnabled: false }); parts.push(f.translate(0, 0, -0.25)); }   // the fin, its leading edge swept
-    const geo = mergeGeos(parts.map(g => [g, 0xffffff])), m = sensorMat(new THREE.MeshPhongMaterial({ colorWrite: false, depthWrite: false }));
-    const o = this.obj = new THREE.Mesh(geo, m); o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; o.layers.set(PSH.layer);
-    sunLight.shadow.camera.layers.enable(PSH.layer); scene.add(o);
+    const N = PSH.px, k = N / PSH.size, cb = Math.cos(PSH.bank), c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d');
+    const poly = pts => { g.beginPath(); pts.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](N / 2 + x * k, N / 2 + z * cb * k)); g.closePath(); g.fill(); };   // (metres: x to the nose, z to the right wing)
+    const rect = (x0, x1, w, z = 0) => poly([[x0, z - w / 2], [x1, z - w / 2], [x1, z + w / 2], [x0, z + w / 2]]);
+    g.fillStyle = '#fff';
+    poly([[17, -0.6], [16, -1.6], [13, -2.1], [-11, -2.1], [-18, -1.4], [-23, -0.6], [-23, 0.6], [-18, 1.4], [-11, 2.1], [13, 2.1], [16, 1.6], [17, 0.6]]);   // fuselage, nose and the tail's taper
+    poly([[5.2, 0], [4, 20.2], [1.6, 20.2], [-0.6, 0], [1.6, -20.2], [4, -20.2]]);   // the wing
+    for (const z of [-10.3, -5.1, 5.1, 10.3]) { rect(-2, 9.2, 1.4, z); rect(9.2, 9.7, 3.6, z); }   // nacelles, the props a blur
+    poly([[-17, 0], [-17.6, 7.8], [-19.8, 7.8], [-21.2, 0], [-19.8, -7.8], [-17.6, -7.8]]);   // tailplane
+    const b = document.createElement('canvas'); b.width = b.height = N; const bg = b.getContext('2d'); bg.filter = `blur(${(PSH.blur * k).toFixed(1)}px)`; bg.drawImage(c, 0, 0);   // (the sharp outline blurred as one)
+    const t = this.tex = new THREE.CanvasTexture(b); t.flipY = false; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    SU.uPlaneMap.value = t;
   },
-  /* from fitShadow: the aircraft's place, the sun's height → where the outline flies this frame */
+  /* once a frame: the aircraft's place, its heading and the sun's height → where the outline is */
   update() {
-    const o = this.obj; if (!o) return;
-    o.visible = CFG.planeShadow;
-    const el = Math.asin(clamp(SUN_DIR.y, -1, 1)); if (!o.visible || el < PSH.minEl) { o.visible = false; return; }
-    _psA.set(camera.position.x, 0, camera.position.z);
-    const d = Math.hypot(_psA.x - CAM_TGT.x, _psA.z - CAM_TGT.z), h = Math.min(d * Math.tan(el), PSH.maxD * Math.sin(el));   // (the shadow through the frame's centre; no higher than the shadow camera reaches)
-    o.position.set(_psA.x, CAM_TGT.y + h, _psA.z);
-    _psE.set(-PSH.bank, Math.PI / 2 - camAz, 0); o.rotation.copy(_psE);   // (heading: the left orbit's tangent; the left wing down into the turn)
+    const A = SU.uPlaneA.value, B = SU.uPlaneB.value, el = Math.asin(clamp(SUN_DIR.y, -1, 1));
+    if (!CFG.planeShadow || !this.tex || el < PSH.minEl) { A.w = 0; return; }
+    const x = camera.position.x, z = camera.position.z, d = Math.hypot(x - CAM_TGT.x, z - CAM_TGT.z), h = Math.min(d * Math.tan(el), PSH.maxH);   // (the shadow through the frame's centre)
+    A.set(x, CAM_TGT.y + h, z, PSH.depth * smoothstep(PSH.minEl, PSH.minEl + 6 * DEG, el));
+    B.set(Math.sin(camAz), -Math.cos(camAz), SUN_DIR.x / SUN_DIR.y, SUN_DIR.z / SUN_DIR.y);   // (the nose along the left orbit's tangent; the sun's slope)
   }
 };
