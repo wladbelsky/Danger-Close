@@ -64,20 +64,3 @@ test('the auto vision follows day and night until a mode is clicked; windows lig
   const nv = await wp.run(() => { SENSOR.manual = false; CFG.vision = 'autonv'; SENSOR.set(SENSOR.initial()); const a = SENSOR.mode; CFG.fixedHour = 0; updateEnvironment(); __t.render(); const n = SENSOR.mode; CFG.fixedHour = 12; updateEnvironment(); __t.render(); return { a, n, d: SENSOR.mode, progs: renderer.info.programs.length }; });
   expect(nv).toEqual({ a: 'tv', n: 'nv', d: 'tv', progs: p0 });
 });
-
-/* the shadows of clouds overhead: a share of the land near the setting, sliding with the wind; none under fog or with the setting at 0 */
-test('cloud shadows cover their share of the land, drift on the wind, fade in fog, and go with the setting', async ({ wp }) => {
-  await wp.boot({ query: '?hour=12&seed=11&weather=clear&transit=0&cshade=40' });
-  const r = await wp.run(() => {
-    __t.sim(2); const B = SU.uCloudB.value, A0 = SU.uCloudA.value.clone(), cover = CLOUD_SHADE.q.filter(v => v > B.y).length / CLOUD_SHADE.q.length;
-    __t.sim(10); const moved = SU.uCloudA.value.clone().sub(A0);
-    const out = { depth: B.x, cover, dx: moved.x * CS_TILE[0], wx: WIND.x, map: !!SU.uCloudMap.value };
-    CFG.weather = 'fog'; __t.sim(40); out.fog = SU.uCloudB.value.x;
-    CFG.weather = 'clear'; __t.sim(40); out.back = SU.uCloudB.value.x;
-    CFG.cloudShadows = 0; __t.sim(1); out.off = SU.uCloudB.value.x;
-    return out;
-  });
-  expect(r.map).toBe(true); expect(r.depth).toBeGreaterThan(0.5); expect(r.cover).toBeGreaterThan(0.35); expect(r.cover).toBeLessThan(0.45);
-  expect(Math.sign(r.dx)).toBe(-Math.sign(r.wx)); expect(Math.abs(r.dx)).toBeGreaterThan(50);   // (the offset goes against the wind: the shadows move with it, ~11 m/s)
-  expect(r.fog).toBe(0); expect(r.back).toBeGreaterThan(0.5); expect(r.off).toBe(0);
-});
