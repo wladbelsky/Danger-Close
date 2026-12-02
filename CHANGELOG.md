@@ -702,3 +702,6 @@ mechanism or the numbers it was measured at.
   round the aim (m). The Shilka: `vol` 4 (some 40 rounds a second, was 10), spread 4.5. The bursts keep their ticks, length and draws
   from `AA_RNG` (the volley's other rounds scatter from `AA_SPRAY`, a stream of its own): a first try at 50 rounds a second with longer
   bursts shifted the fights (the gunship's picks follow `aaShotT`) and broke five scenario tests. Looks only: the AA does no damage. v=159.
+- The settings drawer in a browser: the railgun back under Weapons. "Every property an order of its own" had moved it to order 30, the
+  drawer's first slot of Fight & music; its `GROUPS` now 20–30 weapons, 31–39 fight & music (WE lists by order, no groups: it was
+  right there). The drawer test checks the weapons, and only they, sit under Weapons. v=161.

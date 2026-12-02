@@ -38,8 +38,10 @@ test('in a browser the settings panel lists every property and feeds the same li
     const c = ctl('w_b40'); c.checked = true; c.dispatchEvent(new Event('change'));
     const t = ctl('callsign'); t.value = 'hammer 11'; t.dispatchEvent(new Event('change'));
     const fixed = ctl('fixedhour').closest('.cfg-row').style.display;
-    return { gear: !!document.getElementById('cfgGear'), missing, b40: CFG.weapons.includes('b40'), call: CFG.callsign, fixedHidden: fixed === 'none', saved: JSON.parse(localStorage.getItem('dangerclose.settings.v1')).props.w_b40 };
+    const sec = k => { let n = ctl(k).closest('.cfg-row'); while (n && !n.classList.contains('cfg-sec')) n = n.previousElementSibling; return n && n.textContent; };
+    const misplaced = keys.filter(k => (sec(k) === 'Weapons') !== k.startsWith('w_'));
+    return { misplaced, gear: !!document.getElementById('cfgGear'), missing, b40: CFG.weapons.includes('b40'), call: CFG.callsign, fixedHidden: fixed === 'none', saved: JSON.parse(localStorage.getItem('dangerclose.settings.v1')).props.w_b40 };
   });
-  expect(r.gear).toBe(true); expect(r.missing).toEqual([]); expect(r.b40).toBe(true); expect(r.call).toBe('HAMMER 11');
+  expect(r.gear).toBe(true); expect(r.missing).toEqual([]); expect(r.misplaced, 'the weapons, and only they, under Weapons').toEqual([]); expect(r.b40).toBe(true); expect(r.call).toBe('HAMMER 11');
   expect(r.fixedHidden, 'a fixed hour only with the fixed time mode').toBe(true); expect(r.saved).toBe(true);
 });
