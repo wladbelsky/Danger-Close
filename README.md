@@ -140,7 +140,7 @@ lamps and memory. Run it once in silence and once in a fight with music.
 - About 2 × 2 km, made from a **seed** (0 = a new map every start): gentle hills, lakes and a river, a town and villages,
   a station on the railway, farms, roads with bridges, fields and forests.
 - **Seasons** by the PC date (or fixed): spring green, autumn colours, snow and bare trees in winter.
-- **Weather**: rain, snow, fog, clouds drifting under the aircraft; anti-aircraft fire rising past the lens — from the
+- **Weather**: rain, snow, fog, clouds drifting under the aircraft, trees and their shadows swaying in the wind (harder in rain); anti-aircraft fire rising past the lens — from the
   base's gun and the machine guns on the enemy vehicles' roofs, turned up at you — with flares in reply (looks only).
   A missile shows a light body, a flame of its own and a thick trail; a flare is a falling light with a little smoke.
 - **At night**: lit windows, street lamps, headlights, searchlights on the outposts' towers, navigation lights on the
@@ -151,7 +151,7 @@ lamps and memory. Run it once in silence and once in a fight with music.
 ## Properties
 
 Sensor & HUD (vision mode, zoom, orbit speed, transits, callsign, HUD scale and bottom space, the mission cost), time & weather (PC clock or
-a fixed hour, season, weather, clouds), every weapon and the automatic switching, the fight (audio sensitivity, how often
+a fixed hour, season, weather, clouds, wind in the trees), every weapon and the automatic switching, the fight (audio sensitivity, how often
 it fires, enemy forces, allied reinforcements, anti-aircraft fire), the map seed, shadows and quality.
 
 ## Browser preview

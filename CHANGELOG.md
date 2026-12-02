@@ -702,3 +702,11 @@ mechanism or the numbers it was measured at.
   round the aim (m). The Shilka: `vol` 4 (some 40 rounds a second, was 10), spread 4.5. The bursts keep their ticks, length and draws
   from `AA_RNG` (the volley's other rounds scatter from `AA_SPRAY`, a stream of its own): a first try at 50 rounds a second with longer
   bursts shifted the fights (the gunship's picks follow `aaShotT`) and broke five scenario tests. Looks only: the AA does no damage. v=159.
+- Trees sway in the wind: every tree, bush and its shadow (js/terrain.js: `SWAY`, `SWAY_VS` / `swayAt` in the vertex shader of
+  `CROWN_MAT`, `FIR_MAT`, `SNOW_FIR_MAT`, `BARE_MAT` and their depth materials `CROWN_DEPTH`, `FIR_DEPTH`, `BARE_DEPTH` (new: the bare
+  trees' shadows sway too)). A tree bends downwind (the smoke's `WIND`) by its height squared, gusts roll over the woods downwind,
+  each sways at a rate of its own (taller: slower) and phase, the leaves flutter; the foot stays. `SU.uWind` (direction, strength,
+  time) from `WEATHER.wind()`: a breeze rising and falling over minutes, ×1.9 in rain, ×1.4 in snow, ×0.3 in fog, × the new property
+  `wind` (order 15, "Wind in the trees, %", 0–200; `CFG.wind`, `?wind=N`). The time wraps at `SWAY.period` (600 s) and every rate is
+  rounded to a whole number of turns in it (`swayRate`), so the wrap never jumps. Programs: one key per material as before (`veg`,
+  `crown`, `*Depth`), nothing compiles on a change of the wind. Test: terrain.spec.js "the trees sway in the wind". v=160.

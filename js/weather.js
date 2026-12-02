@@ -38,7 +38,13 @@ const WEATHER = {
     let moving = false;
     for (const n in this.k) { const t = n === this.kind ? 1 : 0, v = this.k[n]; if (v !== t) { this.k[n] = v + clamp(t - v, -dt / 25, dt / 25); moving = true; } }
     if (moving) envTimer = Math.min(envTimer, 0.5);   // (the light follows the change)
-    this.precip(dt); this.drift(dt);
+    this.precip(dt); this.drift(dt); this.wind();
+  },
+  /* the wind in the trees (SU.uWind, js/terrain.js: SWAY): from where the smoke drifts, a breeze that rises and falls over minutes,
+     stronger in rain and snow, nearly still in fog; × the setting */
+  wind() {
+    const k = this.k, breeze = lerp(0.45, 1.1, 0.5 + 0.5 * Math.sin(T / 173) * Math.sin(T / 61 + 1.3)), l = Math.hypot(WIND.x, WIND.z);
+    SU.uWind.value.set(WIND.x / l, WIND.z / l, breeze * (1 + 0.9 * k.rain + 0.4 * k.snow - 0.7 * k.fog) * CFG.wind / 100, T % SWAY.period);
   },
   /* rain and snow: streaks falling through the air round the point the sensor is on */
   precip(dt) {

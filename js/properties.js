@@ -188,6 +188,14 @@ const WE_PROPERTIES = {
   "min": 0,
   "max": 100
  },
+ "wind": {
+  "order": 15,
+  "text": "Wind in the trees, %",
+  "type": "slider",
+  "value": 100,
+  "min": 0,
+  "max": 200
+ },
  "w_g25": {
   "order": 20,
   "text": "25 mm Gatling (GAU-12)",

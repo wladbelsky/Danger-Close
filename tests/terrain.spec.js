@@ -112,3 +112,25 @@ test('craters lie on the slope', async ({ wp }) => {
   expect(r.dot).toBeGreaterThan(0.9999);
   expect(r.lift).toBeGreaterThan(0.1);
 });
+
+test('the trees sway in the wind (their shadows too), stronger in rain, still at 0 %; nothing recompiles', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11&season=summer&weather=clear&clouds=0&transit=0&zoom=170&x=394&z=203&az=30' });
+  const pix = () => { renderFrame(); const c = document.createElement('canvas'), W = renderer.domElement.width, H = renderer.domElement.height; c.width = W; c.height = H; const g = c.getContext('2d'); g.drawImage(renderer.domElement, 0, 0); return g.getImageData(0, 0, W, H).data; };
+  const moved = (season) => wp.run(([season, pixSrc]) => {
+    const pix = (0, eval)('(' + pixSrc + ')');
+    if (season !== CFG.season) { CFG.season = season; updateEnvironment(); renderFrame(); }   // (a new season's shapes compile once, as before)
+    const z = SU.uWind.value.z, p0 = renderer.info.programs.length; SU.uWind.value.z = 0; const a = pix(); SU.uWind.value.z = 3; const b = pix(); SU.uWind.value.z = z;
+    let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) n++;
+    const veg = TERRAIN.veg;
+    return { moved: n / (a.length / 4), progs: renderer.info.programs.length - p0, mats: veg.every(v => v.material.customProgramCacheKey && /veg|crown/.test(v.material.customProgramCacheKey())), depth: veg.every(v => v.customDepthMaterial && /Depth/.test(v.customDepthMaterial.customProgramCacheKey())) };
+  }, [season, pix.toString()]);
+  for (const season of ['summer', 'winter']) {
+    const r = await moved(season);
+    expect(r.moved, `${season}: pixels that moved with the wind`).toBeGreaterThan(0.02);
+    expect(r.progs, 'no program compiled').toBe(0);
+    expect(r.mats && r.depth, 'every tree material and its shadow sway').toBe(true);
+  }
+  const s = await wp.run(() => { const at = () => { WEATHER.wind(); return SU.uWind.value.z; }; const clear = at(); WEATHER.k.rain = 1; const rain = at(); WEATHER.k.rain = 0; WEATHER.k.fog = 1; const fog = at(); WEATHER.k.fog = 0; CFG.wind = 0; const off = at(); CFG.wind = 100; const dir = Math.hypot(SU.uWind.value.x, SU.uWind.value.y); return { clear, rain, fog, off, dir, t: SU.uWind.value.w }; });
+  expect(s.clear).toBeGreaterThan(0.3); expect(s.rain).toBeGreaterThan(s.clear * 1.6); expect(s.fog).toBeLessThan(s.clear * 0.5); expect(s.off).toBe(0);
+  expect(s.dir).toBeCloseTo(1, 5); expect(s.t).toBeLessThan(600);
+});

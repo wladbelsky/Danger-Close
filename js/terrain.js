@@ -110,10 +110,36 @@ const LEAF_FN = `uniform sampler2D tLeaf; varying vec3 vLP, vLN; varying float v
   vec3 leafAt() { vec3 w = abs(normalize(vLN)); w *= w; w /= w.x + w.y + w.z; vec3 p = vLP * ${LEAF.scale.toFixed(3)};
     return texture2D(tLeaf, p.zy + vSeed).rgb * w.x + texture2D(tLeaf, p.xz + vSeed.yx).rgb * w.y + texture2D(tLeaf, p.xy - vSeed).rgb * w.z; }
 `;
+/* the wind in the trees (vertex shader, every tree, bush and its shadow): each bends downwind by its height squared, gusts roll over
+   the woods downwind (`along`), each sways at its own rate (taller: slower) and a phase of its own, the leaves flutter; the trunk's
+   foot stays. SU.uWind: xy where it blows (unit), z the strength (WEATHER.wind), w the time wrapped at SWAY.period: every rate is
+   a whole number of turns in it (swayRate), so the wrap never jumps */
+const SWAY = { period: 600, bend: 0.01, rate: 3.4, gust: [0.27, 0.083], gustK: [0.035, 0.012], flutter: 0.08, flutterRate: 7.5 };
+const swayRate = w => (Math.round(w * SWAY.period / TAU) * TAU / SWAY.period).toFixed(6);
+const SWAY_VS = `uniform vec4 uWind;
+vec3 swayAt(vec3 p) {
+  #ifdef USE_INSTANCING
+  vec3 c0 = instanceMatrix[0].xyz, c1 = instanceMatrix[1].xyz, c2 = instanceMatrix[2].xyz; vec2 ip = instanceMatrix[3].xz, d = uWind.xy, n = vec2(-d.y, d.x);
+  float K = ${(SWAY.period / TAU).toFixed(6)}, sy = length(c1), h = max(p.y, 0.0) * sy, t = uWind.w, along = dot(ip, d), seed = fract(sin(dot(ip, vec2(12.9898, 78.233))) * 43758.5453) * 6.2832;
+  float gust = 0.5 + 0.5 * sin(t * ${swayRate(SWAY.gust[0])} - along * ${SWAY.gustK[0]}) * (0.6 + 0.4 * sin(t * ${swayRate(SWAY.gust[1])} - along * ${SWAY.gustK[1]} + 1.7));
+  float w = floor(${SWAY.rate.toFixed(3)} * inversesqrt(sy + 0.3) * K + 0.5) / K, osc = sin(t * w + seed), osc2 = sin(t * floor(w * 1.37 * K + 0.5) / K + seed * 2.3);
+  float lean = uWind.z * h * h * ${SWAY.bend}, g = 0.4 + gust;
+  vec2 off = lean * (d * (0.4 + 0.6 * gust + 0.8 * osc * g) + n * 0.35 * osc2 * g);
+  off += (d * 0.6 + n * 0.8) * uWind.z * ${SWAY.flutter} * min(h, 6.0) / 6.0 * g * sin(t * ${swayRate(SWAY.flutterRate)} + dot(p, vec3(7.1, 5.3, 6.7)) + seed);
+  vec3 wv = vec3(off.x, -0.5 * dot(off, off) / max(h, 0.5), off.y);   // (it dips a little as it bends: the length kept)
+  return p + vec3(dot(c0, wv) / dot(c0, c0), dot(c1, wv) / dot(c1, c1), dot(c2, wv) / dot(c2, c2));   // (into the tree's own space: turned and scaled)
+  #else
+  return p;
+  #endif
+}
+`;
+const swayVS = (shader, vs = shader.vertexShader) => { shader.uniforms.uWind = SU.uWind; shader.vertexShader = SWAY_VS + vs.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = swayAt(transformed);'); };
+const swayDepth = (mat, key) => { mat.onBeforeCompile = shader => swayVS(shader); mat.customProgramCacheKey = () => key; return mat; };
+const swayMat = mat => { mat.userData.extend = shader => swayVS(shader); mat.customProgramCacheKey = () => 'veg'; return mat; };
 const CROWN_MAT = sensorMat(new THREE.MeshPhongMaterial({ color: 0x8c9084, vertexColors: true, shininess: 3, specular: 0x050505 }), 0.03); CROWN_MAT.userData.shared = true;
 CROWN_MAT.userData.extend = shader => {
   shader.uniforms.tLeaf = LEAF_U.tLeaf; shader.uniforms.uLit = SU.uLit;
-  shader.vertexShader = LEAF_VS(shader.vertexShader);
+  swayVS(shader, LEAF_VS(shader.vertexShader));
   shader.fragmentShader = 'uniform float uLit;\n' + LEAF_FN + shader.fragmentShader
     .replace('#include <color_fragment>', `#include <color_fragment>
       float leafV = 1.0, leafHeat = 0.0;
@@ -128,8 +154,9 @@ CROWN_MAT.userData.extend = shader => {
 CROWN_MAT.customProgramCacheKey = () => 'crown';
 const CROWN_DEPTH = new THREE.MeshDepthMaterial();   // the shadow pass: gaps let the light through, the same for every surface along a sunbeam (holes laid out across the sun's direction): flecks of sun on the ground and in the crown
 CROWN_DEPTH.onBeforeCompile = shader => {
-  shader.uniforms.tLeaf = LEAF_U.tLeaf; shader.uniforms.uSunDir = { value: SUN_DIR };
-  shader.vertexShader = 'uniform vec3 uSunDir; varying vec2 vLS;\n' + LEAF_VS(shader.vertexShader).replace('vLP = position;', `vLP = position;
+  shader.uniforms.tLeaf = LEAF_U.tLeaf;
+  swayVS(shader, LEAF_VS(shader.vertexShader)); shader.uniforms.uSunDir = { value: SUN_DIR };   // (the gaps' flecks move with the swaying crown)
+  shader.vertexShader = 'uniform vec3 uSunDir; varying vec2 vLS;\n' + shader.vertexShader.replace('vLP = position;', `vLP = position;
     vec4 lw = vec4(transformed, 1.0);
     #ifdef USE_INSTANCING
     lw = instanceMatrix * lw;
@@ -148,10 +175,10 @@ function bareGeo(v) {   // a leafless tree: a trunk and a fan of branches
   return vegGeometry(parts);
 }
 const cone = (r, h, s) => new THREE.ConeGeometry(r, h, s || 7, 1, true), cylv = (a, b, h, s) => new THREE.CylinderGeometry(a, b, h, s || 4, 1, true);
-const FIR_MAT = sensorMat(new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, flatShading: true, shininess: 3, specular: 0x050505, side: THREE.DoubleSide }), 0.01); FIR_MAT.userData.shared = true;
-const FIR_DEPTH = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
-const SNOW_FIR_MAT = sensorMat(new THREE.MeshPhongMaterial({ color: 0xbcc2ca, vertexColors: true, flatShading: true, shininess: 3, specular: 0x050505, side: THREE.DoubleSide }), -0.16); SNOW_FIR_MAT.userData.shared = true;
-const BARE_MAT = sensorMat(new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, flatShading: true, shininess: 2, specular: 0x050505 }), 0.02); BARE_MAT.userData.shared = true;
+const FIR_MAT = swayMat(sensorMat(new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, flatShading: true, shininess: 3, specular: 0x050505, side: THREE.DoubleSide }), 0.01)); FIR_MAT.userData.shared = true;
+const FIR_DEPTH = swayDepth(new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }), 'firDepth'), BARE_DEPTH = swayDepth(new THREE.MeshDepthMaterial(), 'bareDepth');
+const SNOW_FIR_MAT = swayMat(sensorMat(new THREE.MeshPhongMaterial({ color: 0xbcc2ca, vertexColors: true, flatShading: true, shininess: 3, specular: 0x050505, side: THREE.DoubleSide }), -0.16)); SNOW_FIR_MAT.userData.shared = true;
+const BARE_MAT = swayMat(sensorMat(new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, flatShading: true, shininess: 2, specular: 0x050505 }), 0.02)); BARE_MAT.userData.shared = true;
 /* what grows in a season: roles are the same every season (the layout does not change), the shapes are not */
 const CROWN_LOD = [5, 6];   // pixels a metre: under the first the blobs, over the second the clumps again
 const VEG_ROLES = ['broad0', 'broad1', 'fir', 'bush'];
@@ -267,6 +294,7 @@ const TERRAIN = {
       inst.castShadow = true; inst.receiveShadow = true; inst.instanceColor.needsUpdate = true;
       if (K.mat.side === THREE.DoubleSide) inst.customDepthMaterial = FIR_DEPTH;
       if (K.mat === CROWN_MAT) inst.customDepthMaterial = CROWN_DEPTH;   // (two-sided firs: a depth material of their own, compiled with the rest at the start; the shared one only switches its program in some orders)
+      if (K.mat === BARE_MAT) inst.customDepthMaterial = BARE_DEPTH;     // (every tree's shadow sways with it)
       scene.add(inst); this.veg.push(inst);
       if (c % 64 === 0) yield;
     }

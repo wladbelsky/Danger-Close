@@ -6,7 +6,7 @@
 const SENSOR_MODES = ['tv', 'wh', 'bh', 'nv'];
 const SENSOR_LABEL = { tv: 'TV', wh: 'IR WHT', bh: 'IR BLK', nv: 'NVG' };
 const SENSOR_INDEX = { tv: 0, wh: 1, bh: 2, nv: 3 };
-const SU = { uThermal: { value: 0 }, uGain: { value: 1 }, uAmbHeat: { value: 0.36 }, uLit: { value: 1 }, uLampMap: { value: null }, uLampRect: { value: new THREE.Vector3(0, 0, 0) }, uCamW: { value: new THREE.Matrix4() } };   // (uLit: how much light there is, for what is not lit by the lights: smoke, dust, clouds)   // shared by every material
+const SU = { uThermal: { value: 0 }, uGain: { value: 1 }, uAmbHeat: { value: 0.36 }, uLit: { value: 1 }, uLampMap: { value: null }, uLampRect: { value: new THREE.Vector3(0, 0, 0) }, uCamW: { value: new THREE.Matrix4() }, uWind: { value: new THREE.Vector4(0, 1, 0, 0) } };   // (uLit: how much light there is, for what is not lit by the lights: smoke, dust, clouds)   // shared by every material
 
 /* the one hook every material uses (a single function source: one program per material kind, no variants) */
 function sensorHook(shader) {
