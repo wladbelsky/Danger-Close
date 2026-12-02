@@ -204,8 +204,8 @@ Object.assign(BATTLE, {
     const hit = Math.random() < F.acc * (t.screened ? SMOKE.acc : 1), off = hit ? 0.5 : rand(3, 7), a = rand(0, TAU), air = t.kind === 'heli', x = t.pos.x + Math.cos(a) * off, z = t.pos.z + Math.sin(a) * off, y = air ? t.pos.y + rand(-3, 3) : groundH(x, z) + (hit ? t.ah * 0.6 : 0);
     _bd.set(x - _bm.x, y - _bm.y, z - _bm.z); const d = _bd.length() || 1, fl = d / F.v, col = u.side === 'ally' ? 0xffb060 : 0xa8ff8a;
     _bd.multiplyScalar(F.v / d);
-    for (let i = 0; i < F.n; i++) { _bt.copy(_bd); if (i) { _bt.x += rand(-6, 6); _bt.y += rand(-4, 4); _bt.z += rand(-6, 6); _bt.multiplyScalar(1 - i * 0.07); } FX.tracers.spawn(_bm, _bt, { life: fl, len: F.len, w: F.w, color: col, glow: TRACER_GLOW.unit }); }
-    if (F.flash) FX.flash.spawn(_bm, { s0: F.flash * 2, s1: F.flash * 4, life: 0.12 });
+    for (let i = 0; i < F.n; i++) { _bt.copy(_bd); if (i) { _bt.x += rand(-6, 6); _bt.y += rand(-4, 4); _bt.z += rand(-6, 6); _bt.multiplyScalar(1 - i * 0.07); } const tr = FX.tracers.spawn(_bm, _bt, { life: fl, len: F.len, w: F.w, color: col, glow: TRACER_GLOW.unit }); if (!i) GLOW.trace(tr, F.w); }   // (the first of a burst carries a light: js/lights.js)
+    if (F.flash) { FX.flash.spawn(_bm, { s0: F.flash * 2, s1: F.flash * 4, life: 0.12 }); GLOW.muzzle(_bm, F.flash); }
     const dmg = F.dmg * u.spec.vs[t.kind] * (u.side === 'ally' ? ALLY_DPS / u.spec.allyRate : ALLY_TOUGH_K(t)) / (pace || 1), side = u.side;
     this.after(fl, () => {
       if (F.blast) hitFx(x, y, z, F.blast, air);

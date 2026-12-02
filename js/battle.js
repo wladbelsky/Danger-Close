@@ -58,7 +58,7 @@ function hitPuff(p) {
 function hitFx(x, y, z, s, air) {
   if (s >= 1 && !air) { blast(_wk.set(x, 0, z), s); return; }
   _wk.set(x, air ? y : groundH(x, z) + 0.3, z);
-  FX.flash.spawn(_wk, { s0: s * 5, s1: s * 10, life: 0.14 });
+  FX.flash.spawn(_wk, { s0: s * 5, s1: s * 10, life: 0.14 }); if (!air) GLOW.hit(_wk, s);
   FX.fire.spawn(_wk, { s0: s * 2.5, s1: s * 5, life: 0.25, a0: 0.8 });
   for (let i = 0; i < (s >= 1 ? 4 : 1); i++) FX.smoke.spawn(_wk, { s0: s * 3, s1: s * 9, life: rand(1.2, 2.4), a0: 0.36, color: 0x2c2823, v: _wv.set(rand(-2, 2) * s, rand(1, 3), rand(-2, 2) * s), drag: 1.2 });
   if (air) return;

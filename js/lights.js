@@ -149,6 +149,7 @@ const LAMPS = {
       this.put(h.x, h.y + 0.4, h.z, 2.4, LC_LASER, 3.6 * f, 1);
       this.light(1, h.x, h.z, 0, 26, 26, LC_LASER, (2.4 + 2.6 * this.k) * f, 1, h.x, h.z, h.y + 2);
     }
+    GLOW.build(this);   // the shots' light: muzzle flashes, tracers, blasts (dusk to dawn)
     this.n = live.length; this.fx.flush(camera);
     if (this.nb) for (const a of [this.aA, this.aB, this.aC, this.aD]) { a.needsUpdate = true; a.clearUpdateRanges(); a.addUpdateRange(0, this.nb * 4); }
     this.beams.geometry.instanceCount = this.nb;
@@ -160,6 +161,48 @@ const LAMPS = {
     const col = renderer.getClearColor(new THREE.Color()), al = renderer.getClearAlpha();
     renderer.setRenderTarget(this.rt); renderer.setClearColor(0x000000, 1); renderer.clear(); if (this.nb) renderer.render(this.mapScene, this.mapCam);
     renderer.setRenderTarget(null); renderer.setClearColor(col, al); this.clean = !this.nb;
+  }
+};
+
+/* ===== The shots' light =====
+   A shot lights what is round it, from dusk to dawn: a muzzle flash (a unit's, by its spec's `fire.flash`: a tank's gun the most) a
+   pool of light for a blink, a cannon's tracer (`fire.w` from SHOT_LIGHT.minW: tanks, APCs' cannons; the gunship's guns) a small
+   pool that flies with it, fading as it climbs off the ground; a hit and a blast (hitFx, blast()) a flash round them. Light on the
+   lamps' map (LAMPS.light, kind 1, shadowed by the walls and the trees as any lamp), nothing new to draw; the muzzle and the
+   tracer themselves are already sprites and bloom. Nothing in daylight (no cost: the map pass is skipped), nothing on the thermal
+   sensor. No random numbers (the tests' scenarios hang on their draws). */
+const SHOT_LIGHT = {
+  night: [0.2, 0.6],                        // ENV.night: from no light to full
+  nv: 0.35,                                 // in night vision (the tube amplifies it: the full flash would blind it)
+  max: 200,                                 // lights alive at most (the rest wait for room: a burst of the 25 mm fills it)
+  col: [1, 0.66, 0.32], trace: [1, 0.76, 0.46], hot: [1, 0.58, 0.26],   // a muzzle's flash, a tracer's, a blast's
+  muzzle: { r: [8, 9], k: [2.5, 4], life: [0.08, 0.06] },    // a muzzle: radius m, strength, life s = a + b × fire.flash (a tank's 2.2: 28 m, 11.3, 0.21 s)
+  tracer: { r: [3, 12], k: [2, 8], up: 7, minW: 0.25 },       // a tracer: radius, strength = a + b × its width (a tank's 0.4: 7.8 m, 5.2), halved every `up` m it climbs
+  hit: { r: [5, 10], k: [3, 4], life: [0.1, 0.08] },         // a hit (hitFx under 1): a + b × its size
+  blast: { r: [8, 8], k: [2.5, 1.5], life: [0.2, 0.07] }     // a blast (blast(), a 105 mm's 3: 32 m, 7, 0.41 s)
+};
+const GLOW = {
+  list: [],
+  /* a flash at p: radius r, strength k, gone in `life` s (fading as the square of the time left) */
+  flash(p, r, k, life, col) { if (this.list.length < SHOT_LIGHT.max && ENV.night > SHOT_LIGHT.night[0]) this.list.push({ x: p.x, y: p.y, z: p.z, r, k, t0: T, life, it: null, end: 0, col: col || SHOT_LIGHT.col }); },
+  /* a light flying with a tracer (an item of FX.tracers) to its end */
+  trace(it, w) { if (!it || w < SHOT_LIGHT.tracer.minW || this.list.length >= SHOT_LIGHT.max || ENV.night <= SHOT_LIGHT.night[0]) return; const R = SHOT_LIGHT.tracer; this.list.push({ x: 0, y: 0, z: 0, r: R.r[0] + R.r[1] * w, k: R.k[0] + R.k[1] * w, t0: T, life: it.max, it, end: T + it.life, col: SHOT_LIGHT.trace }); },
+  muzzle(p, f) { const M = SHOT_LIGHT.muzzle; this.flash(p, M.r[0] + M.r[1] * f, M.k[0] + M.k[1] * f, M.life[0] + M.life[1] * f); },
+  hit(p, s) { const H = SHOT_LIGHT.hit; this.flash(p, H.r[0] + H.r[1] * s, H.k[0] + H.k[1] * s, H.life[0] + H.life[1] * s, SHOT_LIGHT.hot); },
+  blast(p, s) { const B = SHOT_LIGHT.blast; this.flash(p, B.r[0] + B.r[1] * s, B.k[0] + B.k[1] * s, B.life[0] + B.life[1] * s, SHOT_LIGHT.hot); },
+  /* the frame's lights onto the lamps' map */
+  build(L) {
+    const g = smoothstep(SHOT_LIGHT.night[0], SHOT_LIGHT.night[1], ENV.night) * (SENSOR.mode === 'nv' ? SHOT_LIGHT.nv : 1), up = SHOT_LIGHT.tracer.up;
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const o = this.list[i], it = o.it;
+      if (it ? (!it.on || T >= o.end) : T - o.t0 >= o.life) { this.list[i] = this.list[this.list.length - 1]; this.list.pop(); continue; }
+      if (g < 0.01) continue;
+      let k = o.k * g;
+      if (it) { o.x = it.p.x; o.y = it.p.y; o.z = it.p.z; const h = Math.max(0, o.y - groundH(o.x, o.z)); k *= Math.pow(0.5, h / up); }   // (one high up lights nothing below)
+      else { const f = 1 - (T - o.t0) / o.life; k *= f * f; }
+      if (k < 0.03 || !L.near(o.x, o.z, -o.r)) continue;
+      L.light(1, o.x, o.z, 0, o.r * 2, o.r * 2, o.col, k, 1, o.x, o.z, o.y + 0.5);
+    }
   }
 };
 

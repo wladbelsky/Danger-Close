@@ -702,3 +702,9 @@ mechanism or the numbers it was measured at.
   round the aim (m). The Shilka: `vol` 4 (some 40 rounds a second, was 10), spread 4.5. The bursts keep their ticks, length and draws
   from `AA_RNG` (the volley's other rounds scatter from `AA_SPRAY`, a stream of its own): a first try at 50 rounds a second with longer
   bursts shifted the fights (the gunship's picks follow `aaShotT`) and broke five scenario tests. Looks only: the AA does no damage. v=159.
+- The shots light what is round them at night (js/lights.js, `GLOW`, numbers in `SHOT_LIGHT`): a unit's muzzle flash (by its
+  `fire.flash`: a tank's gun a pool of 28 m for 0.2 s), a cannon's tracer (`fire.w` / the gunship's `GUN.tw` from 0.25: tanks, the
+  APCs' cannons, the gunship's 30 mm, 40 mm and 105 mm) a small pool flying with it, halved every 7 m it climbs, a hit (`hitFx`) and
+  a blast (`blast()`) a flash round them. On the lamps' map (`LAMPS.light` kind 1, shadowed as any lamp): no new light, no new
+  program; nothing by day (the map pass skipped as before), half in night vision (`SHOT_LIGHT.nv`: the tube would be blinded),
+  nothing on the thermal sensor. At most 200 alive; no random numbers. v=162.

@@ -223,6 +223,7 @@ function blast(p, s) {
   _bq.set(p.x, groundH(p.x, p.z) + 0.6, p.z);
   FX.flash.spawn(_bq, { s0: s * 5, s1: s * 11, life: 0.2 });
   FX.flash.spawn(_bq, { s0: s * 9, s1: s * 18, life: 0.32, a0: 0.45 });
+  GLOW.blast(_bq, s);   // (its light round it at night: js/lights.js)
   for (let i = 0; i < 5; i++) FX.fire.spawn(_bq, { s0: s * 2.4, s1: s * 5.5, life: rand(0.25, 0.55), a0: 0.85, v: _bv.set(rand(-6, 6) * s, rand(1, 7) * s, rand(-6, 6) * s), drag: 3 });
   for (let i = 0; i < 7; i++) FX.smoke.spawn(_bq, { s0: s * 3, s1: s * rand(8, 13), life: rand(2.2, 4.5), a0: 0.42, color: 0x2c2823, rise: 0.4, v: _bv.set(rand(-5, 5) * s + WIND.x * 2.5, rand(1, 5) * s, rand(-5, 5) * s + WIND.z * 2.5), drag: 1.1 });
   for (let i = 0; i < 6; i++) FX.dust.spawn(_bq, { s0: s * 2, s1: s * 9, life: rand(1.2, 2.4), a0: 0.5, color: ENV.dustTint.getHex(), v: _bv.set(rand(-9, 9) * s, rand(0, 1.5), rand(-9, 9) * s), drag: 2 });

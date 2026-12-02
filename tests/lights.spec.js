@@ -48,3 +48,26 @@ test('illumination flares: at night in a fight only, over the sensor\'s point, l
   expect(r.d).toBeLessThan(260); expect(r.up).toBeGreaterThan(10); expect(r.lit, 'its light on the map').toBe(true);
   expect(r.mine).toBe(0); expect(r.off, 'none with the property off').toBe(0);
 });
+
+test('the shots light the map at night only: muzzle flashes, cannon tracers, blasts; they go out; no Math.random', async ({ wp }) => {
+  await wp.boot({ query: '?hour=12&seed=11&weather=clear&aa=0&transit=0&weapons=h105&auto=0' });
+  const r = await wp.run(() => {
+    __t.sim(30, { audio: true }); const day = GLOW.list.length;
+    CFG.fixedHour = 23.5; updateEnvironment(); __t.sim(1);
+    let most = 0, flash = 0, trace = 0, moved = 0;
+    for (let i = 0; i < 600; i++) {
+      __t.sim(0.05, { audio: true }); most = Math.max(most, GLOW.list.length);
+      for (const o of GLOW.list) { if (o.it) trace++; else if (o.r > 20) flash++; }
+      frameFx(); for (const o of GLOW.list) if (o.it && Math.hypot(o.x - o.it.p.x, o.z - o.it.p.z) > 0.01) moved++;   // (a frame's light where its tracer is)
+    }
+    const nb = LAMPS.nb, rnd = Math.random; let draws = 0; Math.random = () => { draws++; return rnd(); };
+    GLOW.muzzle(CAM_TGT, 2.2); GLOW.blast(CAM_TGT, 3); frameFx(); Math.random = rnd;
+    let lit = false; const A = LAMPS.aA.array; for (let i = 0; i < LAMPS.nb; i++) if (Math.hypot(A[i * 4] - CAM_TGT.x, A[i * 4 + 1] - CAM_TGT.z) < 1) lit = true;
+    T += 1; frameFx(); const left = GLOW.list.filter(o => !o.it).length;
+    return { day, most, flash, trace, moved, lit, draws, left, nb };
+  });
+  expect(r.day, 'none by day').toBe(0);
+  expect(r.flash, 'muzzle flashes and blasts').toBeGreaterThan(0); expect(r.trace, 'tracers carry a light').toBeGreaterThan(0);
+  expect(r.moved, 'a tracer\'s light goes with it').toBe(0); expect(r.most).toBeLessThanOrEqual(200);
+  expect(r.lit, 'on the map').toBe(true); expect(r.draws).toBe(0); expect(r.left, 'gone in a second').toBe(0);
+});
