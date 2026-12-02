@@ -188,6 +188,12 @@ const WE_PROPERTIES = {
   "min": 0,
   "max": 100
  },
+ "planeshadow": {
+  "order": 15,
+  "text": "The gunship's shadow on the ground",
+  "type": "bool",
+  "value": true
+ },
  "w_g25": {
   "order": 20,
   "text": "25 mm Gatling (GAU-12)",

@@ -102,3 +102,39 @@ const GUNSHIP = {
 
 /* ===== What the HUD brackets: { obj, side: 'ally' | 'enemy', inf, h (the bracket's centre above the object's origin) } ===== */
 const TRACKS = [];
+
+/* ===== The gunship's own shadow sweeping over the ground =====
+   A plain outline of the aircraft seen from above (fuselage, wing, nacelles, tailplane, fin: boxes and flat plates, no detail) that
+   only the sun's shadow pass sees: it is on layer PSH.layer, which the shadow camera enables and the sensor's camera does not, so it
+   can never be in the picture. It flies where the aircraft is (over its place on the orbit, nose along the left turn, banked into it),
+   but at the height that lays its shadow through the point the sensor looks at (its distance across × tan of the sun's elevation):
+   once an orbit the shadow crosses the frame, whatever the sun's height. Kept under the shadow camera (`maxD` along the sunbeam from
+   the ground); by moonlight the same, fainter. Property `planeshadow` (`CFG.planeShadow`), shadows on. */
+const PSH = { layer: 1, bank: 22 * DEG, maxD: 760, minEl: 12 * DEG };
+const _psA = new V3(), _psE = new THREE.Euler(0, 0, 0, 'YXZ');
+const PLANE_SHADOW = {
+  obj: null,
+  init() {
+    const parts = [], plate = (pts, y, t) => { const s = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1]))), g = new THREE.ExtrudeGeometry(s, { depth: t, bevelEnabled: false }); g.rotateX(Math.PI / 2); g.translate(0, y + t / 2, 0); return g; };
+    const bx = (sx, sy, sz, x, y, z) => new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z);
+    // (metres, nose +x, the left wing -z; the plates drawn in x, z)
+    parts.push(bx(24, 4.2, 4.3, 0.5, 0, 0), bx(3.2, 3.4, 3.4, 14, -0.2, 0), bx(1.6, 2.4, 2.4, 16.2, -0.4, 0), bx(8, 3, 3.2, -15.5, 0.6, 0), bx(4, 1.8, 1.8, -21, 1.2, 0));   // fuselage: body, nose, radome, the tail's taper
+    parts.push(plate([[5.2, 0], [4, 20.2], [1.6, 20.2], [-0.6, 0], [1.6, -20.2], [4, -20.2]], 2.3, 0.6));   // the high wing, both halves in one plate
+    for (const z of [-10.3, -5.1, 5.1, 10.3]) parts.push(bx(7.5, 1.3, 1.4, 5.5, 1.6, z), bx(0.4, 0.3, 4.1, 9.4, 1.6, z));   // four nacelles; the props a thin bar (a spinning disc throws no shadow worth drawing)
+    parts.push(plate([[-17, 0], [-17.6, 7.8], [-19.8, 7.8], [-21.2, 0], [-19.8, -7.8], [-17.6, -7.8]], 1.6, 0.4));   // tailplane
+    { const f = new THREE.ExtrudeGeometry(new THREE.Shape([[-16.5, 1.5], [-23.2, 1.5], [-23.6, 9.6], [-20.6, 9.6]].map(p => new THREE.Vector2(p[0], p[1]))), { depth: 0.5, bevelEnabled: false }); parts.push(f.translate(0, 0, -0.25)); }   // the fin, its leading edge swept
+    const geo = mergeGeos(parts.map(g => [g, 0xffffff])), m = sensorMat(new THREE.MeshPhongMaterial({ colorWrite: false, depthWrite: false }));
+    const o = this.obj = new THREE.Mesh(geo, m); o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; o.layers.set(PSH.layer);
+    sunLight.shadow.camera.layers.enable(PSH.layer); scene.add(o);
+  },
+  /* from fitShadow: the aircraft's place, the sun's height → where the outline flies this frame */
+  update() {
+    const o = this.obj; if (!o) return;
+    o.visible = CFG.planeShadow;
+    const el = Math.asin(clamp(SUN_DIR.y, -1, 1)); if (!o.visible || el < PSH.minEl) { o.visible = false; return; }
+    _psA.set(camera.position.x, 0, camera.position.z);
+    const d = Math.hypot(_psA.x - CAM_TGT.x, _psA.z - CAM_TGT.z), h = Math.min(d * Math.tan(el), PSH.maxD * Math.sin(el));   // (the shadow through the frame's centre; no higher than the shadow camera reaches)
+    o.position.set(_psA.x, CAM_TGT.y + h, _psA.z);
+    _psE.set(-PSH.bank, Math.PI / 2 - camAz, 0); o.rotation.copy(_psE);   // (heading: the left orbit's tangent; the left wing down into the turn)
+  }
+};

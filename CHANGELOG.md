@@ -702,3 +702,10 @@ mechanism or the numbers it was measured at.
   round the aim (m). The Shilka: `vol` 4 (some 40 rounds a second, was 10), spread 4.5. The bursts keep their ticks, length and draws
   from `AA_RNG` (the volley's other rounds scatter from `AA_SPRAY`, a stream of its own): a first try at 50 rounds a second with longer
   bursts shifted the fights (the gunship's picks follow `aaShotT`) and broke five scenario tests. Looks only: the AA does no damage. v=159.
+- The gunship's shadow: a plain outline of the aircraft seen from above (fuselage, wing, four nacelles, tailplane, a swept fin; boxes
+  and flat plates, `PLANE_SHADOW` in js/gunship.js) casts the sun's shadow but is never drawn: it is on layer `PSH.layer` (1), which only
+  the shadow camera enables. It flies over the aircraft's place on the orbit, nose along the left turn, banked 22° into it, at the height
+  that lays its shadow through the sensor's point (its distance across × tan of the sun's elevation, kept under the shadow camera:
+  `PSH.maxD`), so the shadow crosses the frame once an orbit whatever the sun's height; none with the sun under `PSH.minEl` (12°);
+  by moonlight the same, faint. Updated from `fitShadow`. Property `planeshadow` (on), `?pshadow=0`. A try at cloud shadows (a noise
+  texture dimming the direct light) was taken out at the user's request. Sheets: `-g "plane shadow"` → plane-shadow.png / .gif. v=160.

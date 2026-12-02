@@ -17,6 +17,7 @@ if (QS.has('weapons')) CFG.weapons = QS.get('weapons') === 'all' ? WEAPONS.map(w
 if (QS.has('transit')) CFG.transitMin = parseFloat(QS.get('transit'));
 if (QS.has('weather')) CFG.weather = QS.get('weather');
 if (QS.has('clouds')) CFG.clouds = parseFloat(QS.get('clouds'));
+if (QS.has('pshadow')) CFG.planeShadow = QS.get('pshadow') !== '0';
 if (QS.has('sfx')) CFG.sensorFx = QS.get('sfx') !== '0';
 if (QS.has('illum')) CFG.illum = QS.get('illum') !== '0';
 if (QS.has('aa')) CFG.aa = QS.get('aa') !== '0';
@@ -46,6 +47,7 @@ window.wallpaperPropertyListener = {
     if (has('season') && !url('season')) CFG.season = v('season');
     if (has('weather') && !url('weather')) CFG.weather = v('weather');
     if (has('clouds') && !url('clouds')) CFG.clouds = v('clouds');
+    if (has('planeshadow') && !url('pshadow')) CFG.planeShadow = !!v('planeshadow');
     if (!ready && ((has('weather') && !url('weather')) || (has('season') && !url('season')))) WEATHER.pick(true);   // (the first weather was drawn in init, before these came: drawn again for them, already there, not fading out of the wrong one)
     let arms = false;
     if (!url('weapons')) for (const w of WEAPONS) if (has('w_' + w.id)) { const on = !!v('w_' + w.id), i = CFG.weapons.indexOf(w.id); if (on && i < 0) CFG.weapons.push(w.id); if (!on && i >= 0) CFG.weapons.splice(i, 1); arms = true; }
@@ -109,7 +111,7 @@ function init() {
   FX.puff = new SpriteFX(scene, TEX.smoke, THREE.NormalBlending, 160, true, 0.46);   // (soldiers hit: a pool of their own, so the guns' dust never cuts a puff short)
   FX.scorch = new Scorch(scene, 60); FX.bodies = new Bodies(scene, 32); FX.plumes = new Plumes(scene, 32);
   FX.flare = new SpriteFX(scene, TEX.flash, THREE.AdditiveBlending, 120, false, 1); FX.flare.mesh.renderOrder = 10; LAMPS.init(); GUNS.init(); DAMAGED.init(); CRATERS.init();   // flares and missiles near the lens: over the clouds
-  WEATHER.init();
+  WEATHER.init(); PLANE_SHADOW.init();
 
   runSlices(buildWorld(), finishInit);
 }
@@ -265,6 +267,7 @@ function fitShadow() {
   _shp.copy(CAM_TGT).applyMatrix4(_shi); _shp.x = Math.round(_shp.x / texel) * texel; _shp.y = Math.round(_shp.y / texel) * texel; _shp.applyMatrix4(_shm);
   sunLight.target.position.copy(_shp); sunLight.position.copy(_shp).addScaledVector(SUN_DIR, 800);
   sunLight.target.updateMatrixWorld();
+  PLANE_SHADOW.update();
 }
 
 /* ---- main loop ---- */

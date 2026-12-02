@@ -99,3 +99,18 @@ test('the slew onto a target is quicker the harder and faster the music, sluggis
   expect(r.mid.t).toBeLessThan(r.calm.t); expect(r.hard.t).toBeLessThan(r.mid.t);
   expect(r.hard.t, 'driving music: the slew onto a target 60 m off').toBeLessThan(r.calm.t * 0.5);
 });
+
+/* the gunship's shadow: an outline the sensor's camera never sees, flying so that its shadow crosses the sensor's point once an orbit */
+test('the gunship casts its shadow through the frame, never shows itself, and goes with the setting', async ({ wp }) => {
+  await wp.boot({ query: '?hour=11&seed=11&transit=0&weather=clear' });
+  const r = await wp.run(() => {
+    GUNSHIP.nextWander = 1e9; camAz = Math.atan2(SUN_DIR.z, SUN_DIR.x); __t.sim(0.05); __t.render();
+    const o = PLANE_SHADOW.obj, t = (o.position.y - CAM_TGT.y) / SUN_DIR.y, hit = { x: o.position.x - SUN_DIR.x * t, z: o.position.z - SUN_DIR.z * t };
+    const out = { seen: camera.layers.test(o.layers), shadowCam: sunLight.shadow.camera.layers.test(o.layers), cast: o.castShadow && o.visible, off: Math.hypot(hit.x - CAM_TGT.x, hit.z - CAM_TGT.z), lit0: __t.sample(0.4, 0.4, 0.6, 0.6) };
+    CFG.planeShadow = false; out.lit1 = __t.sample(0.4, 0.4, 0.6, 0.6); out.hidden = !o.visible;
+    return out;
+  });
+  expect(r.seen).toBe(false); expect(r.shadowCam).toBe(true); expect(r.cast).toBe(true);
+  expect(r.off).toBeLessThan(5);   // (down-sun: the shadow on the frame's centre)
+  expect(r.lit0).toBeLessThan(r.lit1 * 0.92); expect(r.hidden).toBe(true);   // (the centre darker with it than without)
+});
