@@ -25,7 +25,7 @@ const FILE_AUDIO = { playing: false };
   const weToHex = s => '#' + s.split(' ').map(c => Math.round(clamp(parseFloat(c), 0, 1) * 255).toString(16).padStart(2, '0')).join('');
   const hexToWe = h => [1, 3, 5].map(i => (parseInt(h.substr(i, 2), 16) / 255).toFixed(3)).join(' ');
   const condFn = c => { try { return new Function('v', 'return (' + c.replace(/(\w+)\.value/g, 'v["$1"]') + ');'); } catch (e) { return () => true; } };
-  const GROUPS = [[1, 9, 'Sensor & HUD'], [10, 19, 'Time & weather'], [20, 29, 'Weapons'], [30, 39, 'Fight & music'], [40, 49, 'Map & quality']];
+  const GROUPS = [[1, 9, 'Sensor & HUD'], [10, 19, 'Time & weather'], [20, 30, 'Weapons'], [31, 39, 'Fight & music'], [40, 49, 'Map & quality']];
 
   /* ---- the drawer ---- */
   const gear = el('button', 'cfg-gear', '⚙'); gear.id = 'cfgGear'; gear.title = 'Settings';
